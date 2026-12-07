@@ -1,0 +1,97 @@
+import "server-only";
+
+import { getAppUrl, getEnv } from "./env";
+import { formatMoney } from "./pricing";
+
+export interface SendOrderReceiptInput {
+  toEmail: string;
+  customerName: string;
+  storeName: string;
+  supportEmail?: string | null;
+  orderId: string;
+  orderNumber: string;
+  productName: string;
+  totalCents: number;
+  currency: string;
+  licenseKey?: string | null;
+}
+
+function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export async function sendOrderReceiptEmail(
+  input: SendOrderReceiptInput,
+): Promise<void> {
+  const provider = (await getEnv("EMAIL_PROVIDER")) || "console";
+  const from = (await getEnv("EMAIL_FROM")) || "no-reply@example.com";
+  const appUrl = await getAppUrl();
+  const orderUrl = `${appUrl}/order/${input.orderId}`;
+  const amountLabel = formatMoney(input.totalCents, input.currency);
+
+  const subject = `Confirmación de compra ${input.orderNumber} — ${input.storeName}`;
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #0f172a; line-height: 1.6;">
+      <h2 style="margin-bottom: 4px;">¡Gracias por tu compra, ${escapeHtml(input.customerName || "cliente")}!</h2>
+      <p style="color: #64748b; margin-top: 0;">Orden <strong>${escapeHtml(input.orderNumber)}</strong> en <strong>${escapeHtml(input.storeName)}</strong></p>
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin: 20px 0;">
+        <p style="margin: 0 0 6px;"><strong>Producto:</strong> ${escapeHtml(input.productName)}</p>
+        <p style="margin: 0;"><strong>Total pagado:</strong> ${escapeHtml(amountLabel)}</p>
+      </div>
+      ${
+        input.licenseKey
+          ? `<div style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 12px; padding: 16px; margin: 20px 0;">
+              <p style="margin: 0 0 4px; font-size: 12px; text-transform: uppercase; color: #115e59; font-weight: 700;">Tu llave de licencia</p>
+              <p style="margin: 0; font-family: monospace; font-size: 18px; font-weight: 700; color: #134e4a;">${escapeHtml(input.licenseKey)}</p>
+            </div>`
+          : ""
+      }
+      <p>
+        <a href="${escapeHtml(orderUrl)}" style="display: inline-block; background: #0f766e; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 10px;">
+          Ver mi orden y descargas
+        </a>
+      </p>
+      ${
+        input.supportEmail
+          ? `<p style="font-size: 12px; color: #64748b; margin-top: 24px;">¿Necesitas ayuda? Responde a ${escapeHtml(input.supportEmail)}</p>`
+          : ""
+      }
+    </div>
+  `.trim();
+
+  if (provider === "resend") {
+    const apiKey = await getEnv("RESEND_API_KEY");
+    if (!apiKey) {
+      console.warn("[Payments Email] EMAIL_PROVIDER=resend but RESEND_API_KEY is missing.");
+      return;
+    }
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.toEmail],
+        subject,
+        html,
+        ...(input.supportEmail ? { reply_to: input.supportEmail } : {}),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      console.error("[Payments Email] Resend error:", res.status, await res.text());
+    }
+    return;
+  }
+
+  // Default console mode for local/self-hosted setups without email credentials
+  console.log(
+    `[Payments Email] Receipt for ${input.toEmail} | ${subject} | ${orderUrl}${input.licenseKey ? ` | License: ${input.licenseKey}` : ""}`,
+  );
+}

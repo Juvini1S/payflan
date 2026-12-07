@@ -11,7 +11,12 @@ interface StoreItem {
   id: string;
   slug: string;
   name: string;
+  description: string;
+  logoUrl: string | null;
+  primaryColor: string;
   defaultCurrency: string;
+  supportEmail: string | null;
+  allowedRedirectDomainsJson: string;
 }
 
 interface VariantItem {
@@ -115,6 +120,7 @@ type DashboardTab =
   | "coupons"
   | "gateways"
   | "developers"
+  | "settings"
   | "pro";
 
 function formatFileSize(bytes: number): string {
@@ -215,6 +221,34 @@ export function DashboardWorkspace(props: {
   const [newStoreName, setNewStoreName] = useState("");
   const [newStoreSlug, setNewStoreSlug] = useState("");
   const [newDomain, setNewDomain] = useState("");
+
+  // Store Settings form
+  const [storeNameEdit, setStoreNameEdit] = useState(activeStore?.name ?? "");
+  const [storeDescEdit, setStoreDescEdit] = useState(
+    activeStore?.description ?? "",
+  );
+  const [storeLogoEdit, setStoreLogoEdit] = useState(
+    activeStore?.logoUrl ?? "",
+  );
+  const [storeColorEdit, setStoreColorEdit] = useState(
+    activeStore?.primaryColor ?? "#0f766e",
+  );
+  const [storeCurrencyEdit, setStoreCurrencyEdit] = useState(
+    activeStore?.defaultCurrency ?? "GTQ",
+  );
+  const [storeSupportEdit, setStoreSupportEdit] = useState(
+    activeStore?.supportEmail ?? "",
+  );
+  const [storeDomainsAllowlist, setStoreDomainsAllowlist] = useState(() => {
+    try {
+      const parsed = JSON.parse(
+        activeStore?.allowedRedirectDomainsJson || "[]",
+      ) as string[];
+      return parsed.join(", ");
+    } catch {
+      return "";
+    }
+  });
 
   const activeGatewayMeta = props.gatewayCatalog.find(
     (g) => g.id === gwProvider,
@@ -556,6 +590,44 @@ export function DashboardWorkspace(props: {
     router.refresh();
   }
 
+  async function handleSaveStoreSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setFeedback("");
+    const allowedRedirectDomains = storeDomainsAllowlist
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const res = await fetch(`/api/stores/${selectedStoreId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: storeNameEdit,
+        description: storeDescEdit,
+        logoUrl: storeLogoEdit || null,
+        primaryColor: storeColorEdit,
+        defaultCurrency: storeCurrencyEdit,
+        supportEmail: storeSupportEdit || null,
+        allowedRedirectDomains,
+      }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudo guardar la configuración de la tienda.");
+      return;
+    }
+    setFeedback("Configuración de tienda actualizada.");
+    router.refresh();
+  }
+
+  async function handleDeactivateLicense() {
+    setError("");
+    setFeedback("");
+    await fetch("/api/platform-license", { method: "DELETE" });
+    setFeedback("Licencia Pro desactivada en esta instancia.");
+    router.refresh();
+  }
+
   async function handleActivateLicense(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -681,6 +753,7 @@ export function DashboardWorkspace(props: {
               ["coupons", "Cupones"],
               ["gateways", "Pasarelas de Pago"],
               ["developers", "API & Webhooks"],
+              ["settings", "Tienda & Marca"],
               ["pro", "Multi-tienda & Pro"],
             ] as const
           ).map(([id, label]) => (
@@ -1528,19 +1601,152 @@ export function DashboardWorkspace(props: {
           </div>
         )}
 
-        {/* TAB 6: PRO (MULTI-STORE, CUSTOM DOMAINS & ED25519 LICENSE) */}
+        {/* TAB 6: STORE SETTINGS & BRANDING */}
+        {tab === "settings" && (
+          <form
+            onSubmit={handleSaveStoreSettings}
+            className="mt-6 max-w-2xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
+          >
+            <h2 className="text-lg font-bold">Configuración y Marca de la Tienda</h2>
+            <p className="text-xs text-slate-500">
+              Estos datos personalizan tu Storefront, tu Checkout embebido y los correos de recibo.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-sm font-medium">Nombre de la tienda</label>
+                <input
+                  required
+                  value={storeNameEdit}
+                  onChange={(e) => setStoreNameEdit(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Moneda base</label>
+                <select
+                  value={storeCurrencyEdit}
+                  onChange={(e) => setStoreCurrencyEdit(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="GTQ">GTQ (Quetzales)</option>
+                  <option value="USD">USD (Dólares)</option>
+                  <option value="MXN">MXN (Pesos MX)</option>
+                  <option value="EUR">EUR (Euros)</option>
+                  <option value="COP">COP (Pesos CO)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium">Descripción de la tienda</label>
+              <textarea
+                rows={3}
+                value={storeDescEdit}
+                onChange={(e) => setStoreDescEdit(e.target.value)}
+                placeholder="Breve presentación que aparecerá en tu storefront público..."
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium">URL del Logo (opcional)</label>
+                <input
+                  type="url"
+                  value={storeLogoEdit}
+                  onChange={(e) => setStoreLogoEdit(e.target.value)}
+                  placeholder="https://.../logo.png"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Color de marca</label>
+                <div className="mt-1 flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={storeColorEdit}
+                    onChange={(e) => setStoreColorEdit(e.target.value)}
+                    className="h-9 w-12 cursor-pointer rounded-lg border border-slate-300 p-0.5"
+                  />
+                  <input
+                    value={storeColorEdit}
+                    onChange={(e) => setStoreColorEdit(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-2.5 py-2 font-mono text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium">Correo de soporte (Reply-To)</label>
+              <input
+                type="email"
+                value={storeSupportEdit}
+                onChange={(e) => setStoreSupportEdit(e.target.value)}
+                placeholder="soporte@tudominio.gt"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium">
+                Dominios permitidos para return_url (separados por coma)
+              </label>
+              <input
+                value={storeDomainsAllowlist}
+                onChange={(e) => setStoreDomainsAllowlist(e.target.value)}
+                placeholder="app.dennis.gt, *.dennis.gt"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-xs"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+            >
+              Guardar configuración de tienda
+            </button>
+          </form>
+        )}
+
+        {/* TAB 7: PRO (MULTI-STORE, CUSTOM DOMAINS & ED25519 LICENSE) */}
         {tab === "pro" && (
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
-              <h2 className="text-lg font-bold">Tu licencia Pro (Ed25519)</h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold">Tu licencia Pro (Ed25519)</h2>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    props.initialLicense.valid
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {props.initialLicense.valid ? "PRO ACTIVO" : "CORE"}
+                </span>
+              </div>
               <p className="text-sm text-slate-600">
                 Estado actual:{" "}
                 <strong className="text-slate-900">
                   {props.initialLicense.valid
-                    ? `Pro activo (${props.initialLicense.holderEmail || props.initialLicense.keyPrefix})`
+                    ? `${props.initialLicense.holderEmail || props.initialLicense.keyPrefix} (máx. ${props.initialLicense.maxStores ?? "ilimitadas"} tiendas)`
                     : "Plan Core (1 tienda, sin dominios custom)"}
                 </strong>
               </p>
+              {props.initialLicense.valid && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {props.initialLicense.features.map((f) => (
+                    <span
+                      key={f}
+                      className="rounded-md bg-teal-50 px-2.5 py-1 font-mono font-semibold text-teal-800"
+                    >
+                      ✓ {f}
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => void handleDeactivateLicense()}
+                    className="ml-auto rounded-lg border border-red-200 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                  >
+                    Desactivar
+                  </button>
+                </div>
+              )}
               <form onSubmit={handleActivateLicense} className="space-y-3">
                 <textarea
                   rows={3}

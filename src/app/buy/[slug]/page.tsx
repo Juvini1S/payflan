@@ -82,12 +82,20 @@ export default async function BuyProductPage(props: {
       <header className="border-b border-slate-200/80 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <span
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold text-white"
-              style={{ backgroundColor: store.primaryColor || "#0f766e" }}
-            >
-              {store.name.slice(0, 1).toUpperCase()}
-            </span>
+            {store.logoUrl ? (
+              <img
+                src={store.logoUrl}
+                alt={store.name}
+                className="h-8 w-8 rounded-lg object-cover"
+              />
+            ) : (
+              <span
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold text-white"
+                style={{ backgroundColor: store.primaryColor || "#0f766e" }}
+              >
+                {store.name.slice(0, 1).toUpperCase()}
+              </span>
+            )}
             <span className="text-sm font-bold tracking-tight text-slate-900">
               {store.name}
             </span>

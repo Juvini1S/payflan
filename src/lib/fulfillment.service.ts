@@ -9,9 +9,11 @@ import {
   productLicenses,
   products,
   productVariants,
+  stores,
   subscriptions,
 } from "@/db/schema";
 import { generateLicenseKey } from "./crypto";
+import { sendOrderReceiptEmail } from "./email.service";
 import { dispatchStoreWebhooks } from "./webhooks.service";
 
 export interface FulfillOrderInput {
@@ -185,18 +187,37 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
   const updatedOrder = await db.query.orders.findFirst({
     where: eq(orders.id, order.id),
   });
-
-  await dispatchStoreWebhooks(order.storeId, "order.paid", {
-    orderId: order.id,
-    orderNumber: order.orderNumber,
-    totalCents: order.totalCents,
-    currency: order.currency,
-    gatewayProvider: order.gatewayProvider,
-    customerEmail: normalizedEmail,
-    productId: order.productId,
-    variantId: order.variantId,
-    licenseKey: issuedLicense?.licenseKey ?? null,
+  const store = await db.query.stores.findFirst({
+    where: eq(stores.id, order.storeId),
   });
+
+  await Promise.allSettled([
+    dispatchStoreWebhooks(order.storeId, "order.paid", {
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      totalCents: order.totalCents,
+      currency: order.currency,
+      gatewayProvider: order.gatewayProvider,
+      customerEmail: normalizedEmail,
+      productId: order.productId,
+      variantId: order.variantId,
+      licenseKey: issuedLicense?.licenseKey ?? null,
+    }),
+    sendOrderReceiptEmail({
+      toEmail: normalizedEmail,
+      customerName: customer.name,
+      storeName: store?.name || "Payments Store",
+      supportEmail: store?.supportEmail,
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      productName: variant
+        ? `${product?.name || "Producto"} — ${variant.name}`
+        : product?.name || "Producto",
+      totalCents: order.totalCents,
+      currency: order.currency,
+      licenseKey: issuedLicense?.licenseKey ?? null,
+    }),
+  ]);
 
   return {
     order: updatedOrder ?? order,

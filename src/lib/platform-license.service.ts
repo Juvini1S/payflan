@@ -6,6 +6,7 @@ import { platformLicenses } from "@/db/schema";
 import { decryptWithSecret, encryptWithSecret } from "./crypto";
 import { getEnv, requireEnv } from "./env";
 import {
+  DEFAULT_LICENSE_PUBLIC_KEY,
   PLATFORM_PRO_FEATURES,
   verifySignedPlatformLicense,
   type PlatformProFeature,
@@ -29,7 +30,7 @@ export async function getPlatformLicenseStatus(): Promise<VerifiedLicenseResult>
     };
   }
 
-  const publicKey = await getEnv("LICENSE_PUBLIC_KEY");
+  const publicKey = (await getEnv("LICENSE_PUBLIC_KEY")) || DEFAULT_LICENSE_PUBLIC_KEY || undefined;
   const encSecret = await requireEnv("ENCRYPTION_KEY");
 
   if (publicKey) {
@@ -80,7 +81,7 @@ export async function getPlatformLicenseStatus(): Promise<VerifiedLicenseResult>
 export async function activatePlatformLicense(
   token: string,
 ): Promise<VerifiedLicenseResult> {
-  const publicKey = await getEnv("LICENSE_PUBLIC_KEY");
+  const publicKey = (await getEnv("LICENSE_PUBLIC_KEY")) || DEFAULT_LICENSE_PUBLIC_KEY || undefined;
   const apiUrl = await getEnv("LICENSE_API_URL");
   const encSecret = await requireEnv("ENCRYPTION_KEY");
 

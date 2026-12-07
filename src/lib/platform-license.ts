@@ -5,6 +5,14 @@ export const PLATFORM_PRO_FEATURES: readonly PlatformProFeature[] = [
   "custom_domains",
 ] as const;
 
+/**
+ * Optional built-in vendor public key (base64url SPKI Ed25519).
+ * Set this when distributing commercial Docker builds so self-hosted customers
+ * can activate your signed `PAYLIC1...` tokens without configuring env vars.
+ * An explicit `LICENSE_PUBLIC_KEY` env var always overrides this default.
+ */
+export const DEFAULT_LICENSE_PUBLIC_KEY = "";
+
 export interface SignedLicenseClaims {
   /** License ID or human-readable key */
   key: string;
