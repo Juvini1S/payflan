@@ -198,7 +198,7 @@ export async function POST(request: Request) {
       body.seatLimit !== undefined ? body.seatLimit : (product.baseSeatLimit ?? null);
     const expiresAt = body.expiresAt ?? null;
 
-    let licenseKey = generateLicenseKey(prefix);
+    let licenseKey = generateLicenseKey(prefix, product.licensePlan);
     if (product.licenseFormat === "ed25519_pro") {
       const issuerPrivateKey = await getEnv("LICENSE_ISSUER_PRIVATE_KEY");
       if (issuerPrivateKey) {

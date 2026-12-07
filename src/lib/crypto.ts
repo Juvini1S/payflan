@@ -156,16 +156,27 @@ export function generateToken(prefix: string, bytesLength = 24): string {
   return `${prefix}_${bytesToHex(bytes)}`;
 }
 
-export function generateLicenseKey(prefix = "PAY"): string {
+export function generateLicenseKey(
+  prefix = "PAY",
+  plan?: string | null,
+): string {
+  const cleanPrefix =
+    prefix
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 8) || "PAY";
+  const cleanPlan = (plan || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 8);
+  const head = cleanPlan ? `${cleanPrefix}-${cleanPlan}` : cleanPrefix;
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const random = crypto.getRandomValues(new Uint8Array(16));
-  const groups: string[] = [];
-  for (let g = 0; g < 4; g += 1) {
-    let chunk = "";
-    for (let i = 0; i < 4; i += 1) {
-      chunk += alphabet[random[g * 4 + i] % alphabet.length];
-    }
-    groups.push(chunk);
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  let raw = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    raw += alphabet[bytes[i] % alphabet.length];
   }
-  return `${prefix}-${groups.join("-")}`;
+  return `${head}-${raw.slice(0, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}-${raw.slice(16, 24)}`;
 }

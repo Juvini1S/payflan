@@ -1473,7 +1473,11 @@ export function DashboardWorkspace(props: {
                           className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                         >
                           <option value="key">
-                            Llave estándar ({prodLicensePrefix || "PAY"}-XXXX-XXXX-XXXX-XXXX)
+                            Llave estándar ({prodLicensePrefix || "PAY"}
+                            {prodLicensePlan
+                              ? `-${prodLicensePlan.toUpperCase()}`
+                              : ""}
+                            -XXXXXXXX-XXXX-XXXX-XXXXXXXX)
                           </option>
                           <option value="ed25519_pro">
                             Token firmado Ed25519 (PAYLIC1... para Payments Pro)

@@ -354,13 +354,21 @@ test("dLocal Go and NOWPayments verify HMAC-SHA256 and canonical HMAC-SHA512 web
   );
 });
 
-test("SHA-256 licenseKeyHash and custom QM prefix match QuetzalMail format", async () => {
-  const key = generateLicenseKey("QM");
-  assert.match(key, /^QM-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-  const hash = await sha256Hex(key);
+test("SHA-256 licenseKeyHash and custom QM-PRO/TEAM prefix match QuetzalMail format", async () => {
+  const proKey = generateLicenseKey("QM", "pro");
+  assert.match(
+    proKey,
+    /^QM-PRO-[A-Z2-9]{8}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{8}$/,
+  );
+  const teamKey = generateLicenseKey("QM", "team");
+  assert.match(
+    teamKey,
+    /^QM-TEAM-[A-Z2-9]{8}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{8}$/,
+  );
+  const hash = await sha256Hex(proKey);
   assert.equal(hash.length, 64);
   assert.match(hash, /^[0-9a-f]{64}$/);
-  assert.equal(hash, await sha256Hex(key));
+  assert.equal(hash, await sha256Hex(proKey));
 });
 
 test("Gateway registry exposes all 14 implemented adapters across Waves 1, 2, and 3", () => {

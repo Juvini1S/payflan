@@ -169,7 +169,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
         .replace(/[^A-Z0-9]/g, "")
         .slice(0, 8) || "PAY";
 
-    let licenseKey = generateLicenseKey(prefix);
+    let licenseKey = generateLicenseKey(prefix, product.licensePlan);
 
     // Optional vendor autopilot: sign an Ed25519 Payments Pro token (`PAYLIC1...`)
     if (product.licenseFormat === "ed25519_pro") {
