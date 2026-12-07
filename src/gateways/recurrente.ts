@@ -31,7 +31,7 @@ export const recurrenteMetadata: GatewayMetadata = {
       key: "publicKey",
       label: "Public Key (X-PUBLIC-KEY)",
       type: "text",
-      required: true,
+      required: false,
       placeholder: "pk_test_... o pk_live_...",
     },
     {
@@ -52,15 +52,54 @@ export const recurrenteMetadata: GatewayMetadata = {
 };
 
 function getRecurrenteHeaders(ctx: GatewayRuntimeContext): Record<string, string> {
-  const { publicKey, secretKey } = ctx.credentials;
-  if (!publicKey || !secretKey) {
-    throw new Error("Recurrente publicKey and secretKey are required.");
+  const publicKey = ctx.credentials.publicKey?.trim();
+  const secretKey = ctx.credentials.secretKey?.trim();
+  if (!secretKey) {
+    throw new Error("Recurrente secretKey (X-SECRET-KEY) is required.");
   }
   return {
     "Content-Type": "application/json",
-    "X-PUBLIC-KEY": publicKey,
+    Accept: "application/json",
     "X-SECRET-KEY": secretKey,
+    ...(publicKey ? { "X-PUBLIC-KEY": publicKey } : {}),
   };
+}
+
+async function recurrenteJsonRequest<T>(
+  path: string,
+  headers: Record<string, string>,
+  payload: Record<string, unknown>,
+): Promise<T> {
+  const response = await fetch(`${RECURRENTE_API_BASE}${path}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15_000),
+  });
+
+  const rawText = await response.text();
+  let data: Record<string, unknown> | null = null;
+  try {
+    data = JSON.parse(rawText) as Record<string, unknown>;
+  } catch {
+    const snippet = rawText.replace(/\s+/g, " ").trim().slice(0, 180);
+    throw new Error(
+      `Recurrente devolvió una respuesta no-JSON (HTTP ${response.status} en ${path}): ${snippet || "respuesta vacía"}`,
+    );
+  }
+
+  if (!response.ok) {
+    const errors = data.errors
+      ? ` — ${JSON.stringify(data.errors)}`
+      : "";
+    const msg =
+      (typeof data.message === "string" && data.message) ||
+      (typeof data.error === "string" && data.error) ||
+      `HTTP ${response.status}`;
+    throw new Error(`Recurrente error: ${msg}${errors}`);
+  }
+
+  return data as T;
 }
 
 export const recurrenteGateway: PaymentGatewayAdapter = {
@@ -72,51 +111,80 @@ export const recurrenteGateway: PaymentGatewayAdapter = {
   ): Promise<GatewayCheckoutResult> {
     const currency = input.currency.toUpperCase();
     if (currency !== "GTQ" && currency !== "USD") {
-      throw new Error(`Recurrente only supports GTQ and USD (received ${currency}).`);
+      throw new Error(
+        `Recurrente solo soporta GTQ y USD (se recibió ${currency}).`,
+      );
+    }
+
+    const minCents = currency === "GTQ" ? 500 : 100;
+    if (input.amountCents < minCents) {
+      throw new Error(
+        `El monto mínimo en Recurrente para ${currency} es ${(minCents / 100).toFixed(2)}.`,
+      );
     }
 
     const headers = getRecurrenteHeaders(ctx);
     const isSub = input.pricingModel === "subscription";
 
-    // Recurrente supports creating an inline item directly in /checkouts
-    const item: Record<string, unknown> = {
-      name: input.productName.slice(0, 100),
-      currency,
-      amount_in_cents: input.amountCents,
-      quantity: 1,
-    };
+    let items: Array<Record<string, unknown>>;
+
     if (isSub) {
-      item.charge_type = "recurring";
-      item.billing_interval = input.billingInterval === "year" ? "year" : "month";
-      item.billing_interval_count = 1;
+      // Recurrente subscriptions require creating a product with recurring prices_attributes first
+      const productRes = await recurrenteJsonRequest<{
+        id?: string;
+        prices?: Array<{ id?: string }>;
+      }>("/products", headers, {
+        product: {
+          name: input.productName.slice(0, 100),
+          prices_attributes: [
+            {
+              amount_in_cents: input.amountCents,
+              currency,
+              charge_type: "recurring",
+              billing_interval:
+                input.billingInterval === "year" ? "year" : "month",
+              billing_interval_count: 1,
+            },
+          ],
+        },
+      });
+      const priceId = productRes.prices?.[0]?.id;
+      if (!priceId) {
+        throw new Error(
+          "Recurrente no devolvió un price_id al crear el producto recurrente.",
+        );
+      }
+      items = [{ price_id: priceId, quantity: 1 }];
+    } else {
+      items = [
+        {
+          name: input.productName.slice(0, 100),
+          currency,
+          amount_in_cents: input.amountCents,
+          quantity: 1,
+          charge_type: "one_time",
+        },
+      ];
     }
 
-    const response = await fetch(`${RECURRENTE_API_BASE}/checkouts`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        items: [item],
-        success_url: input.successUrl,
-        cancel_url: input.cancelUrl,
-        metadata: {
-          order_id: input.orderId,
-          order_number: input.orderNumber,
-          store_id: input.storeId,
-          customer_email: input.customerEmail,
-        },
-      }),
-      signal: AbortSignal.timeout(15_000),
-    });
-
-    const data = (await response.json()) as {
+    const data = await recurrenteJsonRequest<{
       id?: string;
       checkout_url?: string;
-      error?: string;
-      message?: string;
-    };
-    if (!response.ok || !data.id || !data.checkout_url) {
+    }>("/checkouts", headers, {
+      items,
+      success_url: input.successUrl,
+      cancel_url: input.cancelUrl,
+      metadata: {
+        order_id: input.orderId,
+        order_number: input.orderNumber,
+        store_id: input.storeId,
+        customer_email: input.customerEmail,
+      },
+    });
+
+    if (!data.id || !data.checkout_url) {
       throw new Error(
-        data.error || data.message || `Recurrente error (${response.status})`,
+        `Recurrente no devolvió checkout_url: ${JSON.stringify(data)}`,
       );
     }
 
@@ -185,7 +253,10 @@ export const recurrenteGateway: PaymentGatewayAdapter = {
       };
     }
 
-    if (eventType === "subscription.cancelled" || eventType === "subscription.canceled") {
+    if (
+      eventType === "subscription.cancelled" ||
+      eventType === "subscription.canceled"
+    ) {
       return {
         type: "subscription.cancelled",
         provider: "recurrente",

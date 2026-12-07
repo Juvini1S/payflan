@@ -85,7 +85,8 @@ export function CheckoutForm(props: {
               : undefined,
         }),
       });
-      const data = (await res.json()) as {
+      const rawText = await res.text();
+      let data: {
         error?: string;
         flow?: string;
         orderId?: string;
@@ -99,8 +100,15 @@ export function CheckoutForm(props: {
           notes?: string;
         };
       };
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(
+          `El servidor devolvió una respuesta inesperada (HTTP ${res.status}). Verifica los logs del contenedor o tu reverse proxy.`,
+        );
+      }
       if (!res.ok) {
-        throw new Error(data.error || "No se pudo iniciar el checkout.");
+        throw new Error(data.error || `Error en checkout (HTTP ${res.status}).`);
       }
 
       if (data.flow === "instant" && data.successUrl) {
