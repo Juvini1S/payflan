@@ -12,7 +12,7 @@ async function getPrimaryStoreInfo() {
   });
   return {
     name: store?.name || "Payments Store",
-    supportEmail: store?.supportEmail || "support@dennis.gt",
+    supportEmail: store?.supportEmail || "soporte@ejemplo.com",
   };
 }
 

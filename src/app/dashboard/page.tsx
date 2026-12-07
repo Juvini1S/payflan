@@ -63,6 +63,7 @@ export default async function DashboardPage(props: {
     license,
     appUrl,
     issuerPrivateKey,
+    enableQuetzalPresetsEnv,
   ] = await Promise.all([
     activeStore
       ? db.query.products.findMany({
@@ -152,6 +153,7 @@ export default async function DashboardPage(props: {
     getPlatformLicenseStatus(),
     getAppUrl(),
     getEnv("LICENSE_ISSUER_PRIVATE_KEY"),
+    getEnv("ENABLE_QUETZALMAIL_PRESETS"),
   ]);
 
   const productMap = new Map(storeProducts.map((p) => [p.id, p]));
@@ -164,6 +166,14 @@ export default async function DashboardPage(props: {
       (activationCountMap.get(act.licenseId) ?? 0) + 1,
     );
   }
+
+  const hasQuetzalMailIntegration =
+    String(enableQuetzalPresetsEnv || "").toLowerCase() === "true" ||
+    storeWebhooks.some(
+      (w) =>
+        w.active &&
+        /quetzalmail|licenses\.dennis\.gt/i.test(w.url),
+    );
 
   return (
     <DashboardWorkspace
@@ -243,6 +253,7 @@ export default async function DashboardPage(props: {
       initialDomains={domains}
       initialLicense={license}
       isLicenseIssuer={Boolean(issuerPrivateKey) && auth.user.role === "owner"}
+      hasQuetzalMailIntegration={hasQuetzalMailIntegration}
     />
   );
 }

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { GatewayMetadata } from "@/gateways/types";
 import type { VerifiedLicenseResult } from "@/lib/platform-license";
 import { formatMoney } from "@/lib/pricing";
+import { SalesChart } from "./SalesChart";
 
 interface StoreItem {
   id: string;
@@ -181,6 +182,7 @@ export function DashboardWorkspace(props: {
   initialDomains: DomainItem[];
   initialLicense: VerifiedLicenseResult;
   isLicenseIssuer: boolean;
+  hasQuetzalMailIntegration: boolean;
 }) {
   const router = useRouter();
   const validTabs: DashboardTab[] = [
@@ -364,6 +366,82 @@ export function DashboardWorkspace(props: {
   );
   const [testingTg, setTestingTg] = useState(false);
   const [runningBackup, setRunningBackup] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+
+  // Dashboard Orders & Analytics customization preferences
+  const [showCustomize, setShowCustomize] = useState(false);
+  const [dashPrefs, setDashPrefs] = useState(() => {
+    const defaults = { kpis: true, chart: true, ordersTable: true };
+    if (typeof window === "undefined") return defaults;
+    try {
+      const saved = window.localStorage.getItem(
+        `payments_dash_prefs_${selectedStoreId}`,
+      );
+      return saved ? { ...defaults, ...(JSON.parse(saved) as Partial<typeof defaults>) } : defaults;
+    } catch {
+      return defaults;
+    }
+  });
+
+  function toggleDashPref(key: "kpis" | "chart" | "ordersTable") {
+    setDashPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(
+            `payments_dash_prefs_${selectedStoreId}`,
+            JSON.stringify(next),
+          );
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+      return next;
+    });
+  }
+
+  async function handleUploadLogo(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogo(true);
+    setError("");
+    setFeedback("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`/api/stores/${selectedStoreId}/logo`, {
+        method: "POST",
+        body: fd,
+      });
+      const data = (await res.json()) as { error?: string; logoUrl?: string };
+      if (!res.ok || !data.logoUrl) {
+        throw new Error(data.error || "No se pudo subir el logo.");
+      }
+      setStoreLogoEdit(data.logoUrl);
+      setFeedback("Logo subido y actualizado.");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error subiendo logo.");
+    } finally {
+      setUploadingLogo(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleDeleteLogo() {
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/stores/${selectedStoreId}/logo`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      setError("No se pudo quitar el logo.");
+      return;
+    }
+    setStoreLogoEdit("");
+    setFeedback("Logo eliminado.");
+    router.refresh();
+  }
 
   const activeGatewayMeta = props.gatewayCatalog.find(
     (g) => g.id === gwProvider,
@@ -1447,6 +1525,50 @@ export function DashboardWorkspace(props: {
         {/* TAB 1: ORDERS & ANALYTICS */}
         {tab === "orders" && (
           <div className="mt-6 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-500">
+                Resumen de {activeStore?.name}
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowCustomize((v) => !v)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                ⚙ Personalizar vista
+              </button>
+            </div>
+
+            {showCustomize && (
+              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs">
+                <span className="font-bold text-slate-700">Mostrar módulos:</span>
+                <label className="flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={dashPrefs.kpis}
+                    onChange={() => toggleDashPref("kpis")}
+                  />
+                  Tarjetas KPI
+                </label>
+                <label className="flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={dashPrefs.chart}
+                    onChange={() => toggleDashPref("chart")}
+                  />
+                  Gráfica de ventas
+                </label>
+                <label className="flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={dashPrefs.ordersTable}
+                    onChange={() => toggleDashPref("ordersTable")}
+                  />
+                  Órdenes recientes
+                </label>
+              </div>
+            )}
+
+            {dashPrefs.kpis && (
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <p className="text-xs font-semibold uppercase text-slate-500">
@@ -1494,7 +1616,18 @@ export function DashboardWorkspace(props: {
                 </p>
               </div>
             </div>
+            )}
 
+            {dashPrefs.chart && (
+              <SalesChart
+                storeId={selectedStoreId}
+                brandColor={activeStore?.primaryColor || "#0f766e"}
+                defaultCurrency={activeStore?.defaultCurrency || "GTQ"}
+                orders={props.initialOrders}
+              />
+            )}
+
+            {dashPrefs.ordersTable && (
             <section className="rounded-2xl border border-slate-200 bg-white p-6">
               <h2 className="text-lg font-bold">Órdenes recientes</h2>
               {props.initialOrders.length === 0 ? (
@@ -1567,6 +1700,7 @@ export function DashboardWorkspace(props: {
                 </div>
               )}
             </section>
+            )}
           </div>
         )}
 
@@ -1581,34 +1715,38 @@ export function DashboardWorkspace(props: {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-lg font-bold">Nuevo producto</h2>
                   <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      disabled={installingQuetzal}
-                      onClick={() =>
-                        void handleInstallQuetzalMailCatalog(
-                          prodCurrency === "GTQ" ? "GTQ" : "USD",
-                        )
-                      }
-                      className="rounded-lg bg-teal-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
-                    >
-                      {installingQuetzal
-                        ? "Instalando..."
-                        : `⚡ Auto-crear Pro + Team (${prodCurrency === "GTQ" ? "GTQ" : "USD"})`}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyQuetzalMailPreset("pro")}
-                      className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
-                    >
-                      + Plantilla Pro
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyQuetzalMailPreset("team")}
-                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-                    >
-                      + Plantilla Team
-                    </button>
+                    {props.hasQuetzalMailIntegration && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={installingQuetzal}
+                          onClick={() =>
+                            void handleInstallQuetzalMailCatalog(
+                              prodCurrency === "GTQ" ? "GTQ" : "USD",
+                            )
+                          }
+                          className="rounded-lg bg-teal-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                        >
+                          {installingQuetzal
+                            ? "Instalando..."
+                            : `⚡ Auto-crear Pro + Team (${prodCurrency === "GTQ" ? "GTQ" : "USD"})`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => applyQuetzalMailPreset("pro")}
+                          className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                        >
+                          + Plantilla Pro
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => applyQuetzalMailPreset("team")}
+                          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          + Plantilla Team
+                        </button>
+                      </>
+                    )}
                     {props.isLicenseIssuer && (
                       <button
                         type="button"
@@ -1749,7 +1887,7 @@ export function DashboardWorkspace(props: {
                   <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600">
-                        Prefijo (ej. QM)
+                        Prefijo (ej. PRO)
                       </label>
                       <input
                         value={prodLicensePrefix}
@@ -1757,7 +1895,7 @@ export function DashboardWorkspace(props: {
                           setProdLicensePrefix(e.target.value.toUpperCase())
                         }
                         maxLength={8}
-                        placeholder="QM"
+                        placeholder="PRO"
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs uppercase"
                       />
                     </div>
@@ -1814,12 +1952,12 @@ export function DashboardWorkspace(props: {
                     )}
                     <div className="col-span-3">
                       <label className="block text-[11px] font-semibold text-slate-600">
-                        External Product ID (para QuetzalMail u otra app)
+                        External Product ID (opcional, para tu app externa)
                       </label>
                       <input
                         value={prodExternalId}
                         onChange={(e) => setProdExternalId(e.target.value)}
-                        placeholder="ebafa58f-af9f-4b8a-a48d-6cfd44dd2053"
+                        placeholder="mi-producto-pro"
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
                       />
                     </div>
@@ -2039,7 +2177,7 @@ export function DashboardWorkspace(props: {
                       value={editExternalId}
                       onChange={(e) => setEditExternalId(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
-                      placeholder="External Product ID (QuetzalMail)"
+                      placeholder="External Product ID (opcional)"
                     />
                     <div className="space-y-2 rounded-xl bg-slate-50 p-3">
                       <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
@@ -2248,7 +2386,7 @@ export function DashboardWorkspace(props: {
                     required
                     value={manualLicEmail}
                     onChange={(e) => setManualLicEmail(e.target.value)}
-                    placeholder="cliente@empresa.gt"
+                    placeholder="cliente@ejemplo.com"
                     className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
@@ -2770,7 +2908,7 @@ export function DashboardWorkspace(props: {
                   required
                   value={apiKeyName}
                   onChange={(e) => setApiKeyName(e.target.value)}
-                  placeholder="Ej. Integración QuetzalMail"
+                  placeholder="Ej. Mi integración API"
                   className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
                 <button
@@ -2958,14 +3096,50 @@ export function DashboardWorkspace(props: {
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <label className="block text-sm font-medium">URL del Logo (opcional)</label>
+              <div className="space-y-2 sm:col-span-2">
+                <label className="block text-sm font-medium">
+                  Logo de la tienda (opcional)
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  {storeLogoEdit ? (
+                    <img
+                      src={storeLogoEdit}
+                      alt="Logo actual"
+                      className="h-12 w-12 rounded-xl border border-slate-200 bg-slate-50 object-cover"
+                    />
+                  ) : (
+                    <span
+                      className="inline-flex h-12 w-12 items-center justify-center rounded-xl text-base font-bold text-white"
+                      style={{ backgroundColor: storeColorEdit || "#0f766e" }}
+                    >
+                      {(storeNameEdit || "P").slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <label className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                    {uploadingLogo ? "Subiendo..." : "📤 Subir logo (PNG, JPG, WEBP, SVG)"}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                      disabled={uploadingLogo}
+                      onChange={(e) => void handleUploadLogo(e)}
+                      className="hidden"
+                    />
+                  </label>
+                  {storeLogoEdit && (
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteLogo()}
+                      className="text-xs font-semibold text-red-600 hover:underline"
+                    >
+                      Quitar logo
+                    </button>
+                  )}
+                </div>
                 <input
-                  type="url"
                   value={storeLogoEdit}
                   onChange={(e) => setStoreLogoEdit(e.target.value)}
-                  placeholder="https://.../logo.png"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                  placeholder="O pega una URL externa: https://ejemplo.com/logo.png"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-600"
                 />
               </div>
               <div>
@@ -2991,7 +3165,7 @@ export function DashboardWorkspace(props: {
                 type="email"
                 value={storeSupportEdit}
                 onChange={(e) => setStoreSupportEdit(e.target.value)}
-                placeholder="soporte@tudominio.gt"
+                placeholder="soporte@ejemplo.com"
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
               />
             </div>
@@ -3002,7 +3176,7 @@ export function DashboardWorkspace(props: {
               <input
                 value={storeDomainsAllowlist}
                 onChange={(e) => setStoreDomainsAllowlist(e.target.value)}
-                placeholder="app.dennis.gt, *.dennis.gt"
+                placeholder="app.ejemplo.com, *.ejemplo.com"
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-xs"
               />
             </div>
@@ -3363,7 +3537,7 @@ export function DashboardWorkspace(props: {
                     required
                     value={newDomain}
                     onChange={(e) => setNewDomain(e.target.value)}
-                    placeholder="pagos.tuempresa.gt"
+                    placeholder="pagos.ejemplo.com"
                     className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
                   />
                   <button

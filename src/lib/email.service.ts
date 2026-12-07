@@ -198,7 +198,7 @@ export async function sendPasswordResetEmail(input: {
   const provider = configuredProvider || (apiKey ? "resend" : "console");
   const from = (await getEnv("EMAIL_FROM")) || "no-reply@example.com";
   const appName = input.appName || "Payments";
-  const support = input.supportEmail || "support@dennis.gt";
+  const support = input.supportEmail || "soporte@ejemplo.com";
   const safeName = input.userName.trim() ? escapeHtml(input.userName.trim()) : "";
   const greetingLine = safeName
     ? `Hola <strong>${safeName}</strong>, alguien ha solicitado restablecer la contraseña de <strong>${escapeHtml(input.toEmail)}</strong> en ${escapeHtml(appName)}.`

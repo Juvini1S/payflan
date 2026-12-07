@@ -4,6 +4,8 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { stores, users } from "@/db/schema";
 import { createSessionCookie, hashPassword } from "@/lib/auth";
+import { validateEmailAuthenticity } from "@/lib/email-validation";
+import { getEnv } from "@/lib/env";
 
 const registerSchema = z.object({
   name: z.string().min(2).max(100),
@@ -31,12 +33,41 @@ export async function POST(request: Request) {
     const db = await getDb();
     const email = body.email.trim().toLowerCase();
 
+    // Check if instance already has an owner (self-hosted security guard)
+    const anyExistingUser = await db.query.users.findFirst();
+    const isFirstOwner = !anyExistingUser;
+    const allowPublicSignup =
+      String((await getEnv("ALLOW_PUBLIC_SIGNUP")) || "").toLowerCase() === "true";
+
+    if (!isFirstOwner && !allowPublicSignup) {
+      return NextResponse.json(
+        {
+          error:
+            "El registro público está desactivado en esta instancia. El administrador puede habilitarlo con ALLOW_PUBLIC_SIGNUP=true.",
+        },
+        { status: 403 },
+      );
+    }
+
+    // Verify domain authenticity via Cloudflare DoH MX check + disposable blocklist
+    const skipMx =
+      String((await getEnv("SKIP_EMAIL_MX_CHECK")) || "").toLowerCase() === "true";
+    const emailCheck = await validateEmailAuthenticity(email, {
+      skipMxCheck: skipMx,
+    });
+    if (!emailCheck.valid) {
+      return NextResponse.json(
+        { error: emailCheck.reason || "Dominio de correo no válido." },
+        { status: 400 },
+      );
+    }
+
     const existing = await db.query.users.findFirst({
       where: eq(users.email, email),
     });
     if (existing) {
       return NextResponse.json(
-        { error: "An account with this email already exists." },
+        { error: "Ya existe una cuenta registrada con este correo." },
         { status: 409 },
       );
     }
@@ -44,20 +75,21 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
     const userId = crypto.randomUUID();
     const passwordHash = await hashPassword(body.password);
+    const role = isFirstOwner ? "owner" : "member";
 
     await db.insert(users).values({
       id: userId,
       email,
       passwordHash,
       name: body.name.trim(),
-      role: "owner",
+      role,
       timezone: "America/Guatemala",
       createdAt: now,
       updatedAt: now,
     });
 
     const storeId = crypto.randomUUID();
-    const storeName = (body.storeName || `${body.name.trim()}'s Store`).trim();
+    const storeName = (body.storeName || `Tienda de ${body.name.trim()}`).trim();
     const slugBase = slugify(storeName);
     const existingSlug = await db.query.stores.findFirst({
       where: eq(stores.slug, slugBase),
@@ -71,20 +103,24 @@ export async function POST(request: Request) {
       name: storeName,
       description: "",
       defaultCurrency: body.defaultCurrency.toUpperCase(),
-      isDefault: true,
+      isDefault: isFirstOwner,
       status: "active",
       createdAt: now,
       updatedAt: now,
     });
 
-    await createSessionCookie({ userId, email, role: "owner" });
+    await createSessionCookie({ userId, email, role });
 
     return NextResponse.json(
-      { user: { id: userId, email, name: body.name.trim() }, store: { id: storeId, slug, name: storeName } },
+      {
+        user: { id: userId, email, name: body.name.trim(), role },
+        store: { id: storeId, slug, name: storeName },
+      },
       { status: 201 },
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Registration failed.";
+    const message =
+      error instanceof Error ? error.message : "No se pudo completar el registro.";
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

@@ -34,6 +34,11 @@ import {
   getAvailableCheckoutCurrencies,
   parseCurrencyRates,
 } from "../src/lib/currency";
+import {
+  extractEmailDomain,
+  isDisposableEmailDomain,
+  validateEmailAuthenticity,
+} from "../src/lib/email-validation";
 
 test("AES-256-GCM encrypts and decrypts gateway secrets safely", async () => {
   const secret = "super-secret-master-key-32-chars-min";
@@ -412,4 +417,22 @@ test("Multi-currency conversion accurately converts USD <-> GTQ to the cent", ()
   assert.equal(convertAmountCents(3900, "GTQ", "USD", "GTQ", gtqBaseRates), 500);
   assert.equal(convertAmountCents(1170, "GTQ", "USD", "GTQ", gtqBaseRates), 150);
   assert.equal(convertAmountCents(234000, "GTQ", "USD", "GTQ", gtqBaseRates), 30000);
+});
+
+test("Email authenticity rejects invalid formats and disposable domains", async () => {
+  assert.equal(extractEmailDomain("user@ejemplo.com"), "ejemplo.com");
+  assert.equal(extractEmailDomain("not-an-email"), null);
+  assert.equal(isDisposableEmailDomain("mailinator.com"), true);
+  assert.equal(isDisposableEmailDomain("sub.yopmail.com"), true);
+  assert.equal(isDisposableEmailDomain("ejemplo.com"), false);
+
+  const disposable = await validateEmailAuthenticity("test@mailinator.com", {
+    skipMxCheck: true,
+  });
+  assert.equal(disposable.valid, false);
+
+  const ok = await validateEmailAuthenticity("admin@ejemplo.com", {
+    skipMxCheck: true,
+  });
+  assert.equal(ok.valid, true);
 });

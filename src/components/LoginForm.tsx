@@ -4,9 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
-export function LoginForm() {
+export function LoginForm(props: { allowRegistration?: boolean }) {
+  const allowRegistration = props.allowRegistration ?? true;
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot">(
+    allowRegistration ? "login" : "login",
+  );
   const [name, setName] = useState("");
   const [storeName, setStoreName] = useState("");
   const [currency, setCurrency] = useState("GTQ");
@@ -91,30 +94,32 @@ export function LoginForm() {
               : "Accede a tu panel de administración."}
         </p>
 
-        <div className="mt-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-medium">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("login");
-              setError("");
-              setNotice("");
-            }}
-            className={`rounded-lg py-2 ${mode === "login" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"}`}
-          >
-            Entrar
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("register");
-              setError("");
-              setNotice("");
-            }}
-            className={`rounded-lg py-2 ${mode === "register" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"}`}
-          >
-            Registrarse
-          </button>
-        </div>
+        {allowRegistration && (
+          <div className="mt-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-medium">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setError("");
+                setNotice("");
+              }}
+              className={`rounded-lg py-2 ${mode === "login" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"}`}
+            >
+              Entrar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("register");
+                setError("");
+                setNotice("");
+              }}
+              className={`rounded-lg py-2 ${mode === "register" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"}`}
+            >
+              Registrarse
+            </button>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           {mode === "register" && (
@@ -129,7 +134,7 @@ export function LoginForm() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-                  placeholder="Dennis"
+                  placeholder="Tu nombre"
                 />
               </div>
               <div className="grid grid-cols-3 gap-3">
@@ -174,7 +179,7 @@ export function LoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-              placeholder="hola@tudominio.com"
+              placeholder="hola@ejemplo.com"
             />
           </div>
 

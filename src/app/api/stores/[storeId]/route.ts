@@ -16,7 +16,14 @@ const updateStoreSchema = z.object({
     .regex(/^[a-z0-9-]+$/, "Slug must contain only lowercase letters, numbers, and hyphens")
     .optional(),
   description: z.string().max(1000).optional(),
-  logoUrl: z.string().url().nullable().optional().or(z.literal("")),
+  logoUrl: z
+    .string()
+    .refine(
+      (v) => v === "" || v.startsWith("/api/stores/") || /^https?:\/\//i.test(v),
+      "Logo must be a valid http(s) URL or uploaded store logo path",
+    )
+    .nullable()
+    .optional(),
   primaryColor: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, "Color must be a 6-digit hex code like #0f766e")
