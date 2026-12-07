@@ -8,6 +8,7 @@ import {
 } from "@/db/schema";
 import { formatMoney } from "@/lib/pricing";
 import { CancelSubscriptionButton } from "@/components/CancelSubscriptionButton";
+import { RecoverLicensesForm } from "@/components/RecoverLicensesForm";
 
 export const dynamic = "force-dynamic";
 
@@ -162,6 +163,21 @@ export default async function CustomerPortalPage(props: {
             </div>
           </div>
         )}
+        <RecoverLicensesForm />
+
+        <div className="flex flex-wrap items-center justify-center gap-4 pt-2 text-xs text-slate-500">
+          <Link href="/terms" className="hover:text-slate-800 hover:underline">
+            Términos de Servicio
+          </Link>
+          <span>·</span>
+          <Link href="/refunds" className="hover:text-slate-800 hover:underline">
+            Política de Reembolsos
+          </Link>
+          <span>·</span>
+          <Link href="/privacy" className="hover:text-slate-800 hover:underline">
+            Privacidad
+          </Link>
+        </div>
       </div>
     </div>
   );

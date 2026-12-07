@@ -95,3 +95,91 @@ export async function sendOrderReceiptEmail(
     `[Payments Email] Receipt for ${input.toEmail} | ${subject} | ${orderUrl}${input.licenseKey ? ` | License: ${input.licenseKey}` : ""}`,
   );
 }
+
+export interface RecoveryLicenseItem {
+  productName: string;
+  licenseKey: string;
+  orderNumber: string;
+  orderId: string;
+  seatLimit: number | null;
+  expiresAt: string | null;
+}
+
+export async function sendLicenseRecoveryEmail(input: {
+  toEmail: string;
+  licenses: RecoveryLicenseItem[];
+}): Promise<void> {
+  const provider = (await getEnv("EMAIL_PROVIDER")) || "console";
+  const from = (await getEnv("EMAIL_FROM")) || "no-reply@example.com";
+  const appUrl = await getAppUrl();
+
+  const subject = `Tus licencias activas (${input.licenses.length}) — Recuperación`;
+  const rowsHtml = input.licenses
+    .map(
+      (lic) => `
+      <div style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 12px; padding: 14px; margin: 12px 0;">
+        <p style="margin: 0 0 4px; font-size: 13px; font-weight: 700; color: #0f172a;">
+          ${escapeHtml(lic.productName)} <span style="color: #64748b; font-weight: 400;">(${escapeHtml(lic.orderNumber)})</span>
+        </p>
+        <p style="margin: 0 0 6px; font-family: monospace; font-size: 15px; font-weight: 700; color: #134e4a; word-break: break-all;">
+          ${escapeHtml(lic.licenseKey)}
+        </p>
+        <p style="margin: 0; font-size: 12px; color: #475569;">
+          Asientos: ${lic.seatLimit === null ? "Ilimitados" : lic.seatLimit} ·
+          Vigencia: ${lic.expiresAt ? escapeHtml(lic.expiresAt.slice(0, 10)) : "Vitalicia"} ·
+          <a href="${escapeHtml(`${appUrl}/order/${lic.orderId}`)}" style="color: #0f766e;">Ver orden</a>
+        </p>
+      </div>`,
+    )
+    .join("");
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 580px; margin: 0 auto; color: #0f172a; line-height: 1.6;">
+      <h2 style="margin-bottom: 6px;">Recuperación de licencias</h2>
+      <p style="color: #475569; margin-top: 0;">
+        Aquí tienes las licencias activas asociadas a <strong>${escapeHtml(input.toEmail)}</strong>:
+      </p>
+      ${rowsHtml}
+      <p style="font-size: 12px; color: #64748b; margin-top: 20px;">
+        También puedes consultar tus compras y descargas en cualquier momento en
+        <a href="${escapeHtml(`${appUrl}/portal`)}" style="color: #0f766e;">${escapeHtml(`${appUrl}/portal`)}</a>.
+      </p>
+    </div>
+  `.trim();
+
+  if (provider === "resend") {
+    const apiKey = await getEnv("RESEND_API_KEY");
+    if (!apiKey) {
+      console.warn(
+        "[Payments Email] EMAIL_PROVIDER=resend but RESEND_API_KEY is missing.",
+      );
+      return;
+    }
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.toEmail],
+        subject,
+        html,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      console.error(
+        "[Payments Email] Resend recovery error:",
+        res.status,
+        await res.text(),
+      );
+    }
+    return;
+  }
+
+  console.log(
+    `[Payments Email] License recovery for ${input.toEmail} | ${input.licenses.map((l) => `${l.productName}: ${l.licenseKey}`).join(" | ")}`,
+  );
+}

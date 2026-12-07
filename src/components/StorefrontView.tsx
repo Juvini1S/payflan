@@ -358,7 +358,7 @@ export function StorefrontView(props: {
           <p>
             © {new Date().getFullYear()} {props.store.name}. Pagos procesados de forma segura (PCI-free).
           </p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-4">
             {props.store.supportEmail && (
               <a
                 href={`mailto:${props.store.supportEmail}`}
@@ -369,6 +369,15 @@ export function StorefrontView(props: {
             )}
             <Link href="/portal" className="hover:text-slate-800 hover:underline">
               Portal de Clientes
+            </Link>
+            <Link href="/terms" className="hover:text-slate-800 hover:underline">
+              Términos
+            </Link>
+            <Link href="/refunds" className="hover:text-slate-800 hover:underline">
+              Reembolsos
+            </Link>
+            <Link href="/privacy" className="hover:text-slate-800 hover:underline">
+              Privacidad
             </Link>
           </div>
         </div>

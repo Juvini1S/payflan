@@ -7,6 +7,7 @@
  * - POST /api/webhooks/payments                 -> Receives signed HMAC-SHA256 sync webhooks from pagos.dennis.gt
  * - POST /api/v1/licenses/{activate|validate|deactivate} -> Serves QuetzalMail activations & 24h hash revalidation
  * - GET  /admin                                 -> Emergency Admin Panel (protected by ADMIN_TOKEN)
+ * - GET  /buy|/recover|/terms|/refunds|/privacy -> Clean 302 redirect to pagos.dennis.gt
  * - GET  /health                                -> Healthcheck
  * - Cron (0 0 * * *)                            -> Revokes expired licenses & sends daily D1 SQL backup to Telegram
  *
@@ -116,13 +117,31 @@ async function routeRequest(request, env) {
     return new Response(null, { status: 204, headers: corsHeaders(publicCors) });
   }
 
-  // Headless root & healthcheck (no public HTML page)
+  // Headless root & healthcheck
   if (method === "GET" && (path === "/" || path === "/health")) {
     return json(
       { ok: true, service: BRAND.serviceName, mode: "headless-api" },
       200,
       { publicCors: true },
     );
+  }
+
+  // Clean redirects for legacy public links -> pagos.dennis.gt
+  if (method === "GET") {
+    const paymentsBase = String(
+      env.PAYMENTS_APP_URL || "https://pagos.dennis.gt",
+    ).replace(/\/+$/, "");
+    const redirectMap = {
+      "/buy": `${paymentsBase}/`,
+      "/recover": `${paymentsBase}/portal#recover`,
+      "/success": `${paymentsBase}/portal`,
+      "/terms": `${paymentsBase}/terms`,
+      "/refunds": `${paymentsBase}/refunds`,
+      "/privacy": `${paymentsBase}/privacy`,
+    };
+    if (redirectMap[path]) {
+      return Response.redirect(redirectMap[path], 302);
+    }
   }
 
   // Inbound webhook from Payments (pagos.dennis.gt)
