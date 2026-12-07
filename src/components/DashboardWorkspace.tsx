@@ -38,6 +38,7 @@ interface ProductItem {
   id: string;
   slug: string;
   name: string;
+  category: string;
   description: string;
   coverUrl: string | null;
   deliveryContent: string;
@@ -157,6 +158,7 @@ export function DashboardWorkspace(props: {
   // Create Product form
   const [prodName, setProdName] = useState("");
   const [prodSlug, setProdSlug] = useState("");
+  const [prodCategory, setProdCategory] = useState("Software");
   const [prodDescription, setProdDescription] = useState("");
   const [prodCoverUrl, setProdCoverUrl] = useState("");
   const [prodDeliveryContent, setProdDeliveryContent] = useState("");
@@ -174,6 +176,7 @@ export function DashboardWorkspace(props: {
     null,
   );
   const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editCoverUrl, setEditCoverUrl] = useState("");
   const [editPrice, setEditPrice] = useState("");
@@ -280,6 +283,7 @@ export function DashboardWorkspace(props: {
   function openManageProduct(p: ProductItem) {
     setManagingProductId(p.id);
     setEditName(p.name);
+    setEditCategory(p.category || "general");
     setEditDescription(p.description);
     setEditCoverUrl(p.coverUrl ?? "");
     setEditPrice((p.basePriceCents / 100).toFixed(2));
@@ -338,6 +342,7 @@ export function DashboardWorkspace(props: {
         storeId: selectedStoreId,
         name: prodName,
         slug: prodSlug,
+        category: prodCategory || "general",
         description: prodDescription,
         coverUrl: prodCoverUrl || undefined,
         deliveryContent: prodDeliveryContent,
@@ -371,6 +376,7 @@ export function DashboardWorkspace(props: {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: editName,
+        category: editCategory || "general",
         description: editDescription,
         coverUrl: editCoverUrl || null,
         basePriceCents: Math.round(Number(editPrice) * 100),
@@ -725,6 +731,15 @@ export function DashboardWorkspace(props: {
                 </option>
               ))}
             </select>
+            {activeStore && (
+              <Link
+                href={`/store/${activeStore.slug}`}
+                target="_blank"
+                className="hidden rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 sm:inline-flex"
+              >
+                Ver tienda ↗
+              </Link>
+            )}
           </div>
           <div className="flex items-center gap-4 text-sm">
             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
@@ -936,17 +951,28 @@ export function DashboardWorkspace(props: {
                     placeholder="Licencia Pro Anual"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium">
-                    Slug del checkout (/buy/slug)
-                  </label>
-                  <input
-                    required
-                    value={prodSlug}
-                    onChange={(e) => setProdSlug(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm"
-                    placeholder="licencia-pro-anual"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium">
+                      Slug del checkout (/buy/slug)
+                    </label>
+                    <input
+                      required
+                      value={prodSlug}
+                      onChange={(e) => setProdSlug(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm"
+                      placeholder="licencia-pro-anual"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium">Categoría</label>
+                    <input
+                      value={prodCategory}
+                      onChange={(e) => setProdCategory(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                      placeholder="Software, Licencias, Cursos..."
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-sm font-medium">Descripción</label>
@@ -1102,6 +1128,12 @@ export function DashboardWorkspace(props: {
                       onChange={(e) => setEditName(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                       placeholder="Nombre"
+                    />
+                    <input
+                      value={editCategory}
+                      onChange={(e) => setEditCategory(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      placeholder="Categoría (ej. Licencias)"
                     />
                     <input
                       type="number"

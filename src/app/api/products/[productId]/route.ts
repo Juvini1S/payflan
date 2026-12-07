@@ -7,6 +7,7 @@ import { requireSession } from "@/lib/auth";
 
 const updateProductSchema = z.object({
   name: z.string().min(2).max(120).optional(),
+  category: z.string().max(60).optional(),
   description: z.string().max(4000).optional(),
   coverUrl: z.string().url().nullable().optional().or(z.literal("")),
   status: z.enum(["draft", "published", "archived"]).optional(),
@@ -58,6 +59,9 @@ export async function PATCH(
       .update(products)
       .set({
         ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+        ...(body.category !== undefined
+          ? { category: body.category.trim() || "general" }
+          : {}),
         ...(body.description !== undefined ? { description: body.description } : {}),
         ...(body.coverUrl !== undefined
           ? { coverUrl: body.coverUrl || null }
