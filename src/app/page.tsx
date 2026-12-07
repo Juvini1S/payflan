@@ -109,29 +109,33 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6">
-            <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-              Oleada 3 (LatAm Empresarial &amp; Cripto)
-            </h3>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {upcomingGateways.map((gw) => (
-                <div
-                  key={gw.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-3.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-slate-800">
-                      {gw.name}
-                    </span>
-                    <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
-                      Oleada {gw.wave}
-                    </span>
+          {upcomingGateways.length > 0 && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+              <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
+                Próximas pasarelas
+              </h3>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {upcomingGateways.map((gw) => (
+                  <div
+                    key={gw.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-slate-800">
+                        {gw.name}
+                      </span>
+                      <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                        Oleada {gw.wave}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {gw.description}
+                    </p>
                   </div>
-                  <p className="mt-1 text-xs text-slate-600">{gw.description}</p>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </section>
 
         <section className="mt-12 grid gap-6 md:grid-cols-2">

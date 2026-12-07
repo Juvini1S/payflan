@@ -5,6 +5,8 @@ import {
   encryptWithSecret,
   generateLicenseKey,
   hmacSha256Hex,
+  hmacSha512Hex,
+  sha256Hex,
   timingSafeEqualHex,
 } from "../src/lib/crypto";
 import {
@@ -20,6 +22,12 @@ import {
   verifyCyberSourceSignature,
 } from "../src/gateways/cybersource";
 import { verifyMercadoPagoSignature } from "../src/gateways/mercadopago";
+import {
+  payuGateway,
+  verifyPayUConfirmationSignature,
+} from "../src/gateways/payu";
+import { verifyDlocalWebhookSignature } from "../src/gateways/dlocal";
+import { verifyNowPaymentsSignature } from "../src/gateways/crypto";
 import { listAllGateways, listImplementedGateways } from "../src/gateways/catalog";
 
 test("AES-256-GCM encrypts and decrypts gateway secrets safely", async () => {
@@ -276,19 +284,93 @@ test("Mercado Pago webhook signature validates manifest HMAC-SHA256", async () =
   assert.equal(invalid, false);
 });
 
-test("Gateway registry exposes Wave 1 + Wave 2 implemented adapters and Wave 3 roadmap", () => {
+test("PayU LatAm signs WebCheckout form and verifies trailing-zero confirmation webhook", async () => {
+  const apiKey = "payu-api-key-test";
+  const checkout = await payuGateway.createCheckout(
+    {
+      orderId: "ord-payu-1",
+      orderNumber: "ORD-PAYU-1",
+      storeId: "store-co",
+      storeName: "D TECH",
+      productName: "Plan Pro",
+      pricingModel: "one_time",
+      amountCents: 15000,
+      currency: "USD",
+      customerEmail: "buyer@latam.co",
+      successUrl: "https://pagos.dennis.gt/order/ord-payu-1",
+      cancelUrl: "https://pagos.dennis.gt/buy/pro",
+      webhookUrl: "https://pagos.dennis.gt/api/webhooks/gateway/payu/store-co",
+    },
+    {
+      mode: "sandbox",
+      credentials: { merchantId: "508029", accountId: "512321", apiKey },
+      publicConfig: {},
+    },
+  );
+  assert.equal(checkout.flow, "form_post");
+  assert.equal(checkout.formPost?.fields.algorithmSignature, "SHA256");
+
+  // PayU signs 150.00 as 150.0 in confirmation webhooks
+  const expectedSign = await sha256Hex(`${apiKey}~508029~ord-payu-1~150.0~USD~4`);
+  const verified = await verifyPayUConfirmationSignature({
+    apiKey,
+    merchantId: "508029",
+    referenceSale: "ord-payu-1",
+    value: "150.00",
+    currency: "USD",
+    statePol: "4",
+    providedSign: expectedSign,
+  });
+  assert.equal(verified, true);
+});
+
+test("dLocal Go and NOWPayments verify HMAC-SHA256 and canonical HMAC-SHA512 webhooks", async () => {
+  const rawBody = JSON.stringify({ payment_id: "DP-1", status: "PAID" });
+  const dlocalSig = await hmacSha256Hex(`api_key_1${rawBody}`, "secret_1");
+  assert.equal(
+    await verifyDlocalWebhookSignature({
+      authorizationHeader: `V2-HMAC-SHA256, Signature: ${dlocalSig}`,
+      apiKey: "api_key_1",
+      secretKey: "secret_1",
+      rawBody,
+    }),
+    true,
+  );
+
+  const npPayload = { z_field: 2, a_field: "paid", order_id: "ord-crypto-1" };
+  const canonical = JSON.stringify({
+    a_field: "paid",
+    order_id: "ord-crypto-1",
+    z_field: 2,
+  });
+  const npSig = await hmacSha512Hex(canonical, "ipn-secret-999");
+  assert.equal(
+    await verifyNowPaymentsSignature(npPayload, npSig, "ipn-secret-999"),
+    true,
+  );
+  assert.equal(
+    await verifyNowPaymentsSignature(npPayload, "bad-sig", "ipn-secret-999"),
+    false,
+  );
+});
+
+test("Gateway registry exposes all 14 implemented adapters across Waves 1, 2, and 3", () => {
   const implemented = listImplementedGateways().map((g) => g.id);
   assert.deepEqual(implemented.sort(), [
+    "conekta",
+    "crypto",
     "cybersource",
+    "dlocal",
     "manual_bank_gt",
     "mercadopago",
+    "openpay",
     "pagalo",
     "paypal",
+    "payu",
     "qpaypro",
     "recurrente",
     "stripe",
     "tilopay",
   ]);
-  const all = listAllGateways();
-  assert.equal(all.length, 14);
+  assert.equal(listAllGateways().length, 14);
 });

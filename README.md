@@ -6,8 +6,7 @@ Plataforma self-hosted de pasarelas de pago y comercio digital para **Guatemala,
 
 | Módulo | Qué incluye |
 | --- | --- |
-| **Pasarelas (Oleada 1)** | Stripe, PayPal, **Recurrente (Guatemala GTQ/USD)** y **Transferencia Bancaria / Depósito / QR (BI, Banrural, BAC, G&T)** con subida de boleta y aprobación en 1 clic. |
-| **Pasarelas (Oleadas 2 y 3)** | Arquitectura modular lista para Mercado Pago, Pagalo (GT), Tilopay (GT/CA), QPayPro (GT), CyberSource/VisaNet-NeoNet (GT), Conekta, Openpay, PayU, dLocal y Cripto. |
+| **Pasarelas (14 activas, PCI-free)** | **Globales:** Stripe, PayPal Smart Buttons, Cripto (NOWPayments USDT/USDC/BTC). **Guatemala:** Recurrente (embebido sin salir de tu dominio), Transferencia Bancaria / Depósito / QR (BI, Banrural, BAC, G&T), Tilopay, Pagalo, QPayPro, CyberSource / VisaNet-NeoNet. **LatAm:** Mercado Pago, Conekta, Openpay (BBVA), PayU LatAm y dLocal Go. |
 | **Catálogo y Checkout** | Productos digitales, variantes, suscripciones, *pay-what-you-want*, asientos extra, cupones (% o monto fijo) y links `/buy/<slug>`. |
 | **Entregas y Licencias** | Emisión automática de llaves de licencia con límite de dispositivos y API pública (`/api/v1/licenses/{activate,validate,deactivate}`). |
 | **Desarrolladores** | API pública `/api/v1/*` con API Keys con scopes y Webhooks salientes firmados con `HMAC-SHA256`. |
