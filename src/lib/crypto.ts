@@ -102,6 +102,25 @@ export async function hmacSha256Hex(
   return bytesToHex(new Uint8Array(signature));
 }
 
+export async function hmacSha256Base64(
+  payload: string,
+  secret: string,
+): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    encoder.encode(payload),
+  );
+  return bytesToBase64(new Uint8Array(signature));
+}
+
 export function timingSafeEqualHex(a: string, b: string): boolean {
   const normalizedA = a.trim().toLowerCase();
   const normalizedB = b.trim().toLowerCase();

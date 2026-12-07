@@ -15,6 +15,11 @@ import {
 import { calculateCheckoutPrice, validateReturnUrl } from "../src/lib/pricing";
 import { verifyStripeSignature } from "../src/gateways/stripe";
 import { manualBankGtGateway } from "../src/gateways/manual-bank-gt";
+import {
+  cyberSourceGateway,
+  verifyCyberSourceSignature,
+} from "../src/gateways/cybersource";
+import { verifyMercadoPagoSignature } from "../src/gateways/mercadopago";
 import { listAllGateways, listImplementedGateways } from "../src/gateways/catalog";
 
 test("AES-256-GCM encrypts and decrypts gateway secrets safely", async () => {
@@ -196,14 +201,94 @@ test("Manual Guatemala bank transfer gateway produces instructions filtered by c
   assert.equal(checkout.instructions?.bankAccounts[0].bankName, "Banco Industrial");
 });
 
-test("Gateway registry exposes Wave 1 implemented adapters and Wave 2/3 roadmap", () => {
+test("CyberSource Secure Acceptance signs and verifies HMAC-SHA256 Base64 hosted checkout form", async () => {
+  const secretKey = "cybersource-test-secret-key-gt";
+  const checkout = await cyberSourceGateway.createCheckout(
+    {
+      orderId: "ord-cs-1",
+      orderNumber: "ORD-CS-1",
+      storeId: "store-gt",
+      storeName: "D TECH",
+      productName: "Licencia Anual",
+      pricingModel: "one_time",
+      amountCents: 9900,
+      currency: "GTQ",
+      customerEmail: "buyer@dennis.gt",
+      successUrl: "https://pagos.dennis.gt/order/ord-cs-1",
+      cancelUrl: "https://pagos.dennis.gt/buy/licencia",
+      webhookUrl: "https://pagos.dennis.gt/api/webhooks/gateway/cybersource/store-gt",
+    },
+    {
+      mode: "sandbox",
+      credentials: {
+        profileId: "PROF-GT-1",
+        accessKey: "ACC-GT-1",
+        secretKey,
+      },
+      publicConfig: {},
+    },
+  );
+
+  assert.equal(checkout.flow, "form_post");
+  assert.equal(
+    checkout.formPost?.actionUrl,
+    "https://testsecureacceptance.cybersource.com/pay",
+  );
+  assert.ok(checkout.formPost?.fields.signature);
+
+  const verified = await verifyCyberSourceSignature(
+    checkout.formPost!.fields,
+    secretKey,
+  );
+  assert.equal(verified, true);
+
+  const tampered = await verifyCyberSourceSignature(
+    { ...checkout.formPost!.fields, amount: "1.00" },
+    secretKey,
+  );
+  assert.equal(tampered, false);
+});
+
+test("Mercado Pago webhook signature validates manifest HMAC-SHA256", async () => {
+  const secret = "mp-webhook-secret-123";
+  const ts = "1700000000";
+  const reqId = "req-abc";
+  const dataId = "987654321";
+  const sig = await hmacSha256Hex(
+    `id:${dataId};request-id:${reqId};ts:${ts};`,
+    secret,
+  );
+
+  const valid = await verifyMercadoPagoSignature({
+    xSignature: `ts=${ts},v1=${sig}`,
+    xRequestId: reqId,
+    dataId,
+    webhookSecret: secret,
+  });
+  assert.equal(valid, true);
+
+  const invalid = await verifyMercadoPagoSignature({
+    xSignature: `ts=${ts},v1=0000`,
+    xRequestId: reqId,
+    dataId,
+    webhookSecret: secret,
+  });
+  assert.equal(invalid, false);
+});
+
+test("Gateway registry exposes Wave 1 + Wave 2 implemented adapters and Wave 3 roadmap", () => {
   const implemented = listImplementedGateways().map((g) => g.id);
   assert.deepEqual(implemented.sort(), [
+    "cybersource",
     "manual_bank_gt",
+    "mercadopago",
+    "pagalo",
     "paypal",
+    "qpaypro",
     "recurrente",
     "stripe",
+    "tilopay",
   ]);
   const all = listAllGateways();
-  assert.ok(all.length >= 14);
+  assert.equal(all.length, 14);
 });

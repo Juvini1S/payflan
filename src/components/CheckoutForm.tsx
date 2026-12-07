@@ -195,6 +195,10 @@ export function CheckoutForm(props: {
       orderId?: string;
       gatewaySessionId?: string;
       checkoutUrl?: string;
+      formPost?: {
+        actionUrl: string;
+        fields: Record<string, string>;
+      };
       successUrl?: string;
       instructions?: {
         referenceCode: string;
@@ -235,6 +239,21 @@ export function CheckoutForm(props: {
           return;
         }
         window.location.href = data.checkoutUrl;
+        return;
+      }
+      if (data.flow === "form_post" && data.formPost) {
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = data.formPost.actionUrl;
+        for (const [k, v] of Object.entries(data.formPost.fields)) {
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = k;
+          input.value = v;
+          form.appendChild(input);
+        }
+        document.body.appendChild(form);
+        form.submit();
         return;
       }
       if (
@@ -739,22 +758,27 @@ export function CheckoutForm(props: {
                     const isStripe = gw.provider === "stripe";
                     const isRecurrente = gw.provider === "recurrente";
                     const isBank = gw.provider === "manual_bank_gt";
+                    const isMp = gw.provider === "mercadopago";
 
                     const btnStyle = isStripe
                       ? "bg-[#635BFF] text-white hover:bg-[#534be8]"
-                      : isRecurrente
-                        ? "bg-slate-900 text-white hover:bg-slate-800"
-                        : isBank
-                          ? "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                          : "bg-teal-700 text-white hover:bg-teal-800";
+                      : isMp
+                        ? "bg-[#009EE3] text-white hover:bg-[#0089c7]"
+                        : isRecurrente
+                          ? "bg-slate-900 text-white hover:bg-slate-800"
+                          : isBank
+                            ? "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
+                            : "bg-teal-700 text-white hover:bg-teal-800";
 
                     const label = isStripe
                       ? "Pagar con Tarjeta · Apple Pay · Google Pay (Stripe)"
                       : isRecurrente
                         ? "Pagar con Tarjeta · Apple Pay · GPay (Recurrente GT)"
-                        : isBank
-                          ? "Transferencia Bancaria / Depósito / QR (Guatemala)"
-                          : `Pagar con ${gw.displayName}`;
+                        : isMp
+                          ? "Pagar con Mercado Pago"
+                          : isBank
+                            ? "Transferencia Bancaria / Depósito / QR (Guatemala)"
+                            : `Pagar con ${gw.displayName}`;
 
                     return (
                       <button

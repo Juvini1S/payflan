@@ -229,6 +229,7 @@ export async function POST(request: Request) {
       flow: result.flow,
       gatewaySessionId: result.gatewaySessionId,
       checkoutUrl: result.checkoutUrl,
+      formPost: result.formPost,
       instructions: result.instructions,
       pricing,
     });

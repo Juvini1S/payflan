@@ -3,9 +3,8 @@ import { listAllGateways } from "@/gateways/catalog";
 
 export default function HomePage() {
   const gateways = listAllGateways();
-  const wave1 = gateways.filter((g) => g.wave === 1);
-  const wave2 = gateways.filter((g) => g.wave === 2);
-  const wave3 = gateways.filter((g) => g.wave === 3);
+  const activeGateways = gateways.filter((g) => g.implemented);
+  const upcomingGateways = gateways.filter((g) => !g.implemented);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -83,16 +82,16 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            {wave1.map((gw) => (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {activeGateways.map((gw) => (
               <div
                 key={gw.id}
                 className="rounded-2xl border border-teal-200 bg-white p-5 shadow-xs"
               >
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-semibold text-slate-900">{gw.name}</h3>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                    Activo · Oleada 1
+                  <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                    Activo · Oleada {gw.wave}
                   </span>
                 </div>
                 <p className="mt-2 text-sm text-slate-600">{gw.description}</p>
@@ -112,10 +111,10 @@ export default function HomePage() {
 
           <div className="rounded-2xl border border-slate-200 bg-white p-6">
             <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-              Oleada 2 (Guatemala / Centroamérica / LatAm) &amp; Oleada 3 (LatAm / Cripto)
+              Oleada 3 (LatAm Empresarial &amp; Cripto)
             </h3>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {[...wave2, ...wave3].map((gw) => (
+              {upcomingGateways.map((gw) => (
                 <div
                   key={gw.id}
                   className="rounded-xl border border-slate-200 bg-slate-50 p-3.5"

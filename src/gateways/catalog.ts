@@ -1,7 +1,12 @@
+import { cyberSourceGateway } from "./cybersource";
 import { manualBankGtGateway } from "./manual-bank-gt";
+import { mercadoPagoGateway } from "./mercadopago";
+import { pagaloGateway } from "./pagalo";
 import { paypalGateway } from "./paypal";
+import { qpayProGateway } from "./qpaypro";
 import { recurrenteGateway } from "./recurrente";
 import { stripeGateway } from "./stripe";
+import { tilopayGateway } from "./tilopay";
 import type {
   GatewayMetadata,
   GatewayProviderId,
@@ -9,119 +14,23 @@ import type {
 } from "./types";
 
 const adapterRegistry = new Map<GatewayProviderId, PaymentGatewayAdapter>([
+  // Wave 1 (Global + Guatemala core)
   ["stripe", stripeGateway],
   ["paypal", paypalGateway],
   ["recurrente", recurrenteGateway],
   ["manual_bank_gt", manualBankGtGateway],
+  // Wave 2 (Guatemala + LatAm)
+  ["mercadopago", mercadoPagoGateway],
+  ["tilopay", tilopayGateway],
+  ["pagalo", pagaloGateway],
+  ["qpaypro", qpayProGateway],
+  ["cybersource", cyberSourceGateway],
 ]);
 
 /**
- * Planned Wave 2 & Wave 3 gateway catalog definitions so the UI and architecture
- * expose the full roadmap cleanly while keeping adapter registration modular.
+ * Planned Wave 3 gateway catalog definitions.
  */
 export const PLANNED_GATEWAY_CATALOG: GatewayMetadata[] = [
-  {
-    id: "mercadopago",
-    name: "Mercado Pago",
-    region: "latam",
-    wave: 2,
-    implemented: false,
-    description: "Checkout Pro, tarjetas locales y suscripciones en LatAm.",
-    supportedCurrencies: ["MXN", "ARS", "BRL", "CLP", "COP", "PEN", "UYU", "USD"],
-    capabilities: {
-      oneTime: true,
-      subscriptions: true,
-      refunds: true,
-      webhooks: true,
-      manualVerification: false,
-    },
-    credentialFields: [
-      { key: "accessToken", label: "Access Token", type: "secret", required: true },
-      { key: "webhookSecret", label: "Webhook Secret", type: "secret", required: false },
-    ],
-  },
-  {
-    id: "pagalo",
-    name: "Pagalo (Guatemala)",
-    region: "guatemala",
-    wave: 2,
-    implemented: false,
-    description: "Cobros con tarjeta en Guatemala (GTQ y USD) vía API Pagalo.",
-    supportedCurrencies: ["GTQ", "USD"],
-    capabilities: {
-      oneTime: true,
-      subscriptions: true,
-      refunds: true,
-      webhooks: true,
-      manualVerification: false,
-    },
-    credentialFields: [
-      { key: "idenEmpresa", label: "ID Empresa", type: "text", required: true },
-      { key: "token", label: "Token API", type: "secret", required: true },
-    ],
-  },
-  {
-    id: "tilopay",
-    name: "Tilopay (Guatemala / Centroamérica)",
-    region: "guatemala",
-    wave: 2,
-    implemented: false,
-    description: "Procesador regional en Centroamérica con soporte GTQ y USD.",
-    supportedCurrencies: ["GTQ", "USD", "CRC", "HNL", "NIO", "PAB"],
-    capabilities: {
-      oneTime: true,
-      subscriptions: true,
-      refunds: true,
-      webhooks: true,
-      manualVerification: false,
-    },
-    credentialFields: [
-      { key: "apiUser", label: "API User", type: "text", required: true },
-      { key: "apiPassword", label: "API Password", type: "secret", required: true },
-      { key: "apiKey", label: "API Key", type: "secret", required: true },
-    ],
-  },
-  {
-    id: "qpaypro",
-    name: "QPayPro (Guatemala)",
-    region: "guatemala",
-    wave: 2,
-    implemented: false,
-    description: "Pasarela guatemalteca con VisaCuotas y cobros en GTQ/USD.",
-    supportedCurrencies: ["GTQ", "USD"],
-    capabilities: {
-      oneTime: true,
-      subscriptions: true,
-      refunds: true,
-      webhooks: true,
-      manualVerification: false,
-    },
-    credentialFields: [
-      { key: "publicKey", label: "Public Key", type: "text", required: true },
-      { key: "privateKey", label: "Private Key", type: "secret", required: true },
-    ],
-  },
-  {
-    id: "cybersource",
-    name: "CyberSource / VisaNet-NeoNet (Guatemala)",
-    region: "guatemala",
-    wave: 2,
-    implemented: false,
-    description: "Integración bancaria directa en Guatemala (NeoNet / BAC / VisaNet).",
-    supportedCurrencies: ["GTQ", "USD"],
-    capabilities: {
-      oneTime: true,
-      subscriptions: true,
-      refunds: true,
-      webhooks: true,
-      manualVerification: false,
-    },
-    credentialFields: [
-      { key: "merchantId", label: "Merchant ID", type: "text", required: true },
-      { key: "keyId", label: "Key ID", type: "text", required: true },
-      { key: "sharedSecret", label: "Shared Secret", type: "secret", required: true },
-    ],
-  },
   {
     id: "conekta",
     name: "Conekta",
@@ -147,7 +56,8 @@ export const PLANNED_GATEWAY_CATALOG: GatewayMetadata[] = [
     region: "latam",
     wave: 3,
     implemented: false,
-    description: "Cobros con tarjeta, tiendas y transferencias en México/Colombia/Perú.",
+    description:
+      "Cobros con tarjeta, tiendas y transferencias en México/Colombia/Perú.",
     supportedCurrencies: ["MXN", "COP", "PEN", "USD"],
     capabilities: {
       oneTime: true,
@@ -167,7 +77,8 @@ export const PLANNED_GATEWAY_CATALOG: GatewayMetadata[] = [
     region: "latam",
     wave: 3,
     implemented: false,
-    description: "Pagos regionales en Colombia, México, Perú, Chile, Argentina y Brasil.",
+    description:
+      "Pagos regionales en Colombia, México, Perú, Chile, Argentina y Brasil.",
     supportedCurrencies: ["COP", "MXN", "PEN", "CLP", "ARS", "BRL", "USD"],
     capabilities: {
       oneTime: true,
@@ -189,7 +100,16 @@ export const PLANNED_GATEWAY_CATALOG: GatewayMetadata[] = [
     wave: 3,
     implemented: false,
     description: "Pagos locales multi-país en LatAm y mercados emergentes.",
-    supportedCurrencies: ["USD", "GTQ", "MXN", "COP", "BRL", "ARS", "CLP", "PEN"],
+    supportedCurrencies: [
+      "USD",
+      "GTQ",
+      "MXN",
+      "COP",
+      "BRL",
+      "ARS",
+      "CLP",
+      "PEN",
+    ],
     capabilities: {
       oneTime: true,
       subscriptions: true,
@@ -208,7 +128,8 @@ export const PLANNED_GATEWAY_CATALOG: GatewayMetadata[] = [
     region: "global",
     wave: 3,
     implemented: false,
-    description: "Cobros con stablecoins y Bitcoin vía NOWPayments o BTCPay Server.",
+    description:
+      "Cobros con stablecoins y Bitcoin vía NOWPayments o BTCPay Server.",
     supportedCurrencies: ["USD", "USDT", "USDC", "BTC"],
     capabilities: {
       oneTime: true,
@@ -219,7 +140,12 @@ export const PLANNED_GATEWAY_CATALOG: GatewayMetadata[] = [
     },
     credentialFields: [
       { key: "apiKey", label: "API Key", type: "secret", required: true },
-      { key: "ipnSecret", label: "IPN Secret", type: "secret", required: false },
+      {
+        key: "ipnSecret",
+        label: "IPN Secret",
+        type: "secret",
+        required: false,
+      },
     ],
   },
 ];
@@ -241,6 +167,8 @@ export function listImplementedGateways(): GatewayMetadata[] {
 export function listAllGateways(): GatewayMetadata[] {
   const implemented = listImplementedGateways();
   const implementedIds = new Set(implemented.map((g) => g.id));
-  const planned = PLANNED_GATEWAY_CATALOG.filter((g) => !implementedIds.has(g.id));
+  const planned = PLANNED_GATEWAY_CATALOG.filter(
+    (g) => !implementedIds.has(g.id),
+  );
   return [...implemented, ...planned];
 }

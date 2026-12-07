@@ -89,9 +89,13 @@ export interface BankAccountInstruction {
 }
 
 export interface GatewayCheckoutResult {
-  flow: "redirect" | "manual_instructions";
+  flow: "redirect" | "manual_instructions" | "form_post";
   checkoutUrl?: string;
   gatewaySessionId: string;
+  formPost?: {
+    actionUrl: string;
+    fields: Record<string, string>;
+  };
   instructions?: {
     referenceCode: string;
     amountCents: number;
