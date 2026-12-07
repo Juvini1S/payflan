@@ -22,7 +22,7 @@
  * - RESEND_API_KEY            (optional: admin/customer emails if SEND_CUSTOMER_EMAIL=true)
  * - LICENSE_FROM_EMAIL        (optional: e.g. QuetzalMail <noreply@dennis.gt>)
  * - ADMIN_ALERT_EMAIL         (optional: admin alert recipient)
- * - SEND_CUSTOMER_EMAIL       (optional: "true" to send license email from Worker; default "false" because Payments already emails the buyer)
+ * - SEND_CUSTOMER_EMAIL       (optional: defaults to "true" when RESEND_API_KEY is set; set "false" to disable)
  */
 
 const BRAND = {
@@ -436,12 +436,14 @@ async function handlePaymentsWebhook(request, env) {
         console.log("ORDERS_MIRROR_SKIP", err.message);
       }
 
-      if (String(env.SEND_CUSTOMER_EMAIL || "").toLowerCase() === "true" && customerEmail) {
+      if (String(env.SEND_CUSTOMER_EMAIL || "true").toLowerCase() !== "false" && customerEmail) {
         await sendLicenseEmail(env, {
           to: customerEmail,
           licenseKey,
           plan,
           seatLimit,
+          billingMode,
+          expiresAt,
         });
       }
 
@@ -636,6 +638,19 @@ async function handlePaymentsWebhook(request, env) {
           .run();
 
         if (data.manual) {
+          if (
+            String(env.SEND_CUSTOMER_EMAIL || "true").toLowerCase() !== "false" &&
+            customerEmail
+          ) {
+            await sendLicenseEmail(env, {
+              to: customerEmail,
+              licenseKey,
+              plan,
+              seatLimit,
+              billingMode,
+              expiresAt,
+            });
+          }
           await notifyAdmin(env, {
             emoji: "🔑",
             title: "Licencia manual sincronizada desde Payments",
@@ -1631,11 +1646,35 @@ async function notifyAdmin(env, { emoji, title, lines }) {
   return Promise.allSettled(tasks);
 }
 
-async function sendLicenseEmail(env, { to, licenseKey, plan, seatLimit }) {
+async function sendLicenseEmail(
+  env,
+  { to, licenseKey, plan, seatLimit, billingMode = "lifetime", expiresAt = null },
+) {
   if (!env.RESEND_API_KEY || !to) return { ok: false, skipped: true };
   const fromAddress = env.LICENSE_FROM_EMAIL || BRAND.defaultFromEmail;
   const planName = plan === "team" ? "Team" : "Pro";
   const seatsText = plan === "team" ? "Ilimitadas" : `${seatLimit} cuentas`;
+  const cycleText =
+    billingMode === "yearly"
+      ? "Anual"
+      : billingMode === "monthly"
+        ? "Mensual"
+        : "Vitalicia";
+  const validityText = expiresAt ? expiresAt.slice(0, 10) : "Sin vencimiento (Vitalicia)";
+
+  const htmlBody = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;color:#0f172a;line-height:1.6;">
+      <h2 style="margin-bottom:6px;">¡Tu licencia de ${escapeHtml(BRAND.name)} ${escapeHtml(planName)} está lista!</h2>
+      <p style="color:#475569;margin-top:0;">Plan: <strong>${escapeHtml(planName)} (${escapeHtml(cycleText)})</strong> · Cuentas: <strong>${escapeHtml(seatsText)}</strong></p>
+      <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:16px;margin:18px 0;">
+        <p style="margin:0 0 4px;font-size:12px;text-transform:uppercase;color:#115e59;font-weight:700;">Clave de licencia</p>
+        <p style="margin:0;font-family:monospace;font-size:17px;font-weight:700;color:#134e4a;word-break:break-all;">${escapeHtml(licenseKey)}</p>
+      </div>
+      <p style="font-size:13px;color:#475569;">Vigencia: <strong>${escapeHtml(validityText)}</strong></p>
+      <p style="font-size:13px;color:#475569;">Para activarla, entra a tu panel de ${escapeHtml(BRAND.name)} → <strong>Settings → Licenses</strong> y pega tu clave.</p>
+      <p style="font-size:12px;color:#64748b;margin-top:20px;">Soporte: ${escapeHtml(BRAND.supportEmail)}</p>
+    </div>
+  `.trim();
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -1647,7 +1686,8 @@ async function sendLicenseEmail(env, { to, licenseKey, plan, seatLimit }) {
       from: fromAddress,
       to: [to],
       subject: `Tu licencia de ${BRAND.name} ${planName}`,
-      text: `Tu licencia de ${BRAND.name} ${planName} (${seatsText}) está activa:\n\n${licenseKey}\n\nActívala en Settings -> Licenses.\nSoporte: ${BRAND.supportEmail}`,
+      html: htmlBody,
+      text: `Tu licencia de ${BRAND.name} ${planName} (${cycleText}, ${seatsText}) está activa:\n\n${licenseKey}\n\nVigencia: ${validityText}\nActívala en Settings -> Licenses.\nSoporte: ${BRAND.supportEmail}`,
     }),
   });
   return { ok: res.ok, status: res.status };
