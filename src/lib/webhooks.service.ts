@@ -1,0 +1,111 @@
+import "server-only";
+
+import { and, eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { webhookDeliveries, webhookEndpoints } from "@/db/schema";
+import { decryptWithSecret, hmacSha256Hex } from "./crypto";
+import { requireEnv } from "./env";
+
+export type OutboundWebhookEvent =
+  | "order.paid"
+  | "order.refunded"
+  | "order.awaiting_verification"
+  | "license.created"
+  | "license.activated"
+  | "license.deactivated"
+  | "subscription.created"
+  | "subscription.cancelled";
+
+export async function dispatchStoreWebhooks(
+  storeId: string,
+  eventType: OutboundWebhookEvent,
+  data: Record<string, unknown>,
+): Promise<void> {
+  const db = await getDb();
+  const endpoints = await db.query.webhookEndpoints.findMany({
+    where: and(
+      eq(webhookEndpoints.storeId, storeId),
+      eq(webhookEndpoints.active, true),
+    ),
+  });
+  if (endpoints.length === 0) return;
+
+  const encSecret = await requireEnv("ENCRYPTION_KEY");
+  const now = new Date().toISOString();
+  const timestamp = Math.floor(Date.now() / 1000);
+
+  await Promise.allSettled(
+    endpoints.map(async (endpoint) => {
+      let subscribedEvents: string[] = ["*"];
+      try {
+        subscribedEvents = JSON.parse(endpoint.eventsJson) as string[];
+      } catch {
+        subscribedEvents = ["*"];
+      }
+
+      if (
+        !subscribedEvents.includes("*") &&
+        !subscribedEvents.includes(eventType)
+      ) {
+        return;
+      }
+
+      const deliveryId = crypto.randomUUID();
+      const payload = JSON.stringify({
+        id: deliveryId,
+        event: eventType,
+        storeId,
+        createdAt: now,
+        data,
+      });
+
+      const signingSecret = await decryptWithSecret(
+        endpoint.secretEncrypted,
+        encSecret,
+      );
+      const signature = await hmacSha256Hex(`${timestamp}.${payload}`, signingSecret);
+
+      let statusCode: number | null = null;
+      let responseBody = "";
+      let deliveredAt: string | null = null;
+
+      try {
+        const res = await fetch(endpoint.url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Payments-Event": eventType,
+            "X-Payments-Delivery": deliveryId,
+            "X-Payments-Signature": `t=${timestamp},v1=${signature}`,
+          },
+          body: payload,
+          signal: AbortSignal.timeout(10_000),
+        });
+        statusCode = res.status;
+        responseBody = (await res.text()).slice(0, 1000);
+        if (res.ok) {
+          deliveredAt = new Date().toISOString();
+        }
+      } catch (err) {
+        responseBody =
+          err instanceof Error ? err.message : "Webhook delivery failed";
+      }
+
+      await db.insert(webhookDeliveries).values({
+        id: deliveryId,
+        endpointId: endpoint.id,
+        storeId,
+        eventType,
+        payloadJson: payload,
+        statusCode,
+        responseBody,
+        attemptCount: 1,
+        deliveredAt,
+        nextRetryAt: deliveredAt
+          ? null
+          : new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+        createdAt: now,
+      });
+    }),
+  );
+}

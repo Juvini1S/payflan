@@ -1,0 +1,45 @@
+import "server-only";
+
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+
+export type AppEnvKey =
+  | keyof CloudflareEnv
+  | "DATABASE_URL"
+  | "DATABASE_AUTH_TOKEN"
+  | "STORAGE_DIR"
+  | "PORT"
+  | "NODE_ENV";
+
+export async function getEnv(key: AppEnvKey): Promise<string | undefined> {
+  if (process.env.RUNTIME_MODE === "cloudflare") {
+    try {
+      const { env } = await getCloudflareContext({ async: true });
+      const value = (env as unknown as Record<string, unknown>)[key];
+      if (typeof value === "string" && value.trim().length > 0) {
+        return value.trim();
+      }
+    } catch {
+      // Fallback to process.env
+    }
+  }
+  const fallback = process.env[key];
+  return fallback && fallback.trim().length > 0 ? fallback.trim() : undefined;
+}
+
+export async function requireEnv(key: AppEnvKey): Promise<string> {
+  const value = await getEnv(key);
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${String(key)}`);
+  }
+  return value;
+}
+
+export async function getAppUrl(fallbackRequestUrl?: string): Promise<string> {
+  const configured = await getEnv("APP_URL");
+  if (configured) return configured.replace(/\/+$/, "");
+  if (fallbackRequestUrl) {
+    const parsed = new URL(fallbackRequestUrl);
+    return parsed.origin;
+  }
+  return "http://localhost:3000";
+}

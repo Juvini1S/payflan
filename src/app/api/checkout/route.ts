@@ -1,0 +1,238 @@
+import { NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { coupons, orders, products, productVariants, stores } from "@/db/schema";
+import type { GatewayProviderId } from "@/gateways/types";
+import { getAppUrl } from "@/lib/env";
+import { fulfillPaidOrder } from "@/lib/fulfillment.service";
+import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
+import { calculateCheckoutPrice, validateReturnUrl } from "@/lib/pricing";
+
+const checkoutSchema = z.object({
+  storeId: z.string().min(1),
+  productId: z.string().min(1),
+  variantId: z.string().optional(),
+  gatewayProvider: z.string().min(1),
+  customerEmail: z.string().email(),
+  customerName: z.string().max(120).optional(),
+  couponCode: z.string().max(40).optional(),
+  customAmountCents: z.number().int().min(0).optional(),
+  extraSeats: z.number().int().min(0).max(1000).default(0),
+  returnUrl: z.string().optional(),
+  customData: z.record(z.string(), z.string()).optional(),
+});
+
+function generateOrderNumber(): string {
+  const stamp = Date.now().toString(36).toUpperCase();
+  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `ORD-${stamp}-${suffix}`;
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = checkoutSchema.parse(await request.json());
+    const db = await getDb();
+
+    const store = await db.query.stores.findFirst({
+      where: eq(stores.id, body.storeId),
+    });
+    if (!store) {
+      return NextResponse.json({ error: "Store not found." }, { status: 404 });
+    }
+
+    const product = await db.query.products.findFirst({
+      where: and(
+        eq(products.id, body.productId),
+        eq(products.storeId, store.id),
+      ),
+    });
+    if (!product || product.status !== "published") {
+      return NextResponse.json(
+        { error: "Product is not available for purchase." },
+        { status: 404 },
+      );
+    }
+
+    const variant = body.variantId
+      ? await db.query.productVariants.findFirst({
+          where: and(
+            eq(productVariants.id, body.variantId),
+            eq(productVariants.productId, product.id),
+          ),
+        })
+      : null;
+
+    const coupon = body.couponCode
+      ? await db.query.coupons.findFirst({
+          where: and(
+            eq(coupons.storeId, store.id),
+            eq(coupons.code, body.couponCode.trim().toUpperCase()),
+          ),
+        })
+      : null;
+
+    const pricing = calculateCheckoutPrice({
+      pricingModel: product.pricingModel as "one_time" | "subscription" | "pwyw",
+      basePriceCents: variant?.priceCents ?? product.basePriceCents,
+      minPriceCents: product.minPriceCents,
+      customAmountCents: body.customAmountCents,
+      currency: variant?.currency ?? product.currency,
+      extraSeats: body.extraSeats,
+      extraSeatPriceCents: product.extraSeatPriceCents,
+      allowExtraSeats: product.allowExtraSeats,
+      coupon: coupon
+        ? {
+            type: coupon.type as "percent" | "fixed",
+            value: coupon.value,
+            currency: coupon.currency,
+            productId: coupon.productId,
+            maxUses: coupon.maxUses,
+            usedCount: coupon.usedCount,
+            startsAt: coupon.startsAt,
+            expiresAt: coupon.expiresAt,
+            active: coupon.active,
+          }
+        : null,
+      productId: product.id,
+    });
+
+    if (body.couponCode && !pricing.couponApplied) {
+      return NextResponse.json(
+        { error: pricing.couponError || "Invalid coupon code." },
+        { status: 400 },
+      );
+    }
+
+    const allowedDomains = JSON.parse(
+      store.allowedRedirectDomainsJson || "[]",
+    ) as string[];
+    const validatedReturnUrl = validateReturnUrl(
+      body.returnUrl,
+      allowedDomains,
+      process.env.NODE_ENV !== "production",
+    );
+
+    const now = new Date().toISOString();
+    const orderId = crypto.randomUUID();
+    const orderNumber = generateOrderNumber();
+
+    // Handle 100% discounted or free products instantly
+    if (pricing.totalCents === 0) {
+      await db.insert(orders).values({
+        id: orderId,
+        storeId: store.id,
+        orderNumber,
+        customerEmail: body.customerEmail.trim().toLowerCase(),
+        customerName: body.customerName?.trim() ?? "",
+        productId: product.id,
+        variantId: variant?.id ?? null,
+        couponId: pricing.couponApplied ? (coupon?.id ?? null) : null,
+        gatewayProvider: "free",
+        gatewayMode: "live",
+        status: "pending",
+        subtotalCents: pricing.subtotalCents,
+        discountCents: pricing.discountCents,
+        taxCents: 0,
+        totalCents: 0,
+        refundedCents: 0,
+        currency: pricing.currency,
+        extraSeats: body.extraSeats,
+        customDataJson: JSON.stringify(body.customData ?? {}),
+        returnUrl: validatedReturnUrl ?? product.redirectUrl ?? null,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      const fulfilled = await fulfillPaidOrder({ orderId });
+      return NextResponse.json({
+        flow: "instant",
+        orderId,
+        orderNumber,
+        licenseKey: fulfilled.license?.licenseKey ?? null,
+        successUrl: `/order/${orderId}`,
+      });
+    }
+
+    const { adapter, context } = await loadStoreGatewayRuntime(
+      store.id,
+      body.gatewayProvider as GatewayProviderId,
+    );
+
+    await db.insert(orders).values({
+      id: orderId,
+      storeId: store.id,
+      orderNumber,
+      customerEmail: body.customerEmail.trim().toLowerCase(),
+      customerName: body.customerName?.trim() ?? "",
+      productId: product.id,
+      variantId: variant?.id ?? null,
+      couponId: pricing.couponApplied ? (coupon?.id ?? null) : null,
+      gatewayProvider: adapter.metadata.id,
+      gatewayMode: context.mode,
+      status: "pending",
+      subtotalCents: pricing.subtotalCents,
+      discountCents: pricing.discountCents,
+      taxCents: 0,
+      totalCents: pricing.totalCents,
+      refundedCents: 0,
+      currency: pricing.currency,
+      extraSeats: body.extraSeats,
+      customDataJson: JSON.stringify(body.customData ?? {}),
+      returnUrl: validatedReturnUrl ?? product.redirectUrl ?? null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const appUrl = await getAppUrl(request.url);
+    const result = await adapter.createCheckout(
+      {
+        orderId,
+        orderNumber,
+        storeId: store.id,
+        storeName: store.name,
+        productName: variant ? `${product.name} — ${variant.name}` : product.name,
+        productDescription: product.description,
+        pricingModel: product.pricingModel as "one_time" | "subscription" | "pwyw",
+        billingInterval:
+          (variant?.billingInterval ?? product.billingInterval) as
+            | "month"
+            | "year"
+            | null,
+        amountCents: pricing.totalCents,
+        currency: pricing.currency,
+        customerEmail: body.customerEmail.trim().toLowerCase(),
+        customerName: body.customerName?.trim(),
+        successUrl: `${appUrl}/order/${orderId}?status=success`,
+        cancelUrl: `${appUrl}/buy/${product.slug}?cancelled=1`,
+        webhookUrl: `${appUrl}/api/webhooks/gateway/${adapter.metadata.id}/${store.id}`,
+        metadata: body.customData,
+      },
+      context,
+    );
+
+    await db
+      .update(orders)
+      .set({
+        gatewaySessionId: result.gatewaySessionId,
+        status:
+          result.flow === "manual_instructions"
+            ? "awaiting_verification"
+            : "pending",
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(orders.id, orderId));
+
+    return NextResponse.json({
+      orderId,
+      orderNumber,
+      flow: result.flow,
+      checkoutUrl: result.checkoutUrl,
+      instructions: result.instructions,
+      pricing,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Checkout failed.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

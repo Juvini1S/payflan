@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { stores } from "@/db/schema";
+import { requireSession } from "@/lib/auth";
+import { getPlatformLicenseStatus } from "@/lib/platform-license.service";
+
+const createStoreSchema = z.object({
+  name: z.string().min(2).max(100),
+  slug: z
+    .string()
+    .min(2)
+    .max(50)
+    .regex(/^[a-z0-9-]+$/),
+  description: z.string().max(500).default(""),
+  defaultCurrency: z.string().length(3).default("GTQ"),
+  primaryColor: z.string().default("#0f766e"),
+  supportEmail: z.string().email().optional(),
+});
+
+export async function GET() {
+  const auth = await requireSession();
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const db = await getDb();
+  const list = await db.query.stores.findMany({
+    where: eq(stores.ownerId, auth.user.id),
+  });
+  return NextResponse.json({ stores: list });
+}
+
+export async function POST(request: Request) {
+  const auth = await requireSession();
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = createStoreSchema.parse(await request.json());
+    const db = await getDb();
+    const existingStores = await db.query.stores.findMany({
+      where: eq(stores.ownerId, auth.user.id),
+    });
+
+    if (existingStores.length >= 1) {
+      const license = await getPlatformLicenseStatus();
+      const canMultiStore =
+        license.valid && license.features.includes("multi_store");
+      if (!canMultiStore) {
+        return NextResponse.json(
+          {
+            error:
+              "Creating multiple stores requires an active Pro license with multi_store enabled.",
+            code: "PRO_FEATURE_REQUIRED",
+          },
+          { status: 403 },
+        );
+      }
+      if (
+        license.maxStores !== null &&
+        existingStores.length >= license.maxStores
+      ) {
+        return NextResponse.json(
+          {
+            error: `Your license allows up to ${license.maxStores} stores.`,
+            code: "STORE_LIMIT_REACHED",
+          },
+          { status: 403 },
+        );
+      }
+    }
+
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    await db.insert(stores).values({
+      id,
+      ownerId: auth.user.id,
+      slug: body.slug.toLowerCase(),
+      name: body.name.trim(),
+      description: body.description,
+      defaultCurrency: body.defaultCurrency.toUpperCase(),
+      primaryColor: body.primaryColor,
+      supportEmail: body.supportEmail ?? null,
+      isDefault: existingStores.length === 0,
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const created = await db.query.stores.findFirst({ where: eq(stores.id, id) });
+    return NextResponse.json({ store: created }, { status: 201 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not create store.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

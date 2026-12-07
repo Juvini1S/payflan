@@ -1,0 +1,40 @@
+services:
+  payments:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # Cuando publiques tu imagen en GHCR o Docker Hub, reemplaza `build` por:
+    # image: ghcr.io/tu-org/payments:latest
+    container_name: payments
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      APP_NAME: "${APP_NAME:-Payments}"
+      APP_URL: "${APP_URL:-http://localhost:3000}"
+      # Opcionales: si los dejas vacíos, el contenedor los genera y persiste automáticamente en /data/.secrets.env
+      AUTH_SECRET: "${AUTH_SECRET:-}"
+      ENCRYPTION_KEY: "${ENCRYPTION_KEY:-}"
+      # Persistencia SQLite + Archivos en el volumen Docker /data
+      DATABASE_URL: "${DATABASE_URL:-file:/data/payments.db}"
+      DATABASE_AUTH_TOKEN: "${DATABASE_AUTH_TOKEN:-}"
+      STORAGE_DIR: "${STORAGE_DIR:-/data/storage}"
+      # Tu llave pública Ed25519 para validar licencias Pro (Multi-tienda + Dominios Custom)
+      LICENSE_PUBLIC_KEY: "${LICENSE_PUBLIC_KEY:-}"
+      LICENSE_API_URL: "${LICENSE_API_URL:-}"
+      # Correo transaccional (opcional)
+      EMAIL_PROVIDER: "${EMAIL_PROVIDER:-console}"
+      EMAIL_FROM: "${EMAIL_FROM:-no-reply@example.com}"
+      RESEND_API_KEY: "${RESEND_API_KEY:-}"
+    volumes:
+      - payments_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  payments_data:
+    driver: local

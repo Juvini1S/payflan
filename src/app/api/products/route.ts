@@ -1,0 +1,159 @@
+import { NextResponse } from "next/server";
+import { and, desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { products, productVariants, stores } from "@/db/schema";
+import { requireSession } from "@/lib/auth";
+
+const variantSchema = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().max(500).default(""),
+  priceCents: z.number().int().min(0),
+  currency: z.string().length(3).optional(),
+  billingInterval: z.enum(["month", "year"]).nullable().optional(),
+  trialDays: z.number().int().min(0).default(0),
+  seatLimit: z.number().int().min(1).nullable().optional(),
+  deliveryContent: z.string().optional(),
+});
+
+const createProductSchema = z.object({
+  storeId: z.string().min(1),
+  name: z.string().min(2).max(120),
+  slug: z
+    .string()
+    .min(2)
+    .max(80)
+    .regex(/^[a-z0-9-]+$/),
+  description: z.string().max(4000).default(""),
+  category: z.string().max(60).default("general"),
+  status: z.enum(["draft", "published", "archived"]).default("published"),
+  pricingModel: z.enum(["one_time", "subscription", "pwyw"]).default("one_time"),
+  basePriceCents: z.number().int().min(0),
+  minPriceCents: z.number().int().min(0).default(0),
+  currency: z.string().length(3).default("GTQ"),
+  billingInterval: z.enum(["month", "year"]).nullable().optional(),
+  trialDays: z.number().int().min(0).default(0),
+  deliveryType: z.enum(["file", "license", "text", "mixed"]).default("mixed"),
+  deliveryContent: z.string().default(""),
+  licenseEnabled: z.boolean().default(false),
+  baseSeatLimit: z.number().int().min(1).nullable().optional(),
+  allowExtraSeats: z.boolean().default(false),
+  extraSeatPriceCents: z.number().int().min(0).default(0),
+  extraSeatLabel: z.string().max(60).default("Extra seat"),
+  redirectUrl: z.string().url().optional().or(z.literal("")),
+  autoRedirect: z.boolean().default(true),
+  variants: z.array(variantSchema).default([]),
+});
+
+export async function GET(request: Request) {
+  const auth = await requireSession();
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const url = new URL(request.url);
+  const storeId = url.searchParams.get("storeId");
+
+  const db = await getDb();
+  const userStores = await db.query.stores.findMany({
+    where: eq(stores.ownerId, auth.user.id),
+  });
+  const activeStore =
+    (storeId ? userStores.find((s) => s.id === storeId) : userStores[0]) ?? null;
+  if (!activeStore) {
+    return NextResponse.json({ products: [] });
+  }
+
+  const rows = await db.query.products.findMany({
+    where: eq(products.storeId, activeStore.id),
+    orderBy: [desc(products.createdAt)],
+  });
+  const allVariants = await db.query.productVariants.findMany({
+    where: eq(productVariants.storeId, activeStore.id),
+  });
+
+  return NextResponse.json({
+    storeId: activeStore.id,
+    products: rows.map((p) => ({
+      ...p,
+      variants: allVariants.filter((v) => v.productId === p.id),
+    })),
+  });
+}
+
+export async function POST(request: Request) {
+  const auth = await requireSession();
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = createProductSchema.parse(await request.json());
+    const db = await getDb();
+    const store = await db.query.stores.findFirst({
+      where: and(eq(stores.id, body.storeId), eq(stores.ownerId, auth.user.id)),
+    });
+    if (!store) {
+      return NextResponse.json({ error: "Store not found." }, { status: 404 });
+    }
+
+    const now = new Date().toISOString();
+    const productId = crypto.randomUUID();
+    const currency = body.currency.toUpperCase();
+
+    await db.insert(products).values({
+      id: productId,
+      storeId: store.id,
+      slug: body.slug.toLowerCase(),
+      name: body.name.trim(),
+      description: body.description,
+      category: body.category,
+      status: body.status,
+      pricingModel: body.pricingModel,
+      basePriceCents: body.basePriceCents,
+      minPriceCents: body.minPriceCents,
+      currency,
+      billingInterval: body.billingInterval ?? null,
+      trialDays: body.trialDays,
+      deliveryType: body.deliveryType,
+      deliveryContent: body.deliveryContent,
+      licenseEnabled: body.licenseEnabled,
+      baseSeatLimit: body.baseSeatLimit ?? null,
+      allowExtraSeats: body.allowExtraSeats,
+      extraSeatPriceCents: body.extraSeatPriceCents,
+      extraSeatLabel: body.extraSeatLabel,
+      redirectUrl: body.redirectUrl || null,
+      autoRedirect: body.autoRedirect,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    for (let i = 0; i < body.variants.length; i += 1) {
+      const v = body.variants[i];
+      await db.insert(productVariants).values({
+        id: crypto.randomUUID(),
+        productId,
+        storeId: store.id,
+        name: v.name.trim(),
+        description: v.description,
+        priceCents: v.priceCents,
+        currency: (v.currency ?? currency).toUpperCase(),
+        billingInterval: v.billingInterval ?? body.billingInterval ?? null,
+        trialDays: v.trialDays,
+        seatLimit: v.seatLimit ?? null,
+        deliveryContent: v.deliveryContent ?? null,
+        sortOrder: i,
+        active: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    const created = await db.query.products.findFirst({
+      where: eq(products.id, productId),
+    });
+    return NextResponse.json({ product: created }, { status: 201 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not create product.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

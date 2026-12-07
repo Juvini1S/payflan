@@ -1,0 +1,157 @@
+export interface CouponInput {
+  type: "percent" | "fixed";
+  value: number; // percent 1..100 or fixed cents
+  currency?: string | null;
+  productId?: string | null;
+  maxUses?: number | null;
+  usedCount: number;
+  startsAt?: string | null;
+  expiresAt?: string | null;
+  active: boolean;
+}
+
+export interface PriceCalculationInput {
+  pricingModel: "one_time" | "subscription" | "pwyw";
+  basePriceCents: number;
+  minPriceCents?: number;
+  customAmountCents?: number;
+  currency: string;
+  extraSeats?: number;
+  extraSeatPriceCents?: number;
+  allowExtraSeats?: boolean;
+  coupon?: CouponInput | null;
+  productId: string;
+  now?: Date;
+}
+
+export interface PriceCalculationResult {
+  unitPriceCents: number;
+  extraSeatsTotalCents: number;
+  subtotalCents: number;
+  discountCents: number;
+  totalCents: number;
+  currency: string;
+  couponApplied: boolean;
+  couponError?: string;
+}
+
+export function calculateCheckoutPrice(
+  input: PriceCalculationInput,
+): PriceCalculationResult {
+  const now = input.now ?? new Date();
+  const currency = input.currency.toUpperCase();
+
+  let unitPriceCents = Math.max(0, Math.round(input.basePriceCents));
+  if (input.pricingModel === "pwyw") {
+    const minCents = Math.max(0, Math.round(input.minPriceCents ?? 0));
+    const chosen = Math.round(input.customAmountCents ?? unitPriceCents);
+    if (chosen < minCents) {
+      throw new Error(`Amount must be at least ${minCents} cents.`);
+    }
+    unitPriceCents = chosen;
+  }
+
+  const extraSeats = input.allowExtraSeats
+    ? Math.max(0, Math.floor(input.extraSeats ?? 0))
+    : 0;
+  const extraSeatsTotalCents =
+    extraSeats * Math.max(0, Math.round(input.extraSeatPriceCents ?? 0));
+
+  const subtotalCents = unitPriceCents + extraSeatsTotalCents;
+
+  let discountCents = 0;
+  let couponApplied = false;
+  let couponError: string | undefined;
+
+  if (input.coupon) {
+    const c = input.coupon;
+    if (!c.active) {
+      couponError = "Coupon is inactive.";
+    } else if (c.productId && c.productId !== input.productId) {
+      couponError = "Coupon does not apply to this product.";
+    } else if (c.maxUses !== null && c.maxUses !== undefined && c.usedCount >= c.maxUses) {
+      couponError = "Coupon usage limit reached.";
+    } else if (c.startsAt && new Date(c.startsAt).getTime() > now.getTime()) {
+      couponError = "Coupon is not active yet.";
+    } else if (c.expiresAt && new Date(c.expiresAt).getTime() <= now.getTime()) {
+      couponError = "Coupon has expired.";
+    } else if (
+      c.type === "fixed" &&
+      c.currency &&
+      c.currency.toUpperCase() !== currency
+    ) {
+      couponError = `Coupon is only valid for ${c.currency.toUpperCase()}.`;
+    } else {
+      couponApplied = true;
+      if (c.type === "percent") {
+        const clampedPct = Math.min(100, Math.max(0, c.value));
+        discountCents = Math.round((subtotalCents * clampedPct) / 100);
+      } else {
+        discountCents = Math.min(subtotalCents, Math.max(0, Math.round(c.value)));
+      }
+    }
+  }
+
+  const totalCents = Math.max(0, subtotalCents - discountCents);
+
+  return {
+    unitPriceCents,
+    extraSeatsTotalCents,
+    subtotalCents,
+    discountCents,
+    totalCents,
+    currency,
+    couponApplied,
+    couponError,
+  };
+}
+
+/**
+ * Validates an optional checkout return URL against a store's allowlist
+ * (supports exact domains and `*.example.com` wildcards).
+ */
+export function validateReturnUrl(
+  candidate: string | null | undefined,
+  allowedDomains: string[],
+  allowLocalhost = false,
+): string | null {
+  if (!candidate) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return null;
+  }
+
+  if (parsed.username || parsed.password) return null;
+  const isLocal = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+  if (parsed.protocol !== "https:" && !(allowLocalhost && isLocal && parsed.protocol === "http:")) {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const matched = allowedDomains.some((pattern) => {
+    const clean = pattern.trim().toLowerCase();
+    if (!clean) return false;
+    if (clean.startsWith("*.")) {
+      const suffix = clean.slice(2);
+      return host === suffix || host.endsWith(`.${suffix}`);
+    }
+    return host === clean;
+  });
+
+  return matched ? parsed.toString() : null;
+}
+
+export function formatMoney(cents: number, currency: string): string {
+  const amount = cents / 100;
+  try {
+    return new Intl.NumberFormat("es-GT", {
+      style: "currency",
+      currency: currency.toUpperCase(),
+      minimumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${currency.toUpperCase()} ${amount.toFixed(2)}`;
+  }
+}

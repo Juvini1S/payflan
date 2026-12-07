@@ -1,0 +1,119 @@
+import { NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { orders, subscriptions } from "@/db/schema";
+import type { GatewayProviderId } from "@/gateways/types";
+import { fulfillPaidOrder } from "@/lib/fulfillment.service";
+import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
+import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ provider: string; storeId: string }> },
+) {
+  try {
+    const { provider, storeId } = await context.params;
+    const rawBody = await request.text();
+
+    const { adapter, context: gwCtx } = await loadStoreGatewayRuntime(
+      storeId,
+      provider as GatewayProviderId,
+    );
+
+    if (!adapter.verifyAndParseWebhook) {
+      return NextResponse.json(
+        { error: `Provider ${provider} does not support webhooks.` },
+        { status: 400 },
+      );
+    }
+
+    const event = await adapter.verifyAndParseWebhook(
+      rawBody,
+      request.headers,
+      gwCtx,
+    );
+
+    const db = await getDb();
+
+    if (event.type === "payment.succeeded") {
+      let targetOrderId = event.orderId;
+      if (!targetOrderId && event.gatewaySessionId) {
+        const orderBySession = await db.query.orders.findFirst({
+          where: and(
+            eq(orders.storeId, storeId),
+            eq(orders.gatewaySessionId, event.gatewaySessionId),
+          ),
+        });
+        targetOrderId = orderBySession?.id;
+      }
+      if (targetOrderId) {
+        await fulfillPaidOrder({
+          orderId: targetOrderId,
+          gatewayPaymentId: event.gatewayPaymentId,
+          gatewaySubscriptionId: event.gatewaySubscriptionId,
+        });
+      }
+    } else if (event.type === "payment.failed" && event.orderId) {
+      await db
+        .update(orders)
+        .set({ status: "failed", updatedAt: new Date().toISOString() })
+        .where(and(eq(orders.id, event.orderId), eq(orders.storeId, storeId)));
+    } else if (event.type === "payment.refunded" && event.gatewayPaymentId) {
+      const order = await db.query.orders.findFirst({
+        where: and(
+          eq(orders.storeId, storeId),
+          eq(orders.gatewayPaymentId, event.gatewayPaymentId),
+        ),
+      });
+      if (order) {
+        const refundedCents = event.amountCents ?? order.totalCents;
+        const status =
+          refundedCents >= order.totalCents ? "refunded" : "partially_refunded";
+        await db
+          .update(orders)
+          .set({
+            status,
+            refundedCents,
+            updatedAt: new Date().toISOString(),
+          })
+          .where(eq(orders.id, order.id));
+        await dispatchStoreWebhooks(storeId, "order.refunded", {
+          orderId: order.id,
+          refundedCents,
+          status,
+        });
+      }
+    } else if (
+      event.type === "subscription.cancelled" &&
+      event.gatewaySubscriptionId
+    ) {
+      const sub = await db.query.subscriptions.findFirst({
+        where: and(
+          eq(subscriptions.storeId, storeId),
+          eq(subscriptions.gatewaySubscriptionId, event.gatewaySubscriptionId),
+        ),
+      });
+      if (sub) {
+        const now = new Date().toISOString();
+        await db
+          .update(subscriptions)
+          .set({
+            status: "cancelled",
+            cancelledAt: now,
+            cancelledBy: "gateway_webhook",
+            updatedAt: now,
+          })
+          .where(eq(subscriptions.id, sub.id));
+        await dispatchStoreWebhooks(storeId, "subscription.cancelled", {
+          subscriptionId: sub.id,
+          gatewaySubscriptionId: sub.gatewaySubscriptionId,
+        });
+      }
+    }
+
+    return NextResponse.json({ received: true, eventType: event.type });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Webhook error.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

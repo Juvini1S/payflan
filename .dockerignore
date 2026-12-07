@@ -1,0 +1,13 @@
+node_modules
+.next
+.open-next
+.wrangler
+.git
+.env
+.env.*
+!.env.example
+data
+coverage
+*.log
+*.tsbuildinfo
+NEXT_STEPS.md
