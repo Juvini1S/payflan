@@ -14,15 +14,35 @@ interface StoreItem {
   defaultCurrency: string;
 }
 
+interface VariantItem {
+  id: string;
+  name: string;
+  description: string;
+  priceCents: number;
+  currency: string;
+}
+
+interface FileItem {
+  id: string;
+  filename: string;
+  sizeBytes: number;
+  mimeType: string;
+}
+
 interface ProductItem {
   id: string;
   slug: string;
   name: string;
+  description: string;
+  coverUrl: string | null;
+  deliveryContent: string;
   pricingModel: string;
   basePriceCents: number;
   currency: string;
   status: string;
   licenseEnabled: boolean;
+  variants: VariantItem[];
+  files: FileItem[];
 }
 
 interface OrderItem {
@@ -32,8 +52,45 @@ interface OrderItem {
   gatewayProvider: string;
   status: string;
   totalCents: number;
+  refundedCents: number;
   currency: string;
   proofReference: string | null;
+  createdAt: string;
+}
+
+interface CouponItem {
+  id: string;
+  code: string;
+  type: string;
+  value: number;
+  currency: string | null;
+  maxUses: number | null;
+  usedCount: number;
+  active: boolean;
+}
+
+interface ApiKeyItem {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  scopes: string[];
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+interface WebhookItem {
+  id: string;
+  url: string;
+  events: string[];
+  active: boolean;
+  createdAt: string;
+}
+
+interface DeliveryItem {
+  id: string;
+  eventType: string;
+  statusCode: number | null;
+  deliveredAt: string | null;
   createdAt: string;
 }
 
@@ -52,38 +109,85 @@ interface DomainItem {
   verifiedAt: string | null;
 }
 
+type DashboardTab =
+  | "orders"
+  | "products"
+  | "coupons"
+  | "gateways"
+  | "developers"
+  | "pro";
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function DashboardWorkspace(props: {
   user: { name: string; email: string };
+  appUrl: string;
+  activeStoreId: string;
   stores: StoreItem[];
   initialProducts: ProductItem[];
   initialOrders: OrderItem[];
+  initialCoupons: CouponItem[];
+  initialApiKeys: ApiKeyItem[];
+  initialWebhooks: WebhookItem[];
+  initialDeliveries: DeliveryItem[];
   gatewayCatalog: GatewayMetadata[];
   configuredGateways: ConfiguredGatewayItem[];
   initialDomains: DomainItem[];
   initialLicense: VerifiedLicenseResult;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"orders" | "products" | "gateways" | "pro">("orders");
-  const [selectedStoreId, setSelectedStoreId] = useState(props.stores[0]?.id ?? "");
+  const [tab, setTab] = useState<DashboardTab>("orders");
+  const selectedStoreId = props.activeStoreId;
+  const activeStore =
+    props.stores.find((s) => s.id === selectedStoreId) ?? props.stores[0];
+
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
 
-  // Product form
+  // Create Product form
   const [prodName, setProdName] = useState("");
   const [prodSlug, setProdSlug] = useState("");
   const [prodDescription, setProdDescription] = useState("");
   const [prodCoverUrl, setProdCoverUrl] = useState("");
+  const [prodDeliveryContent, setProdDeliveryContent] = useState("");
   const [prodPrice, setProdPrice] = useState("99.00");
   const [prodCurrency, setProdCurrency] = useState(
-    props.stores[0]?.defaultCurrency ?? "GTQ",
+    activeStore?.defaultCurrency ?? "GTQ",
   );
-  const [prodModel, setProdModel] = useState<"one_time" | "subscription" | "pwyw">("one_time");
+  const [prodModel, setProdModel] = useState<
+    "one_time" | "subscription" | "pwyw"
+  >("one_time");
   const [prodLicense, setProdLicense] = useState(true);
+
+  // Manage existing product (edit / variants / files)
+  const [managingProductId, setManagingProductId] = useState<string | null>(
+    null,
+  );
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editCoverUrl, setEditCoverUrl] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [editDeliveryContent, setEditDeliveryContent] = useState("");
+  const [variantName, setVariantName] = useState("");
+  const [variantPrice, setVariantPrice] = useState("149.00");
+  const [uploadingFile, setUploadingFile] = useState(false);
+
+  // Coupons form
+  const [couponCode, setCouponCode] = useState("");
+  const [couponType, setCouponType] = useState<"percent" | "fixed">("percent");
+  const [couponValue, setCouponValue] = useState("20");
+  const [couponMaxUses, setCouponMaxUses] = useState("");
 
   // Gateway form
   const [gwProvider, setGwProvider] = useState("recurrente");
   const [gwMode, setGwMode] = useState<"sandbox" | "live">("sandbox");
-  const [gwCredentials, setGwCredentials] = useState<Record<string, string>>({});
+  const [gwCredentials, setGwCredentials] = useState<Record<string, string>>(
+    {},
+  );
   const [gwBankJson, setGwBankJson] = useState(
     JSON.stringify(
       [
@@ -100,13 +204,53 @@ export function DashboardWorkspace(props: {
     ),
   );
 
+  // Developer tools forms
+  const [apiKeyName, setApiKeyName] = useState("");
+  const [createdRawKey, setCreatedRawKey] = useState("");
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const [createdWebhookSecret, setCreatedWebhookSecret] = useState("");
+
   // Pro forms
   const [licenseToken, setLicenseToken] = useState("");
   const [newStoreName, setNewStoreName] = useState("");
   const [newStoreSlug, setNewStoreSlug] = useState("");
   const [newDomain, setNewDomain] = useState("");
 
-  const activeGatewayMeta = props.gatewayCatalog.find((g) => g.id === gwProvider);
+  const activeGatewayMeta = props.gatewayCatalog.find(
+    (g) => g.id === gwProvider,
+  );
+  const managingProduct =
+    props.initialProducts.find((p) => p.id === managingProductId) ?? null;
+
+  // Analytics summary
+  const paidOrders = props.initialOrders.filter((o) => o.status === "paid");
+  const pendingReviewOrders = props.initialOrders.filter(
+    (o) => o.status === "awaiting_verification",
+  );
+  const revenueByCurrency = paidOrders.reduce<Record<string, number>>(
+    (acc, o) => {
+      const cur = o.currency.toUpperCase();
+      acc[cur] = (acc[cur] || 0) + Math.max(0, o.totalCents - o.refundedCents);
+      return acc;
+    },
+    {},
+  );
+  const revenueByGateway = paidOrders.reduce<Record<string, number>>(
+    (acc, o) => {
+      acc[o.gatewayProvider] = (acc[o.gatewayProvider] || 0) + 1;
+      return acc;
+    },
+    {},
+  );
+
+  function openManageProduct(p: ProductItem) {
+    setManagingProductId(p.id);
+    setEditName(p.name);
+    setEditDescription(p.description);
+    setEditCoverUrl(p.coverUrl ?? "");
+    setEditPrice((p.basePriceCents / 100).toFixed(2));
+    setEditDeliveryContent(p.deliveryContent);
+  }
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -117,7 +261,9 @@ export function DashboardWorkspace(props: {
   async function handleApproveOrder(orderId: string) {
     setError("");
     setFeedback("");
-    const res = await fetch(`/api/orders/${orderId}/approve`, { method: "POST" });
+    const res = await fetch(`/api/orders/${orderId}/approve`, {
+      method: "POST",
+    });
     const data = (await res.json()) as { error?: string; licenseKey?: string };
     if (!res.ok) {
       setError(data.error || "No se pudo aprobar la orden.");
@@ -126,6 +272,23 @@ export function DashboardWorkspace(props: {
     setFeedback(
       `Orden aprobada y entregada.${data.licenseKey ? ` Licencia emitida: ${data.licenseKey}` : ""}`,
     );
+    router.refresh();
+  }
+
+  async function handleRefundOrder(orderId: string) {
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/orders/${orderId}/refund`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudo reembolsar la orden.");
+      return;
+    }
+    setFeedback("Reembolso procesado.");
     router.refresh();
   }
 
@@ -143,6 +306,7 @@ export function DashboardWorkspace(props: {
         slug: prodSlug,
         description: prodDescription,
         coverUrl: prodCoverUrl || undefined,
+        deliveryContent: prodDeliveryContent,
         basePriceCents: priceCents,
         currency: prodCurrency,
         pricingModel: prodModel,
@@ -158,7 +322,134 @@ export function DashboardWorkspace(props: {
     setProdSlug("");
     setProdDescription("");
     setProdCoverUrl("");
+    setProdDeliveryContent("");
     setFeedback("Producto creado y publicado.");
+    router.refresh();
+  }
+
+  async function handleUpdateProduct(e: React.FormEvent) {
+    e.preventDefault();
+    if (!managingProduct) return;
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/products/${managingProduct.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: editName,
+        description: editDescription,
+        coverUrl: editCoverUrl || null,
+        basePriceCents: Math.round(Number(editPrice) * 100),
+        deliveryContent: editDeliveryContent,
+      }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudo actualizar el producto.");
+      return;
+    }
+    setFeedback("Producto actualizado.");
+    router.refresh();
+  }
+
+  async function handleAddVariant(e: React.FormEvent) {
+    e.preventDefault();
+    if (!managingProduct) return;
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/products/${managingProduct.id}/variants`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: variantName,
+        priceCents: Math.round(Number(variantPrice) * 100),
+        currency: managingProduct.currency,
+      }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudo agregar la variante.");
+      return;
+    }
+    setVariantName("");
+    setFeedback("Variante agregada.");
+    router.refresh();
+  }
+
+  async function handleDeleteVariant(variantId: string) {
+    if (!managingProduct) return;
+    await fetch(
+      `/api/products/${managingProduct.id}/variants?variantId=${encodeURIComponent(variantId)}`,
+      { method: "DELETE" },
+    );
+    router.refresh();
+  }
+
+  async function handleUploadFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !managingProduct) return;
+    setUploadingFile(true);
+    setError("");
+    setFeedback("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`/api/products/${managingProduct.id}/files`, {
+        method: "POST",
+        body: fd,
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Error subiendo archivo.");
+      setFeedback(`Archivo "${file.name}" subido correctamente.`);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error subiendo archivo.");
+    } finally {
+      setUploadingFile(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleDeleteFile(fileId: string) {
+    if (!managingProduct) return;
+    await fetch(
+      `/api/products/${managingProduct.id}/files?fileId=${encodeURIComponent(fileId)}`,
+      { method: "DELETE" },
+    );
+    router.refresh();
+  }
+
+  async function handleCreateCoupon(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setFeedback("");
+    const value =
+      couponType === "percent"
+        ? Math.round(Number(couponValue))
+        : Math.round(Number(couponValue) * 100);
+    const res = await fetch("/api/coupons", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        storeId: selectedStoreId,
+        code: couponCode,
+        type: couponType,
+        value,
+        currency:
+          couponType === "fixed"
+            ? activeStore?.defaultCurrency || "GTQ"
+            : undefined,
+        maxUses: couponMaxUses ? Number(couponMaxUses) : null,
+      }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudo crear el cupón.");
+      return;
+    }
+    setCouponCode("");
+    setCouponMaxUses("");
+    setFeedback("Cupón creado.");
     router.refresh();
   }
 
@@ -184,7 +475,10 @@ export function DashboardWorkspace(props: {
         mode: gwMode,
         enabled: true,
         displayName: activeGatewayMeta?.name ?? gwProvider,
-        supportedCurrencies: activeGatewayMeta?.supportedCurrencies ?? ["GTQ", "USD"],
+        supportedCurrencies: activeGatewayMeta?.supportedCurrencies ?? [
+          "GTQ",
+          "USD",
+        ],
         credentials: gwCredentials,
         publicConfig,
         webhookSecret: gwCredentials.webhookSecret || undefined,
@@ -196,6 +490,69 @@ export function DashboardWorkspace(props: {
       return;
     }
     setFeedback(`Pasarela ${activeGatewayMeta?.name} guardada y cifrada.`);
+    router.refresh();
+  }
+
+  async function handleCreateApiKey(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setCreatedRawKey("");
+    const res = await fetch("/api/api-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        storeId: selectedStoreId,
+        name: apiKeyName,
+        scopes: ["products:read", "orders:read", "licenses:read"],
+      }),
+    });
+    const data = (await res.json()) as { error?: string; rawKey?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudo generar la API Key.");
+      return;
+    }
+    setApiKeyName("");
+    setCreatedRawKey(data.rawKey ?? "");
+    router.refresh();
+  }
+
+  async function handleRevokeApiKey(id: string) {
+    await fetch(`/api/api-keys?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    router.refresh();
+  }
+
+  async function handleCreateWebhook(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setCreatedWebhookSecret("");
+    const res = await fetch("/api/webhooks/endpoints", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        storeId: selectedStoreId,
+        url: webhookUrl,
+        events: ["*"],
+      }),
+    });
+    const data = (await res.json()) as {
+      error?: string;
+      signingSecret?: string;
+    };
+    if (!res.ok) {
+      setError(data.error || "No se pudo crear el webhook.");
+      return;
+    }
+    setWebhookUrl("");
+    setCreatedWebhookSecret(data.signingSecret ?? "");
+    router.refresh();
+  }
+
+  async function handleDeleteWebhook(id: string) {
+    await fetch(`/api/webhooks/endpoints?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
     router.refresh();
   }
 
@@ -257,7 +614,23 @@ export function DashboardWorkspace(props: {
       return;
     }
     setNewDomain("");
-    setFeedback("Dominio personalizado registrado. Configura el registro TXT para verificarlo.");
+    setFeedback("Dominio registrado. Configura el registro TXT y dale Verificar.");
+    router.refresh();
+  }
+
+  async function handleVerifyDomain(domainId: string) {
+    setError("");
+    setFeedback("");
+    const res = await fetch(
+      `/api/stores/${selectedStoreId}/domains/${domainId}/verify`,
+      { method: "POST" },
+    );
+    const data = (await res.json()) as { error?: string; verified?: boolean };
+    if (!res.ok || !data.verified) {
+      setError(data.error || "El registro TXT todavía no se propaga.");
+      return;
+    }
+    setFeedback("¡Dominio personalizado verificado y activo!");
     router.refresh();
   }
 
@@ -271,7 +644,7 @@ export function DashboardWorkspace(props: {
             </Link>
             <select
               value={selectedStoreId}
-              onChange={(e) => setSelectedStoreId(e.target.value)}
+              onChange={(e) => router.push(`/dashboard?store=${e.target.value}`)}
               className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-medium"
             >
               {props.stores.map((s) => (
@@ -285,7 +658,9 @@ export function DashboardWorkspace(props: {
             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
               Plan: {props.initialLicense.valid ? "PRO" : "CORE"}
             </span>
-            <span className="hidden text-slate-500 sm:inline">{props.user.email}</span>
+            <span className="hidden text-slate-500 sm:inline">
+              {props.user.email}
+            </span>
             <button
               type="button"
               onClick={handleLogout}
@@ -301,10 +676,12 @@ export function DashboardWorkspace(props: {
         <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4">
           {(
             [
-              ["orders", "Órdenes"],
-              ["products", "Productos"],
+              ["orders", "Órdenes & Analíticas"],
+              ["products", "Productos & Archivos"],
+              ["coupons", "Cupones"],
               ["gateways", "Pasarelas de Pago"],
-              ["pro", "Multi-tienda & Licencia Pro"],
+              ["developers", "API & Webhooks"],
+              ["pro", "Multi-tienda & Pro"],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -333,203 +710,556 @@ export function DashboardWorkspace(props: {
           </div>
         )}
 
+        {/* TAB 1: ORDERS & ANALYTICS */}
         {tab === "orders" && (
-          <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 className="text-lg font-bold">Órdenes recientes</h2>
-            {props.initialOrders.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-500">
-                Aún no hay órdenes. Configura una pasarela y crea tu primer producto.
-              </p>
-            ) : (
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <tr>
-                      <th className="py-2 pr-4">Orden</th>
-                      <th className="py-2 pr-4">Cliente</th>
-                      <th className="py-2 pr-4">Pasarela</th>
-                      <th className="py-2 pr-4">Total</th>
-                      <th className="py-2 pr-4">Estado</th>
-                      <th className="py-2">Acción</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {props.initialOrders.map((order) => (
-                      <tr key={order.id}>
-                        <td className="py-3 pr-4 font-mono text-xs">{order.orderNumber}</td>
-                        <td className="py-3 pr-4">{order.customerEmail}</td>
-                        <td className="py-3 pr-4">{order.gatewayProvider}</td>
-                        <td className="py-3 pr-4 font-semibold">
-                          {formatMoney(order.totalCents, order.currency)}
-                        </td>
-                        <td className="py-3 pr-4">
-                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium">
-                            {order.status}
-                          </span>
-                          {order.proofReference && (
-                            <span className="ml-2 text-xs text-slate-500">
-                              Ref: {order.proofReference}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3">
-                          {order.status === "awaiting_verification" && (
-                            <button
-                              type="button"
-                              onClick={() => void handleApproveOrder(order.id)}
-                              className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
-                            >
-                              Aprobar pago
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          <div className="mt-6 space-y-6">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <p className="text-xs font-semibold uppercase text-slate-500">
+                  Ingresos netos cobrados
+                </p>
+                <div className="mt-2 space-y-1">
+                  {Object.keys(revenueByCurrency).length === 0 ? (
+                    <p className="text-2xl font-extrabold text-slate-900">
+                      {formatMoney(0, activeStore?.defaultCurrency || "GTQ")}
+                    </p>
+                  ) : (
+                    Object.entries(revenueByCurrency).map(([cur, cents]) => (
+                      <p
+                        key={cur}
+                        className="text-2xl font-extrabold text-slate-900"
+                      >
+                        {formatMoney(cents, cur)}
+                      </p>
+                    ))
+                  )}
+                </div>
               </div>
-            )}
-          </section>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <p className="text-xs font-semibold uppercase text-slate-500">
+                  Órdenes pagadas
+                </p>
+                <p className="mt-2 text-2xl font-extrabold text-slate-900">
+                  {paidOrders.length}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {Object.entries(revenueByGateway)
+                    .map(([gw, count]) => `${gw}: ${count}`)
+                    .join(" · ") || "Sin ventas aún"}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <p className="text-xs font-semibold uppercase text-slate-500">
+                  Transferencias por verificar
+                </p>
+                <p className="mt-2 text-2xl font-extrabold text-amber-700">
+                  {pendingReviewOrders.length}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Aprobación en 1 clic con entrega automática
+                </p>
+              </div>
+            </div>
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-6">
+              <h2 className="text-lg font-bold">Órdenes recientes</h2>
+              {props.initialOrders.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-500">
+                  Aún no hay órdenes. Configura una pasarela y crea tu primer producto.
+                </p>
+              ) : (
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                      <tr>
+                        <th className="py-2 pr-4">Orden</th>
+                        <th className="py-2 pr-4">Cliente</th>
+                        <th className="py-2 pr-4">Pasarela</th>
+                        <th className="py-2 pr-4">Total</th>
+                        <th className="py-2 pr-4">Estado</th>
+                        <th className="py-2">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {props.initialOrders.map((order) => (
+                        <tr key={order.id}>
+                          <td className="py-3 pr-4 font-mono text-xs">
+                            <Link
+                              href={`/order/${order.id}`}
+                              className="text-teal-700 hover:underline"
+                            >
+                              {order.orderNumber}
+                            </Link>
+                          </td>
+                          <td className="py-3 pr-4">{order.customerEmail}</td>
+                          <td className="py-3 pr-4">{order.gatewayProvider}</td>
+                          <td className="py-3 pr-4 font-semibold">
+                            {formatMoney(order.totalCents, order.currency)}
+                          </td>
+                          <td className="py-3 pr-4">
+                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium">
+                              {order.status}
+                            </span>
+                            {order.proofReference && (
+                              <span className="ml-2 text-xs text-slate-500">
+                                Ref: {order.proofReference}
+                              </span>
+                            )}
+                          </td>
+                          <td className="flex gap-2 py-3">
+                            {order.status === "awaiting_verification" && (
+                              <button
+                                type="button"
+                                onClick={() => void handleApproveOrder(order.id)}
+                                className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                              >
+                                Aprobar
+                              </button>
+                            )}
+                            {order.status === "paid" && (
+                              <button
+                                type="button"
+                                onClick={() => void handleRefundOrder(order.id)}
+                                className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                              >
+                                Reembolsar
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </div>
         )}
 
+        {/* TAB 2: PRODUCTS, VARIANTS & DIGITAL FILES */}
         {tab === "products" && (
+          <div className="mt-6 space-y-6">
+            <div className="grid gap-6 lg:grid-cols-2">
+              <form
+                onSubmit={handleCreateProduct}
+                className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
+              >
+                <h2 className="text-lg font-bold">Nuevo producto</h2>
+                <div>
+                  <label className="block text-sm font-medium">Nombre</label>
+                  <input
+                    required
+                    value={prodName}
+                    onChange={(e) => {
+                      setProdName(e.target.value);
+                      setProdSlug(
+                        e.target.value
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, "-")
+                          .replace(/^-+|-+$/g, ""),
+                      );
+                    }}
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    placeholder="Licencia Pro Anual"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium">
+                    Slug del checkout (/buy/slug)
+                  </label>
+                  <input
+                    required
+                    value={prodSlug}
+                    onChange={(e) => setProdSlug(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm"
+                    placeholder="licencia-pro-anual"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium">Descripción</label>
+                  <textarea
+                    rows={2}
+                    value={prodDescription}
+                    onChange={(e) => setProdDescription(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    placeholder="Describe qué incluye tu producto..."
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium">
+                    URL de portada (opcional)
+                  </label>
+                  <input
+                    type="url"
+                    value={prodCoverUrl}
+                    onChange={(e) => setProdCoverUrl(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    placeholder="https://.../portada.jpg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium">
+                    Notas de entrega post-compra (opcional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={prodDeliveryContent}
+                    onChange={(e) => setProdDeliveryContent(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    placeholder="Instrucciones, enlace a comunidad o pasos de activación..."
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium">Precio</label>
+                    <input
+                      required
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={prodPrice}
+                      onChange={(e) => setProdPrice(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium">Moneda</label>
+                    <select
+                      value={prodCurrency}
+                      onChange={(e) => setProdCurrency(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    >
+                      <option value="GTQ">GTQ</option>
+                      <option value="USD">USD</option>
+                      <option value="MXN">MXN</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium">Modelo</label>
+                    <select
+                      value={prodModel}
+                      onChange={(e) =>
+                        setProdModel(
+                          e.target.value as "one_time" | "subscription" | "pwyw",
+                        )
+                      }
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    >
+                      <option value="one_time">Pago único</option>
+                      <option value="subscription">Suscripción</option>
+                      <option value="pwyw">Paga lo que quieras</option>
+                    </select>
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={prodLicense}
+                    onChange={(e) => setProdLicense(e.target.checked)}
+                  />
+                  Generar llave de licencia automáticamente al pagarse
+                </label>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+                >
+                  Publicar producto
+                </button>
+              </form>
+
+              <section className="rounded-2xl border border-slate-200 bg-white p-6">
+                <h2 className="text-lg font-bold">Productos publicados</h2>
+                <div className="mt-4 space-y-3">
+                  {props.initialProducts.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4"
+                    >
+                      <div>
+                        <p className="font-semibold">{p.name}</p>
+                        <p className="text-xs text-slate-500">
+                          {formatMoney(p.basePriceCents, p.currency)} ·{" "}
+                          {p.pricingModel} · {p.files.length} archivo(s) ·{" "}
+                          {p.variants.length} variante(s)
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openManageProduct(p)}
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          Editar / Archivos
+                        </button>
+                        <Link
+                          href={`/buy/${p.slug}`}
+                          className="rounded-lg border border-teal-600 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                        >
+                          Checkout →
+                        </Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+
+            {managingProduct && (
+              <section className="rounded-2xl border border-teal-200 bg-white p-6 shadow-xs">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Gestionando: {managingProduct.name}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setManagingProductId(null)}
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                  >
+                    Cerrar ✕
+                  </button>
+                </div>
+
+                <div className="mt-5 grid gap-6 lg:grid-cols-3">
+                  {/* Edit basic fields */}
+                  <form onSubmit={handleUpdateProduct} className="space-y-3">
+                    <h4 className="text-sm font-bold">Detalles del producto</h4>
+                    <input
+                      required
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      placeholder="Nombre"
+                    />
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={editPrice}
+                      onChange={(e) => setEditPrice(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      placeholder="Precio"
+                    />
+                    <input
+                      type="url"
+                      value={editCoverUrl}
+                      onChange={(e) => setEditCoverUrl(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      placeholder="URL de portada"
+                    />
+                    <textarea
+                      rows={3}
+                      value={editDescription}
+                      onChange={(e) => setEditDescription(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      placeholder="Descripción"
+                    />
+                    <textarea
+                      rows={2}
+                      value={editDeliveryContent}
+                      onChange={(e) => setEditDeliveryContent(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      placeholder="Contenido de entrega post-compra"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                    >
+                      Guardar cambios
+                    </button>
+                  </form>
+
+                  {/* Digital Files Upload */}
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-bold">
+                      Archivos digitales (hasta 50 MB)
+                    </h4>
+                    <label className="block cursor-pointer rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                      {uploadingFile
+                        ? "Subiendo archivo..."
+                        : "+ Seleccionar archivo (ZIP, PDF, instalador...)"}
+                      <input
+                        type="file"
+                        disabled={uploadingFile}
+                        onChange={(e) => void handleUploadFile(e)}
+                        className="hidden"
+                      />
+                    </label>
+                    <div className="space-y-2">
+                      {managingProduct.files.map((f) => (
+                        <div
+                          key={f.id}
+                          className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                        >
+                          <div className="truncate pr-2">
+                            <p className="truncate font-semibold">{f.filename}</p>
+                            <p className="text-slate-500">
+                              {formatFileSize(f.sizeBytes)}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteFile(f.id)}
+                            className="text-red-600 hover:underline"
+                          >
+                            Quitar
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Variants */}
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-bold">Variantes / Planes</h4>
+                    <form onSubmit={handleAddVariant} className="flex gap-2">
+                      <input
+                        required
+                        value={variantName}
+                        onChange={(e) => setVariantName(e.target.value)}
+                        placeholder="Ej. Team (5 usuarios)"
+                        className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                      />
+                      <input
+                        required
+                        type="number"
+                        step="0.01"
+                        value={variantPrice}
+                        onChange={(e) => setVariantPrice(e.target.value)}
+                        className="w-24 rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
+                      >
+                        +
+                      </button>
+                    </form>
+                    <div className="space-y-2">
+                      {managingProduct.variants.map((v) => (
+                        <div
+                          key={v.id}
+                          className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                        >
+                          <span>
+                            <strong>{v.name}</strong> —{" "}
+                            {formatMoney(v.priceCents, v.currency)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteVariant(v.id)}
+                            className="text-red-600 hover:underline"
+                          >
+                            Quitar
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: COUPONS */}
+        {tab === "coupons" && (
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <form
-              onSubmit={handleCreateProduct}
+              onSubmit={handleCreateCoupon}
               className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
             >
-              <h2 className="text-lg font-bold">Nuevo producto</h2>
+              <h2 className="text-lg font-bold">Nuevo cupón de descuento</h2>
               <div>
-                <label className="block text-sm font-medium">Nombre</label>
+                <label className="block text-sm font-medium">Código</label>
                 <input
                   required
-                  value={prodName}
-                  onChange={(e) => {
-                    setProdName(e.target.value);
-                    setProdSlug(
-                      e.target.value
-                        .toLowerCase()
-                        .replace(/[^a-z0-9]+/g, "-")
-                        .replace(/^-+|-+$/g, ""),
-                    );
-                  }}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
-                  placeholder="Licencia Pro Anual"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium">Slug del checkout (/buy/slug)</label>
-                <input
-                  required
-                  value={prodSlug}
-                  onChange={(e) => setProdSlug(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono"
-                  placeholder="licencia-pro-anual"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium">Descripción</label>
-                <textarea
-                  rows={3}
-                  value={prodDescription}
-                  onChange={(e) => setProdDescription(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
-                  placeholder="Describe qué incluye tu producto (archivos, licencia, soporte...)"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium">URL de imagen de portada (opcional)</label>
-                <input
-                  type="url"
-                  value={prodCoverUrl}
-                  onChange={(e) => setProdCoverUrl(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
-                  placeholder="https://.../portada.jpg"
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="LANZAMIENTO20"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm uppercase"
                 />
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-sm font-medium">Precio</label>
+                  <label className="block text-sm font-medium">Tipo</label>
+                  <select
+                    value={couponType}
+                    onChange={(e) =>
+                      setCouponType(e.target.value as "percent" | "fixed")
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    <option value="percent">% Porcentaje</option>
+                    <option value="fixed">Monto fijo</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium">
+                    {couponType === "percent" ? "% (1-100)" : "Monto"}
+                  </label>
                   <input
                     required
                     type="number"
-                    step="0.01"
-                    min="0"
-                    value={prodPrice}
-                    onChange={(e) => setProdPrice(e.target.value)}
+                    min="1"
+                    max={couponType === "percent" ? "100" : undefined}
+                    step={couponType === "percent" ? "1" : "0.01"}
+                    value={couponValue}
+                    onChange={(e) => setCouponValue(e.target.value)}
                     className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium">Moneda</label>
-                  <select
-                    value={prodCurrency}
-                    onChange={(e) => setProdCurrency(e.target.value)}
+                  <label className="block text-sm font-medium">
+                    Límite usos
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={couponMaxUses}
+                    onChange={(e) => setCouponMaxUses(e.target.value)}
+                    placeholder="Ilimitado"
                     className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="GTQ">GTQ</option>
-                    <option value="USD">USD</option>
-                    <option value="MXN">MXN</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium">Modelo</label>
-                  <select
-                    value={prodModel}
-                    onChange={(e) =>
-                      setProdModel(e.target.value as "one_time" | "subscription" | "pwyw")
-                    }
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="one_time">Pago único</option>
-                    <option value="subscription">Suscripción</option>
-                    <option value="pwyw">Paga lo que quieras</option>
-                  </select>
+                  />
                 </div>
               </div>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={prodLicense}
-                  onChange={(e) => setProdLicense(e.target.checked)}
-                />
-                Generar llave de licencia automáticamente al pagarse
-              </label>
               <button
                 type="submit"
                 className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
               >
-                Publicar producto
+                Crear cupón
               </button>
             </form>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-6">
-              <h2 className="text-lg font-bold">Productos publicados</h2>
-              <div className="mt-4 space-y-3">
-                {props.initialProducts.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center justify-between rounded-xl border border-slate-200 p-4"
-                  >
-                    <div>
-                      <p className="font-semibold">{p.name}</p>
-                      <p className="text-xs text-slate-500">
-                        {formatMoney(p.basePriceCents, p.currency)} · {p.pricingModel}
-                      </p>
-                    </div>
-                    <Link
-                      href={`/buy/${p.slug}`}
-                      className="rounded-lg border border-teal-600 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+              <h2 className="text-lg font-bold">Cupones activos</h2>
+              <div className="mt-4 space-y-2">
+                {props.initialCoupons.length === 0 ? (
+                  <p className="text-sm text-slate-500">Sin cupones aún.</p>
+                ) : (
+                  props.initialCoupons.map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm"
                     >
-                      Ver checkout →
-                    </Link>
-                  </div>
-                ))}
+                      <div>
+                        <p className="font-mono font-bold">{c.code}</p>
+                        <p className="text-xs text-slate-500">
+                          {c.type === "percent"
+                            ? `${c.value}% de descuento`
+                            : `${formatMoney(c.value, c.currency || "GTQ")} de descuento`}
+                        </p>
+                      </div>
+                      <span className="text-xs text-slate-600">
+                        Usos: {c.usedCount} / {c.maxUses ?? "∞"}
+                      </span>
+                    </div>
+                  ))
+                )}
               </div>
             </section>
           </div>
         )}
 
+        {/* TAB 4: GATEWAYS */}
         {tab === "gateways" && (
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <form
@@ -561,7 +1291,9 @@ export function DashboardWorkspace(props: {
                   <label className="block text-sm font-medium">Modo</label>
                   <select
                     value={gwMode}
-                    onChange={(e) => setGwMode(e.target.value as "sandbox" | "live")}
+                    onChange={(e) =>
+                      setGwMode(e.target.value as "sandbox" | "live")
+                    }
                     className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                   >
                     <option value="sandbox">Sandbox / Pruebas</option>
@@ -572,7 +1304,9 @@ export function DashboardWorkspace(props: {
 
               {activeGatewayMeta?.credentialFields.map((field) => (
                 <div key={field.key}>
-                  <label className="block text-sm font-medium">{field.label}</label>
+                  <label className="block text-sm font-medium">
+                    {field.label}
+                  </label>
                   <input
                     type={field.type === "secret" ? "password" : "text"}
                     required={field.required}
@@ -586,6 +1320,11 @@ export function DashboardWorkspace(props: {
                     }
                     className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
                   />
+                  {field.helpText && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      {field.helpText}
+                    </p>
+                  )}
                 </div>
               ))}
 
@@ -603,6 +1342,14 @@ export function DashboardWorkspace(props: {
                 </div>
               )}
 
+              <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+                URL de Webhook entrante para configurar en{" "}
+                <strong>{activeGatewayMeta?.name}</strong>:
+                <p className="mt-1 select-all break-all font-mono text-slate-800">
+                  {props.appUrl}/api/webhooks/gateway/{gwProvider}/{selectedStoreId}
+                </p>
+              </div>
+
               <button
                 type="submit"
                 className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
@@ -612,7 +1359,9 @@ export function DashboardWorkspace(props: {
             </form>
 
             <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
-              <h2 className="text-lg font-bold">Pasarelas activas en esta tienda</h2>
+              <h2 className="text-lg font-bold">
+                Pasarelas activas en esta tienda
+              </h2>
               {props.configuredGateways.length === 0 ? (
                 <p className="text-sm text-slate-500">
                   Ninguna pasarela configurada todavía.
@@ -641,6 +1390,145 @@ export function DashboardWorkspace(props: {
           </div>
         )}
 
+        {/* TAB 5: DEVELOPERS (API KEYS & OUTBOUND WEBHOOKS) */}
+        {tab === "developers" && (
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+              <h2 className="text-lg font-bold">API Keys (con Scopes)</h2>
+              <form onSubmit={handleCreateApiKey} className="flex gap-2">
+                <input
+                  required
+                  value={apiKeyName}
+                  onChange={(e) => setApiKeyName(e.target.value)}
+                  placeholder="Ej. Integración QuetzalMail"
+                  className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white"
+                >
+                  Generar
+                </button>
+              </form>
+              {createdRawKey && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs">
+                  <p className="font-bold text-amber-900">
+                    Copia esta llave ahora (no volverá a mostrarse):
+                  </p>
+                  <p className="mt-1 select-all break-all font-mono text-amber-950">
+                    {createdRawKey}
+                  </p>
+                </div>
+              )}
+              <div className="space-y-2">
+                {props.initialApiKeys.map((k) => (
+                  <div
+                    key={k.id}
+                    className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs"
+                  >
+                    <div>
+                      <p className="font-semibold text-slate-900">{k.name}</p>
+                      <p className="font-mono text-slate-500">
+                        {k.keyPrefix} · {k.scopes.join(", ")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleRevokeApiKey(k.id)}
+                      className="text-red-600 hover:underline"
+                    >
+                      Revocar
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+              <h2 className="text-lg font-bold">
+                Webhooks salientes (HMAC-SHA256)
+              </h2>
+              <form onSubmit={handleCreateWebhook} className="flex gap-2">
+                <input
+                  required
+                  type="url"
+                  value={webhookUrl}
+                  onChange={(e) => setWebhookUrl(e.target.value)}
+                  placeholder="https://tuapp.com/webhooks/payments"
+                  className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+                >
+                  Agregar
+                </button>
+              </form>
+              {createdWebhookSecret && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs">
+                  <p className="font-bold text-amber-900">
+                    Signing Secret (`X-Payments-Signature`):
+                  </p>
+                  <p className="mt-1 select-all break-all font-mono text-amber-950">
+                    {createdWebhookSecret}
+                  </p>
+                </div>
+              )}
+              <div className="space-y-2">
+                {props.initialWebhooks.map((w) => (
+                  <div
+                    key={w.id}
+                    className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="truncate pr-2">
+                      <p className="truncate font-mono font-semibold text-slate-900">
+                        {w.url}
+                      </p>
+                      <p className="text-slate-500">
+                        Eventos: {w.events.join(", ")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteWebhook(w.id)}
+                      className="text-red-600 hover:underline"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {props.initialDeliveries.length > 0 && (
+                <div className="border-t border-slate-200 pt-3">
+                  <p className="text-xs font-bold uppercase text-slate-500">
+                    Entregas recientes
+                  </p>
+                  <div className="mt-2 space-y-1.5 text-xs">
+                    {props.initialDeliveries.slice(0, 6).map((d) => (
+                      <div
+                        key={d.id}
+                        className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5"
+                      >
+                        <span className="font-mono">{d.eventType}</span>
+                        <span
+                          className={
+                            d.deliveredAt
+                              ? "font-semibold text-emerald-700"
+                              : "font-semibold text-red-600"
+                          }
+                        >
+                          HTTP {d.statusCode ?? "ERR"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {/* TAB 6: PRO (MULTI-STORE, CUSTOM DOMAINS & ED25519 LICENSE) */}
         {tab === "pro" && (
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
@@ -698,7 +1586,10 @@ export function DashboardWorkspace(props: {
                 </button>
               </form>
 
-              <form onSubmit={handleAddDomain} className="space-y-3 border-t border-slate-200 pt-5">
+              <form
+                onSubmit={handleAddDomain}
+                className="space-y-3 border-t border-slate-200 pt-5"
+              >
                 <h3 className="font-bold">Dominios personalizados (Pro)</h3>
                 <div className="flex gap-2">
                   <input
@@ -716,16 +1607,34 @@ export function DashboardWorkspace(props: {
                   </button>
                 </div>
                 {props.initialDomains.length > 0 && (
-                  <ul className="space-y-2 text-xs text-slate-600">
+                  <div className="space-y-2 text-xs text-slate-600">
                     {props.initialDomains.map((d) => (
-                      <li
+                      <div
                         key={d.id}
-                        className="rounded-lg bg-slate-50 px-3 py-2 font-mono"
+                        className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
                       >
-                        {d.hostname} — {d.verifiedAt ? "Verificado" : `TXT: ${d.verificationToken}`}
-                      </li>
+                        <div className="truncate font-mono">
+                          <p className="font-semibold text-slate-900">
+                            {d.hostname}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {d.verifiedAt
+                              ? "✓ Verificado"
+                              : `TXT _payments-verify.${d.hostname} = ${d.verificationToken}`}
+                          </p>
+                        </div>
+                        {!d.verifiedAt && (
+                          <button
+                            type="button"
+                            onClick={() => void handleVerifyDomain(d.id)}
+                            className="shrink-0 rounded-lg bg-teal-700 px-2.5 py-1 text-[11px] font-semibold text-white"
+                          >
+                            Verificar DNS
+                          </button>
+                        )}
+                      </div>
                     ))}
-                  </ul>
+                  </div>
                 )}
               </form>
             </section>

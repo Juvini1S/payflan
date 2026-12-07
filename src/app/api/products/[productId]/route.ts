@@ -1,0 +1,131 @@
+import { NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { products, stores } from "@/db/schema";
+import { requireSession } from "@/lib/auth";
+
+const updateProductSchema = z.object({
+  name: z.string().min(2).max(120).optional(),
+  description: z.string().max(4000).optional(),
+  coverUrl: z.string().url().nullable().optional().or(z.literal("")),
+  status: z.enum(["draft", "published", "archived"]).optional(),
+  basePriceCents: z.number().int().min(0).optional(),
+  minPriceCents: z.number().int().min(0).optional(),
+  currency: z.string().length(3).optional(),
+  deliveryContent: z.string().max(10000).optional(),
+  licenseEnabled: z.boolean().optional(),
+  baseSeatLimit: z.number().int().min(1).nullable().optional(),
+  allowExtraSeats: z.boolean().optional(),
+  extraSeatPriceCents: z.number().int().min(0).optional(),
+  extraSeatLabel: z.string().max(60).optional(),
+  redirectUrl: z.string().url().nullable().optional().or(z.literal("")),
+});
+
+async function getOwnedProduct(productId: string, userId: string) {
+  const db = await getDb();
+  const product = await db.query.products.findFirst({
+    where: eq(products.id, productId),
+  });
+  if (!product) return null;
+  const store = await db.query.stores.findFirst({
+    where: and(eq(stores.id, product.storeId), eq(stores.ownerId, userId)),
+  });
+  if (!store) return null;
+  return { db, product, store };
+}
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ productId: string }> },
+) {
+  const auth = await requireSession();
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { productId } = await context.params;
+    const owned = await getOwnedProduct(productId, auth.user.id);
+    if (!owned) {
+      return NextResponse.json({ error: "Product not found." }, { status: 404 });
+    }
+
+    const body = updateProductSchema.parse(await request.json());
+    const now = new Date().toISOString();
+
+    await owned.db
+      .update(products)
+      .set({
+        ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+        ...(body.description !== undefined ? { description: body.description } : {}),
+        ...(body.coverUrl !== undefined
+          ? { coverUrl: body.coverUrl || null }
+          : {}),
+        ...(body.status !== undefined ? { status: body.status } : {}),
+        ...(body.basePriceCents !== undefined
+          ? { basePriceCents: body.basePriceCents }
+          : {}),
+        ...(body.minPriceCents !== undefined
+          ? { minPriceCents: body.minPriceCents }
+          : {}),
+        ...(body.currency !== undefined
+          ? { currency: body.currency.toUpperCase() }
+          : {}),
+        ...(body.deliveryContent !== undefined
+          ? { deliveryContent: body.deliveryContent }
+          : {}),
+        ...(body.licenseEnabled !== undefined
+          ? { licenseEnabled: body.licenseEnabled }
+          : {}),
+        ...(body.baseSeatLimit !== undefined
+          ? { baseSeatLimit: body.baseSeatLimit }
+          : {}),
+        ...(body.allowExtraSeats !== undefined
+          ? { allowExtraSeats: body.allowExtraSeats }
+          : {}),
+        ...(body.extraSeatPriceCents !== undefined
+          ? { extraSeatPriceCents: body.extraSeatPriceCents }
+          : {}),
+        ...(body.extraSeatLabel !== undefined
+          ? { extraSeatLabel: body.extraSeatLabel }
+          : {}),
+        ...(body.redirectUrl !== undefined
+          ? { redirectUrl: body.redirectUrl || null }
+          : {}),
+        updatedAt: now,
+      })
+      .where(eq(products.id, productId));
+
+    const updated = await owned.db.query.products.findFirst({
+      where: eq(products.id, productId),
+    });
+    return NextResponse.json({ product: updated });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Could not update product.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ productId: string }> },
+) {
+  const auth = await requireSession();
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { productId } = await context.params;
+  const owned = await getOwnedProduct(productId, auth.user.id);
+  if (!owned) {
+    return NextResponse.json({ error: "Product not found." }, { status: 404 });
+  }
+
+  await owned.db
+    .update(products)
+    .set({ status: "archived", updatedAt: new Date().toISOString() })
+    .where(eq(products.id, productId));
+
+  return NextResponse.json({ ok: true, status: "archived" });
+}

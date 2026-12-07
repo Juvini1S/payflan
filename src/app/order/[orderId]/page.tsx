@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { orders, productLicenses, products } from "@/db/schema";
+import { orders, productFiles, productLicenses, products } from "@/db/schema";
 import { formatMoney } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
@@ -17,10 +17,13 @@ export default async function OrderStatusPage(props: {
   });
   if (!order) notFound();
 
-  const [product, license] = await Promise.all([
+  const [product, license, files] = await Promise.all([
     db.query.products.findFirst({ where: eq(products.id, order.productId) }),
     db.query.productLicenses.findFirst({
       where: eq(productLicenses.orderId, order.id),
+    }),
+    db.query.productFiles.findMany({
+      where: eq(productFiles.productId, order.productId),
     }),
   ]);
 
@@ -55,8 +58,28 @@ export default async function OrderStatusPage(props: {
           </div>
         )}
 
+        {order.status === "paid" && files.length > 0 && (
+          <div className="mt-5 space-y-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Descargas disponibles
+            </p>
+            {files.map((file) => (
+              <a
+                key={file.id}
+                href={`/api/downloads/${file.id}?orderId=${encodeURIComponent(order.id)}`}
+                className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-800 hover:bg-slate-50"
+              >
+                <span className="truncate pr-3">{file.filename}</span>
+                <span className="shrink-0 text-xs font-semibold text-teal-700">
+                  Descargar ↓
+                </span>
+              </a>
+            ))}
+          </div>
+        )}
+
         {order.status === "paid" && product?.deliveryContent && (
-          <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700 whitespace-pre-wrap">
+          <div className="mt-4 whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
             {product.deliveryContent}
           </div>
         )}
