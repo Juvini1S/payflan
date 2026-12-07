@@ -53,6 +53,9 @@ interface ProductItem {
   externalProductId: string | null;
   licensePlan: string | null;
   baseSeatLimit: number | null;
+  allowExtraSeats: boolean;
+  extraSeatPriceCents: number;
+  extraSeatLabel: string;
   variants: VariantItem[];
   files: FileItem[];
 }
@@ -215,6 +218,9 @@ export function DashboardWorkspace(props: {
   const [prodExternalId, setProdExternalId] = useState("");
   const [prodLicensePlan, setProdLicensePlan] = useState("");
   const [prodSeatLimit, setProdSeatLimit] = useState("");
+  const [prodAllowExtraSeats, setProdAllowExtraSeats] = useState(false);
+  const [prodExtraSeatPrice, setProdExtraSeatPrice] = useState("1.50");
+  const [prodExtraSeatLabel, setProdExtraSeatLabel] = useState("Cuentas extra");
 
   // Manage existing product (edit / variants / files)
   const [managingProductId, setManagingProductId] = useState<string | null>(
@@ -231,6 +237,9 @@ export function DashboardWorkspace(props: {
   const [editExternalId, setEditExternalId] = useState("");
   const [editLicensePlan, setEditLicensePlan] = useState("");
   const [editSeatLimit, setEditSeatLimit] = useState("");
+  const [editAllowExtraSeats, setEditAllowExtraSeats] = useState(false);
+  const [editExtraSeatPrice, setEditExtraSeatPrice] = useState("0.00");
+  const [editExtraSeatLabel, setEditExtraSeatLabel] = useState("Cuentas extra");
   const [variantName, setVariantName] = useState("");
   const [variantPrice, setVariantPrice] = useState("149.00");
   const [uploadingFile, setUploadingFile] = useState(false);
@@ -365,6 +374,9 @@ export function DashboardWorkspace(props: {
     setEditExternalId(p.externalProductId ?? "");
     setEditLicensePlan(p.licensePlan ?? "");
     setEditSeatLimit(p.baseSeatLimit !== null ? String(p.baseSeatLimit) : "");
+    setEditAllowExtraSeats(Boolean(p.allowExtraSeats));
+    setEditExtraSeatPrice(((p.extraSeatPriceCents || 0) / 100).toFixed(2));
+    setEditExtraSeatLabel(p.extraSeatLabel || "Cuentas extra");
   }
 
   function applyQuetzalMailPreset(plan: "pro" | "team") {
@@ -373,22 +385,30 @@ export function DashboardWorkspace(props: {
     setProdLicenseFormat("key");
     setProdCategory("QuetzalMail");
     setProdLicensePlan(plan);
+    setProdModel("subscription");
+    const isGtq = prodCurrency === "GTQ";
     if (plan === "pro") {
       setProdName("QuetzalMail Pro");
       setProdSlug("quetzalmail-pro");
+      setProdPrice(isGtq ? "39.00" : "5.00");
       setProdDescription(
-        "Licencia QuetzalMail Pro: marca personalizada, reenvío de correos y hasta 8 cuentas.",
+        "Licencia QuetzalMail Pro: marca personalizada, reenvío de correos y cuentas expandibles.",
       );
       setProdExternalId("ebafa58f-af9f-4b8a-a48d-6cfd44dd2053");
-      setProdSeatLimit("8");
+      setProdSeatLimit("2");
+      setProdAllowExtraSeats(true);
+      setProdExtraSeatPrice(isGtq ? "11.70" : "1.50");
+      setProdExtraSeatLabel("Cuentas extra");
     } else {
       setProdName("QuetzalMail Team");
       setProdSlug("quetzalmail-team");
+      setProdPrice(isGtq ? "195.00" : "25.00");
       setProdDescription(
         "Licencia QuetzalMail Team: cuentas ilimitadas, buzones compartidos y co-anfitriones de reservas.",
       );
       setProdExternalId("6e42b54c-3221-4f8f-93a7-bab494f9e224");
       setProdSeatLimit("");
+      setProdAllowExtraSeats(false);
     }
   }
 
@@ -472,6 +492,11 @@ export function DashboardWorkspace(props: {
         externalProductId: prodExternalId.trim() || null,
         licensePlan: prodLicensePlan.trim() || null,
         baseSeatLimit: prodSeatLimit ? Number(prodSeatLimit) : null,
+        allowExtraSeats: prodAllowExtraSeats,
+        extraSeatPriceCents: prodAllowExtraSeats
+          ? Math.round(Number(prodExtraSeatPrice || 0) * 100)
+          : 0,
+        extraSeatLabel: prodExtraSeatLabel.trim() || "Cuentas extra",
       }),
     });
     const data = (await res.json()) as { error?: string };
@@ -513,6 +538,11 @@ export function DashboardWorkspace(props: {
         externalProductId: editExternalId.trim() || null,
         licensePlan: editLicensePlan.trim() || null,
         baseSeatLimit: editSeatLimit ? Number(editSeatLimit) : null,
+        allowExtraSeats: editAllowExtraSeats,
+        extraSeatPriceCents: editAllowExtraSeats
+          ? Math.round(Number(editExtraSeatPrice || 0) * 100)
+          : 0,
+        extraSeatLabel: editExtraSeatLabel.trim() || "Cuentas extra",
       }),
     });
     const data = (await res.json()) as { error?: string };
@@ -1496,6 +1526,50 @@ export function DashboardWorkspace(props: {
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
                       />
                     </div>
+                    <div className="col-span-3 space-y-2 border-t border-slate-200 pt-2">
+                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={prodAllowExtraSeats}
+                          onChange={(e) =>
+                            setProdAllowExtraSeats(e.target.checked)
+                          }
+                        />
+                        Permitir cuentas / asientos extra en Checkout (− / +)
+                      </label>
+                      {prodAllowExtraSeats && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[11px] text-slate-600">
+                              Precio c/u ({prodCurrency})
+                            </label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={prodExtraSeatPrice}
+                              onChange={(e) =>
+                                setProdExtraSeatPrice(e.target.value)
+                              }
+                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-slate-600">
+                              Etiqueta en resumen
+                            </label>
+                            <input
+                              value={prodExtraSeatLabel}
+                              onChange={(e) =>
+                                setProdExtraSeatLabel(e.target.value)
+                              }
+                              placeholder="Cuentas extra"
+                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
                 <button
@@ -1648,6 +1722,41 @@ export function DashboardWorkspace(props: {
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
                       placeholder="External Product ID (QuetzalMail)"
                     />
+                    <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={editAllowExtraSeats}
+                          onChange={(e) =>
+                            setEditAllowExtraSeats(e.target.checked)
+                          }
+                        />
+                        Permitir cuentas extra en Checkout (− / +)
+                      </label>
+                      {editAllowExtraSeats && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={editExtraSeatPrice}
+                            onChange={(e) =>
+                              setEditExtraSeatPrice(e.target.value)
+                            }
+                            placeholder="Precio extra c/u"
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                          <input
+                            value={editExtraSeatLabel}
+                            onChange={(e) =>
+                              setEditExtraSeatLabel(e.target.value)
+                            }
+                            placeholder="Cuentas extra"
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                        </div>
+                      )}
+                    </div>
                     <button
                       type="submit"
                       className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"

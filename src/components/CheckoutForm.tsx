@@ -91,14 +91,24 @@ export function CheckoutForm(props: {
     props.product.pricingModel === "pwyw"
       ? Math.round(Number(customAmount || 0) * 100)
       : (selectedVariant?.priceCents ?? props.product.basePriceCents);
-  const fallbackSubtotal =
-    activeUnitCents +
-    (props.product.allowExtraSeats
-      ? extraSeats * props.product.extraSeatPriceCents
-      : 0);
+  const extraSeatsTotalCents = props.product.allowExtraSeats
+    ? extraSeats * props.product.extraSeatPriceCents
+    : 0;
+  const fallbackSubtotal = activeUnitCents + extraSeatsTotalCents;
   const subtotalCents = preview ? preview.subtotalCents : fallbackSubtotal;
   const discountCents = preview ? preview.discountCents : 0;
   const totalCents = preview ? preview.totalCents : fallbackSubtotal;
+  const baseSeats = props.product.baseSeatLimit;
+  const totalSeatsIncluded =
+    baseSeats !== null ? baseSeats + (props.product.allowExtraSeats ? extraSeats : 0) : null;
+
+  function updateExtraSeats(delta: number) {
+    const next = Math.max(0, Math.min(100, extraSeats + delta));
+    setExtraSeats(next);
+    if (appliedCoupon) {
+      void refreshPreview(appliedCoupon, variantId, next);
+    }
+  }
 
   const billingSuffix =
     props.product.pricingModel === "subscription"
@@ -383,9 +393,9 @@ export function CheckoutForm(props: {
                 <li className="flex items-center gap-2">
                   <span className="text-teal-600">✓</span>
                   Llave de licencia automática{" "}
-                  {props.product.baseSeatLimit
-                    ? `(${props.product.baseSeatLimit} dispositivos base)`
-                    : "(activación inmediata)"}
+                  {totalSeatsIncluded !== null
+                    ? `(${totalSeatsIncluded} cuentas incluidas)`
+                    : "(cuentas ilimitadas · activación inmediata)"}
                 </li>
               )}
               <li className="flex items-center gap-2">
@@ -573,27 +583,6 @@ export function CheckoutForm(props: {
                 </div>
               )}
 
-              {props.product.allowExtraSeats && (
-                <div>
-                  <label className="block text-sm font-medium text-slate-800">
-                    {props.product.extraSeatLabel} adicionales (
-                    {formatMoney(props.product.extraSeatPriceCents, activeCurrency)} c/u)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={extraSeats}
-                    onChange={(e) => {
-                      const next = Math.max(0, Number(e.target.value) || 0);
-                      setExtraSeats(next);
-                      if (appliedCoupon) void refreshPreview(appliedCoupon, variantId, next);
-                    }}
-                    className="mt-1.5 w-28 rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              )}
-
               <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-600">
                 <input
                   type="checkbox"
@@ -662,18 +651,70 @@ export function CheckoutForm(props: {
             </div>
 
             {/* Order Summary */}
-            <div className="mt-6 space-y-2.5 border-t border-slate-200 pt-5 text-sm">
+            <div className="mt-6 space-y-3 border-t border-slate-200 pt-5 text-sm">
               <p className="font-semibold text-slate-900">Resumen de orden</p>
               <div className="flex items-center justify-between text-slate-600">
                 <span className="truncate pr-2">
                   {selectedVariant
                     ? `${props.product.name} (${selectedVariant.name})`
                     : props.product.name}
+                  {baseSeats !== null && (
+                    <span className="ml-1.5 text-xs text-slate-400">
+                      ({baseSeats} base)
+                    </span>
+                  )}
                 </span>
                 <span className="font-medium text-slate-900">
-                  {formatMoney(subtotalCents, activeCurrency)}
+                  {formatMoney(activeUnitCents, activeCurrency)}
                 </span>
               </div>
+
+              {props.product.allowExtraSeats && (
+                <div className="space-y-2 pt-0.5">
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>
+                      {props.product.extraSeatLabel || "Cuentas extra"}
+                      <span className="ml-1.5 text-xs text-slate-400">
+                        ({formatMoney(props.product.extraSeatPriceCents, activeCurrency)} c/u)
+                      </span>
+                    </span>
+                    <span className="font-medium text-slate-900">
+                      {formatMoney(extraSeatsTotalCents, activeCurrency)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="inline-flex items-center gap-3">
+                      <button
+                        type="button"
+                        aria-label="Restar cuenta extra"
+                        disabled={extraSeats <= 0}
+                        onClick={() => updateExtraSeats(-1)}
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-base font-bold text-slate-700 transition hover:bg-slate-200 disabled:opacity-40"
+                      >
+                        −
+                      </button>
+                      <span className="min-w-5 text-center font-semibold text-slate-900">
+                        {extraSeats}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Agregar cuenta extra"
+                        disabled={extraSeats >= 100}
+                        onClick={() => updateExtraSeats(1)}
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-base font-bold text-slate-700 transition hover:bg-slate-200 disabled:opacity-40"
+                      >
+                        +
+                      </button>
+                    </div>
+                    {totalSeatsIncluded !== null && (
+                      <span className="text-xs font-medium text-teal-700">
+                        Total: {totalSeatsIncluded} cuentas
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {discountCents > 0 && (
                 <div className="flex items-center justify-between text-emerald-700">
                   <span>Descuento ({appliedCoupon})</span>
