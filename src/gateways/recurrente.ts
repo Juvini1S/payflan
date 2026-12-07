@@ -28,18 +28,13 @@ export const recurrenteMetadata: GatewayMetadata = {
   },
   credentialFields: [
     {
-      key: "publicKey",
-      label: "Public Key (X-PUBLIC-KEY)",
-      type: "text",
-      required: false,
-      placeholder: "pk_test_... o pk_live_...",
-    },
-    {
       key: "secretKey",
       label: "Secret Key (X-SECRET-KEY)",
       type: "secret",
       required: true,
-      placeholder: "sk_test_... o sk_live_...",
+      placeholder: "sk_test_... o sk_live_... (64 caracteres)",
+      helpText:
+        "Copia tu llave secreta completa desde Recurrente → Configuración → Desarrolladores.",
     },
     {
       key: "webhookSecret",
@@ -52,7 +47,6 @@ export const recurrenteMetadata: GatewayMetadata = {
 };
 
 function getRecurrenteHeaders(ctx: GatewayRuntimeContext): Record<string, string> {
-  const publicKey = ctx.credentials.publicKey?.trim();
   const secretKey = ctx.credentials.secretKey?.trim();
   if (!secretKey) {
     throw new Error("Recurrente secretKey (X-SECRET-KEY) is required.");
@@ -61,7 +55,6 @@ function getRecurrenteHeaders(ctx: GatewayRuntimeContext): Record<string, string
     "Content-Type": "application/json",
     Accept: "application/json",
     "X-SECRET-KEY": secretKey,
-    ...(publicKey ? { "X-PUBLIC-KEY": publicKey } : {}),
   };
 }
 
