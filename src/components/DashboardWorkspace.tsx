@@ -120,9 +120,27 @@ interface DomainItem {
   verifiedAt: string | null;
 }
 
+interface LicenseItem {
+  id: string;
+  licenseKey: string;
+  status: string;
+  seatLimit: number | null;
+  expiresAt: string | null;
+  createdAt: string;
+  productId: string;
+  productName: string;
+  licensePlan: string | null;
+  externalProductId: string | null;
+  customerEmail: string;
+  customerName: string;
+  orderNumber: string;
+  activeInstances: number;
+}
+
 type DashboardTab =
   | "orders"
   | "products"
+  | "licenses"
   | "coupons"
   | "gateways"
   | "developers"
@@ -143,6 +161,7 @@ export function DashboardWorkspace(props: {
   stores: StoreItem[];
   initialProducts: ProductItem[];
   initialOrders: OrderItem[];
+  initialLicenses: LicenseItem[];
   initialCoupons: CouponItem[];
   initialApiKeys: ApiKeyItem[];
   initialWebhooks: WebhookItem[];
@@ -157,6 +176,7 @@ export function DashboardWorkspace(props: {
   const validTabs: DashboardTab[] = [
     "orders",
     "products",
+    "licenses",
     "coupons",
     "gateways",
     "developers",
@@ -257,6 +277,21 @@ export function DashboardWorkspace(props: {
   const [issueEmail, setIssueEmail] = useState("");
   const [issueMaxStores, setIssueMaxStores] = useState("");
   const [issuedProToken, setIssuedProToken] = useState("");
+
+  // Product Licenses tab state
+  const [licSearch, setLicSearch] = useState("");
+  const [licStatusFilter, setLicStatusFilter] = useState<"all" | "active" | "revoked">("all");
+  const [manualLicProductId, setManualLicProductId] = useState(
+    props.initialProducts[0]?.id ?? "",
+  );
+  const [manualLicEmail, setManualLicEmail] = useState("");
+  const [manualLicSeats, setManualLicSeats] = useState("");
+  const [manualLicExpires, setManualLicExpires] = useState("");
+  const [manualLicNotes, setManualLicNotes] = useState("");
+  const [createdManualKey, setCreatedManualKey] = useState("");
+  const [editingLicId, setEditingLicId] = useState<string | null>(null);
+  const [editLicSeats, setEditLicSeats] = useState("");
+  const [editLicExpires, setEditLicExpires] = useState("");
 
   // Store Settings form
   const [storeNameEdit, setStoreNameEdit] = useState(activeStore?.name ?? "");
@@ -829,6 +864,126 @@ export function DashboardWorkspace(props: {
     router.refresh();
   }
 
+  async function handleCreateManualLicense(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setFeedback("");
+    setCreatedManualKey("");
+    if (!manualLicProductId) {
+      setError("Primero crea un producto en Productos & Archivos.");
+      return;
+    }
+    const res = await fetch("/api/licenses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        storeId: selectedStoreId,
+        productId: manualLicProductId,
+        customerEmail: manualLicEmail.trim(),
+        seatLimit: manualLicSeats.trim() ? Number(manualLicSeats) : null,
+        expiresAt: manualLicExpires
+          ? new Date(`${manualLicExpires}T23:59:59.000Z`).toISOString()
+          : null,
+        notes: manualLicNotes.trim(),
+      }),
+    });
+    const data = (await res.json()) as {
+      error?: string;
+      license?: { licenseKey: string };
+    };
+    if (!res.ok || !data.license) {
+      setError(data.error || "No se pudo emitir la licencia manual.");
+      return;
+    }
+    setCreatedManualKey(data.license.licenseKey);
+    setManualLicEmail("");
+    setManualLicSeats("");
+    setManualLicExpires("");
+    setManualLicNotes("");
+    setFeedback("Licencia manual emitida y sincronizada vía webhook.");
+    router.refresh();
+  }
+
+  async function handleToggleLicenseStatus(
+    licId: string,
+    nextStatus: "active" | "revoked",
+  ) {
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/licenses/${licId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: nextStatus }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudo cambiar el estado de la licencia.");
+      return;
+    }
+    setFeedback(
+      nextStatus === "revoked"
+        ? "Licencia revocada y sincronizada con los webhooks."
+        : "Licencia reactivada y sincronizada con los webhooks.",
+    );
+    router.refresh();
+  }
+
+  async function handleSaveLicenseEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingLicId) return;
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/licenses/${editingLicId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        seatLimit: editLicSeats.trim() ? Number(editLicSeats) : null,
+        expiresAt: editLicExpires
+          ? new Date(`${editLicExpires}T23:59:59.000Z`).toISOString()
+          : null,
+      }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudieron guardar los cambios.");
+      return;
+    }
+    setEditingLicId(null);
+    setFeedback("Licencia actualizada y sincronizada vía webhook.");
+    router.refresh();
+  }
+
+  async function handleResetLicenseInstances(licId: string) {
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/licenses/${licId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resetInstances: true }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudieron liberar las instancias.");
+      return;
+    }
+    setFeedback("Instancia liberada (el cliente ya puede activarla en otro servidor).");
+    router.refresh();
+  }
+
+  const filteredLicenses = props.initialLicenses.filter((lic) => {
+    if (licStatusFilter !== "all" && lic.status !== licStatusFilter) {
+      return false;
+    }
+    const q = licSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      lic.licenseKey.toLowerCase().includes(q) ||
+      lic.customerEmail.toLowerCase().includes(q) ||
+      lic.productName.toLowerCase().includes(q) ||
+      lic.orderNumber.toLowerCase().includes(q)
+    );
+  });
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
@@ -887,6 +1042,7 @@ export function DashboardWorkspace(props: {
             [
               ["orders", "Órdenes & Analíticas"],
               ["products", "Productos & Archivos"],
+              ["licenses", "Licencias"],
               ["coupons", "Cupones"],
               ["gateways", "Pasarelas de Pago"],
               ["developers", "API & Webhooks"],
@@ -1518,6 +1674,332 @@ export function DashboardWorkspace(props: {
                 </div>
               </section>
             )}
+          </div>
+        )}
+
+        {/* TAB: LICENSES */}
+        {tab === "licenses" && (
+          <div className="mt-6 space-y-6">
+            <div className="grid gap-6 lg:grid-cols-3">
+              {/* Manual License Issuance */}
+              <form
+                onSubmit={handleCreateManualLicense}
+                className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5"
+              >
+                <h2 className="text-base font-bold">Emitir licencia manual</h2>
+                <p className="text-xs text-slate-500">
+                  Ideal para cortesías, pruebas o ventas por fuera. Genera la
+                  clave con el prefijo del producto (ej. QM-...) y la sincroniza
+                  al instante por webhook.
+                </p>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Producto
+                  </label>
+                  <select
+                    value={manualLicProductId}
+                    onChange={(e) => setManualLicProductId(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    {props.initialProducts.length === 0 ? (
+                      <option value="">Crea un producto primero</option>
+                    ) : (
+                      props.initialProducts.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.licensePrefix || "PAY"})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Correo del cliente
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={manualLicEmail}
+                    onChange={(e) => setManualLicEmail(e.target.value)}
+                    placeholder="cliente@empresa.gt"
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Asientos (vacío = producto/∞)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={manualLicSeats}
+                      onChange={(e) => setManualLicSeats(e.target.value)}
+                      placeholder="Ej. 8"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Vence (vacío = vitalicia)
+                    </label>
+                    <input
+                      type="date"
+                      value={manualLicExpires}
+                      onChange={(e) => setManualLicExpires(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Nota (opcional)
+                  </label>
+                  <input
+                    value={manualLicNotes}
+                    onChange={(e) => setManualLicNotes(e.target.value)}
+                    placeholder="Cortesía, cliente VIP, prueba..."
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+                >
+                  Generar y sincronizar licencia
+                </button>
+                {createdManualKey && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                    <p className="text-xs font-semibold text-emerald-800">
+                      Clave generada:
+                    </p>
+                    <code className="mt-1 block break-all font-mono text-xs text-emerald-950">
+                      {createdManualKey}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void navigator.clipboard.writeText(createdManualKey)
+                      }
+                      className="mt-2 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white"
+                    >
+                      Copiar clave
+                    </button>
+                  </div>
+                )}
+              </form>
+
+              {/* Licenses List & Controls */}
+              <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold">
+                      Licencias emitidas ({filteredLicenses.length})
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Revocar, reactivar, editar asientos/vencimiento o liberar
+                      instancia se sincroniza automáticamente con tu Worker.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      value={licSearch}
+                      onChange={(e) => setLicSearch(e.target.value)}
+                      placeholder="Buscar clave, correo, orden..."
+                      className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs"
+                    />
+                    <select
+                      value={licStatusFilter}
+                      onChange={(e) =>
+                        setLicStatusFilter(
+                          e.target.value as "all" | "active" | "revoked",
+                        )
+                      }
+                      className="rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs"
+                    >
+                      <option value="all">Todas</option>
+                      <option value="active">Activas</option>
+                      <option value="revoked">Revocadas</option>
+                    </select>
+                  </div>
+                </div>
+
+                {editingLicId && (
+                  <form
+                    onSubmit={handleSaveLicenseEdit}
+                    className="rounded-xl border border-teal-200 bg-teal-50/60 p-4"
+                  >
+                    <p className="text-xs font-bold text-teal-900">
+                      Editando licencia
+                    </p>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                      <input
+                        type="number"
+                        min="1"
+                        value={editLicSeats}
+                        onChange={(e) => setEditLicSeats(e.target.value)}
+                        placeholder="Asientos (vacío = ilimitado)"
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                      <input
+                        type="date"
+                        value={editLicExpires}
+                        onChange={(e) => setEditLicExpires(e.target.value)}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white"
+                        >
+                          Guardar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingLicId(null)}
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                )}
+
+                {filteredLicenses.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-slate-500">
+                    No hay licencias que coincidan con el filtro.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {filteredLicenses.map((lic) => (
+                      <div
+                        key={lic.id}
+                        className="rounded-xl border border-slate-200 p-3.5"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${
+                                  lic.status === "active"
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : "bg-red-100 text-red-700"
+                                }`}
+                              >
+                                {lic.status === "active"
+                                  ? "Activa"
+                                  : "Revocada"}
+                              </span>
+                              <span className="text-xs font-bold text-slate-800">
+                                {lic.productName}
+                              </span>
+                              {lic.licensePlan && (
+                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
+                                  {lic.licensePlan}
+                                </span>
+                              )}
+                              <span className="text-[11px] text-slate-400">
+                                {lic.orderNumber}
+                              </span>
+                            </div>
+                            <div className="mt-1.5 flex items-center gap-2">
+                              <code className="max-w-full truncate rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-900">
+                                {lic.licenseKey.length > 48
+                                  ? `${lic.licenseKey.slice(0, 44)}...`
+                                  : lic.licenseKey}
+                              </code>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard.writeText(
+                                    lic.licenseKey,
+                                  );
+                                  setFeedback("Clave copiada al portapapeles.");
+                                }}
+                                className="text-[11px] font-semibold text-teal-700 hover:underline"
+                              >
+                                Copiar
+                              </button>
+                            </div>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {lic.customerEmail || "Sin correo"} · Asientos:{" "}
+                              <strong>
+                                {lic.seatLimit === null
+                                  ? "Ilimitados"
+                                  : lic.seatLimit}
+                              </strong>{" "}
+                              · Vigencia:{" "}
+                              <strong>
+                                {lic.expiresAt
+                                  ? lic.expiresAt.slice(0, 10)
+                                  : "Vitalicia"}
+                              </strong>
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingLicId(lic.id);
+                                setEditLicSeats(
+                                  lic.seatLimit === null
+                                    ? ""
+                                    : String(lic.seatLimit),
+                                );
+                                setEditLicExpires(
+                                  lic.expiresAt ? lic.expiresAt.slice(0, 10) : "",
+                                );
+                              }}
+                              className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleResetLicenseInstances(lic.id)
+                              }
+                              className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                            >
+                              Liberar instancia
+                            </button>
+                            {lic.status === "active" ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleToggleLicenseStatus(
+                                    lic.id,
+                                    "revoked",
+                                  )
+                                }
+                                className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700"
+                              >
+                                Revocar
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleToggleLicenseStatus(
+                                    lic.id,
+                                    "active",
+                                  )
+                                }
+                                className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                              >
+                                Reactivar
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
 

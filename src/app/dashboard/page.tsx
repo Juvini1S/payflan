@@ -4,9 +4,12 @@ import { getDb } from "@/db";
 import {
   apiKeys,
   coupons,
+  customers,
   gatewayConfigs,
+  licenseActivations,
   orders,
   productFiles,
+  productLicenses,
   products,
   productVariants,
   storeDomains,
@@ -47,6 +50,9 @@ export default async function DashboardPage(props: {
     storeVariants,
     storeFiles,
     storeOrders,
+    storeLicenses,
+    storeCustomers,
+    storeActivations,
     storeGateways,
     storeCoupons,
     storeApiKeys,
@@ -79,6 +85,26 @@ export default async function DashboardPage(props: {
           where: eq(orders.storeId, activeStore.id),
           orderBy: [desc(orders.createdAt)],
           limit: 100,
+        })
+      : Promise.resolve([]),
+    activeStore
+      ? db.query.productLicenses.findMany({
+          where: eq(productLicenses.storeId, activeStore.id),
+          orderBy: [desc(productLicenses.createdAt)],
+          limit: 200,
+        })
+      : Promise.resolve([]),
+    activeStore
+      ? db.query.customers.findMany({
+          where: eq(customers.storeId, activeStore.id),
+        })
+      : Promise.resolve([]),
+    activeStore
+      ? db.query.licenseActivations.findMany({
+          where: and(
+            eq(licenseActivations.storeId, activeStore.id),
+            isNull(licenseActivations.deactivatedAt),
+          ),
         })
       : Promise.resolve([]),
     activeStore
@@ -124,6 +150,17 @@ export default async function DashboardPage(props: {
     getEnv("LICENSE_ISSUER_PRIVATE_KEY"),
   ]);
 
+  const productMap = new Map(storeProducts.map((p) => [p.id, p]));
+  const customerMap = new Map(storeCustomers.map((c) => [c.id, c]));
+  const orderMap = new Map(storeOrders.map((o) => [o.id, o]));
+  const activationCountMap = new Map<string, number>();
+  for (const act of storeActivations) {
+    activationCountMap.set(
+      act.licenseId,
+      (activationCountMap.get(act.licenseId) ?? 0) + 1,
+    );
+  }
+
   return (
     <DashboardWorkspace
       key={activeStore?.id ?? "no-store"}
@@ -138,6 +175,27 @@ export default async function DashboardPage(props: {
         files: storeFiles.filter((f) => f.productId === p.id),
       }))}
       initialOrders={storeOrders}
+      initialLicenses={storeLicenses.map((lic) => {
+        const prod = productMap.get(lic.productId);
+        const cust = customerMap.get(lic.customerId);
+        const ord = orderMap.get(lic.orderId);
+        return {
+          id: lic.id,
+          licenseKey: lic.licenseKey,
+          status: lic.status,
+          seatLimit: lic.seatLimit,
+          expiresAt: lic.expiresAt,
+          createdAt: lic.createdAt,
+          productId: lic.productId,
+          productName: prod?.name ?? "Producto",
+          licensePlan: prod?.licensePlan ?? null,
+          externalProductId: prod?.externalProductId ?? null,
+          customerEmail: cust?.email ?? ord?.customerEmail ?? "",
+          customerName: cust?.name ?? ord?.customerName ?? "",
+          orderNumber: ord?.orderNumber ?? "",
+          activeInstances: activationCountMap.get(lic.id) ?? 0,
+        };
+      })}
       initialCoupons={storeCoupons}
       initialApiKeys={storeApiKeys.map((k) => ({
         id: k.id,

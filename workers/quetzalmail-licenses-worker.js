@@ -1,13 +1,14 @@
 /**
- * QuetzalMail Headless License Worker (Connected to Payments + Cloudflare D1)
+ * QuetzalMail License Worker (Connected to Payments + Cloudflare D1)
  * Domain: https://licenses.dennis.gt
  *
- * Headless API-only Worker (no public web pages):
- * - POST /api/webhooks/payments                 -> Receives signed HMAC-SHA256 webhooks from pagos.dennis.gt
- * - POST /api/v1/licenses/{activate|validate|deactivate} -> Serves QuetzalMail license activations & 24h hash revalidation
+ * No public storefront/checkout/legal pages (/buy, /success, /recover, /terms, etc. removed).
+ * Includes:
+ * - POST /api/webhooks/payments                 -> Receives signed HMAC-SHA256 sync webhooks from pagos.dennis.gt
+ * - POST /api/v1/licenses/{activate|validate|deactivate} -> Serves QuetzalMail activations & 24h hash revalidation
+ * - GET  /admin                                 -> Emergency Admin Panel (protected by ADMIN_TOKEN)
  * - GET  /health                                -> Healthcheck
  * - Cron (0 0 * * *)                            -> Revokes expired licenses & sends daily D1 SQL backup to Telegram
- * - Optional API-only admin endpoints (/api/admin/*) protected by Bearer ADMIN_TOKEN
  *
  * Required Bindings:
  * - DB (Cloudflare D1: mailflare-licenses)
@@ -161,7 +162,12 @@ async function routeRequest(request, env) {
     return handleLicenseApi(action, request, env);
   }
 
-  // Headless Admin API (Bearer ADMIN_TOKEN — no HTML panel)
+  // Emergency Admin Panel ONLY (all public storefront/checkout/legal pages removed)
+  if (method === "GET" && path === "/admin") {
+    return html(renderAdminPage());
+  }
+
+  // Headless Admin API (Bearer ADMIN_TOKEN)
   if (path.startsWith("/api/admin/")) {
     if (!isAdminAuthorized(request, env)) {
       return json({ error: "Unauthorized" }, 401, { publicCors: false });
@@ -174,6 +180,12 @@ async function routeRequest(request, env) {
     }
     if (method === "POST" && path === "/api/admin/licenses/revoke") {
       return handleAdminToggleLicenseStatus(request, env);
+    }
+    if (method === "POST" && path === "/api/admin/licenses/update") {
+      return handleAdminUpdateLicense(request, env);
+    }
+    if (method === "POST" && path === "/api/admin/licenses/reset") {
+      return handleAdminResetInstance(request, env);
     }
     if (method === "POST" && path === "/api/admin/backup-d1") {
       const result = await backupD1ToTelegram(env);
@@ -473,6 +485,145 @@ async function handlePaymentsWebhook(request, env) {
           },
         ],
       });
+    } else if (eventType === "license.created") {
+      const plan = resolvePlanFromPaymentsData(data);
+      if (!plan) {
+        return json(
+          { received: true, ignored: "not_a_quetzalmail_product" },
+          200,
+          { publicCors: false },
+        );
+      }
+
+      const licenseKey =
+        typeof data.licenseKey === "string" && data.licenseKey.trim().length > 0
+          ? data.licenseKey.trim()
+          : generateLicenseKey(plan);
+
+      const existing = await env.DB.prepare(
+        `SELECT id FROM licenses WHERE UPPER(TRIM(license_key)) = UPPER(?)`,
+      )
+        .bind(licenseKey)
+        .first();
+
+      if (!existing) {
+        const customerEmail = String(data.customerEmail || "")
+          .trim()
+          .toLowerCase();
+        const seatLimit =
+          plan === "team"
+            ? null
+            : Number.isInteger(Number(data.seatLimit)) && Number(data.seatLimit) > 0
+              ? Number(data.seatLimit)
+              : PRO_MIN_SEATS;
+        const expiresAt =
+          data.expiresAt && Number.isFinite(Date.parse(data.expiresAt))
+            ? new Date(Date.parse(data.expiresAt)).toISOString()
+            : null;
+        const billingMode = data.manual ? "manual" : "lifetime";
+        const note = data.notes
+          ? `Payments (${billingMode}): ${data.notes}`
+          : `Emitida desde Payments (${data.orderNumber || data.orderId || "manual"})`;
+
+        await env.DB.prepare(
+          `INSERT INTO licenses (
+            license_key, plan, product_id, seat_limit, status, customer_email,
+            notes, expires_at, billing_mode, order_id, created_at
+          ) VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`,
+        )
+          .bind(
+            licenseKey,
+            plan,
+            PRODUCT_IDS[plan],
+            seatLimit,
+            customerEmail || null,
+            note,
+            expiresAt,
+            billingMode,
+            data.orderId || null,
+            nowIso,
+          )
+          .run();
+
+        if (data.manual) {
+          await notifyAdmin(env, {
+            emoji: "🔑",
+            title: "Licencia manual sincronizada desde Payments",
+            lines: [
+              { label: "Plan", value: `${BRAND.name} ${plan.toUpperCase()}` },
+              {
+                label: "Cuentas",
+                value: seatLimit === null ? "Ilimitadas" : String(seatLimit),
+              },
+              { label: "Cliente", value: customerEmail || "Sin correo" },
+              { label: "Licencia", value: licenseKey },
+            ],
+          });
+        }
+      }
+    } else if (
+      eventType === "license.revoked" ||
+      eventType === "license.reactivated"
+    ) {
+      const nextStatus = eventType === "license.revoked" ? "revoked" : "active";
+      if (data.licenseKey) {
+        await env.DB.prepare(
+          `UPDATE licenses SET status = ? WHERE UPPER(TRIM(license_key)) = UPPER(?)`,
+        )
+          .bind(nextStatus, String(data.licenseKey).trim())
+          .run();
+      }
+      await notifyAdmin(env, {
+        emoji: nextStatus === "revoked" ? "⛔" : "✅",
+        title:
+          nextStatus === "revoked"
+            ? "Licencia revocada desde Payments"
+            : "Licencia reactivada desde Payments",
+        lines: [
+          { label: "Licencia", value: data.licenseKey || "N/A" },
+          { label: "Cliente", value: data.customerEmail || "N/A" },
+        ],
+      });
+    } else if (eventType === "license.updated") {
+      if (data.licenseKey) {
+        const keyClean = String(data.licenseKey).trim();
+        const existing = await env.DB.prepare(
+          `SELECT id, plan, seat_limit, expires_at FROM licenses WHERE UPPER(TRIM(license_key)) = UPPER(?)`,
+        )
+          .bind(keyClean)
+          .first();
+
+        if (existing) {
+          const nextSeats =
+            data.seatLimit === null
+              ? null
+              : Number.isInteger(Number(data.seatLimit)) && Number(data.seatLimit) > 0
+                ? Number(data.seatLimit)
+                : existing.seat_limit;
+          const nextExpires =
+            data.expiresAt === undefined
+              ? existing.expires_at
+              : data.expiresAt === null
+                ? null
+                : new Date(Date.parse(data.expiresAt)).toISOString();
+
+          if (data.resetInstances) {
+            await env.DB.prepare(
+              `UPDATE licenses
+               SET seat_limit = ?, expires_at = ?, instance_id = NULL, instance_url = NULL
+               WHERE id = ?`,
+            )
+              .bind(nextSeats, nextExpires, existing.id)
+              .run();
+          } else {
+            await env.DB.prepare(
+              `UPDATE licenses SET seat_limit = ?, expires_at = ? WHERE id = ?`,
+            )
+              .bind(nextSeats, nextExpires, existing.id)
+              .run();
+          }
+        }
+      }
     }
   } catch (err) {
     await env.DB.prepare(`DELETE FROM webhook_events WHERE event_id = ?`)
@@ -914,6 +1065,297 @@ async function handleAdminToggleLicenseStatus(request, env) {
   return json({ ok: true, licenseKey, status: nextStatus }, 200, {
     publicCors: false,
   });
+}
+
+async function handleAdminUpdateLicense(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Invalid JSON" }, 400, { publicCors: false });
+  }
+  const licenseKey = String(body.licenseKey || "").trim();
+  if (!licenseKey) {
+    return json({ error: "Missing licenseKey" }, 400, { publicCors: false });
+  }
+  const seatLimit =
+    body.seatLimit === null || body.seatLimit === ""
+      ? null
+      : Number.isInteger(Number(body.seatLimit)) && Number(body.seatLimit) >= 1
+        ? Number(body.seatLimit)
+        : null;
+  const expiresAt =
+    body.expiresAt && Number.isFinite(Date.parse(body.expiresAt))
+      ? new Date(Date.parse(body.expiresAt)).toISOString()
+      : null;
+
+  await env.DB.prepare(
+    `UPDATE licenses SET seat_limit = ?, expires_at = ? WHERE license_key = ?`,
+  )
+    .bind(seatLimit, expiresAt, licenseKey)
+    .run();
+  return json({ ok: true, licenseKey, seatLimit, expiresAt }, 200, {
+    publicCors: false,
+  });
+}
+
+async function handleAdminResetInstance(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Invalid JSON" }, 400, { publicCors: false });
+  }
+  const licenseKey = String(body.licenseKey || "").trim();
+  if (!licenseKey) {
+    return json({ error: "Missing licenseKey" }, 400, { publicCors: false });
+  }
+  await env.DB.prepare(
+    `UPDATE licenses SET instance_id = NULL, instance_url = NULL WHERE license_key = ?`,
+  )
+    .bind(licenseKey)
+    .run();
+  return json({ ok: true, licenseKey, reset: true }, 200, {
+    publicCors: false,
+  });
+}
+
+function html(body, status = 200) {
+  return new Response(body, {
+    status,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+function renderAdminPage() {
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>QuetzalMail Licenses — Admin de Emergencia</title>
+<style>
+  :root{--bg:#0b1220;--card:#111a2e;--border:#23314d;--text:#e6edf7;--muted:#8fa3bf;--accent:#14b8a6;--danger:#ef4444;--ok:#22c55e;--warn:#f59e0b}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);padding:24px}
+  .wrap{max-width:1100px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:18px}
+  h1{margin:0 0 4px;font-size:20px} .muted{color:var(--muted);font-size:13px}
+  input,select,button{font:inherit;border-radius:10px;border:1px solid var(--border);padding:8px 11px;background:#0b1324;color:var(--text)}
+  button{cursor:pointer;font-weight:600;background:#1c2944} button:hover{filter:brightness(1.12)}
+  .btn-primary{background:var(--accent);color:#042f2e;border:none}
+  .btn-danger{background:var(--danger);color:#fff;border:none}
+  .btn-ok{background:var(--ok);color:#052e16;border:none}
+  .btn-warn{background:var(--warn);color:#271500;border:none}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-size:11px;text-transform:uppercase}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+  .b-active{background:#052e16;color:#4ade80} .b-revoked{background:#450a0a;color:#f87171}
+  code{font-family:ui-monospace,monospace;font-size:12px;background:#080e1c;padding:2px 6px;border-radius:6px}
+  #msg{margin:10px 0;font-size:13px;color:#5eead4}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card row" style="justify-content:space-between">
+    <div>
+      <h1>🔑 QuetzalMail Licenses — Panel Admin (D1 Edge)</h1>
+      <div class="muted">Sincronizado con pagos.dennis.gt · Disponible incluso si el VPS está fuera de línea</div>
+    </div>
+    <div id="topActions" class="row hidden">
+      <button onclick="runBackup()">🗄️ Backup D1 a Telegram</button>
+      <button onclick="loadAll()">↻ Recargar</button>
+      <button onclick="logout()">Salir</button>
+    </div>
+  </div>
+
+  <div id="loginBox" class="card">
+    <form onsubmit="login(event)" class="row">
+      <input id="tok" type="password" placeholder="ADMIN_TOKEN" required style="min-width:280px" />
+      <button type="submit" class="btn-primary">Entrar</button>
+    </form>
+  </div>
+
+  <div id="app" class="hidden">
+    <div id="msg"></div>
+
+    <div class="card">
+      <h3 style="margin:0 0 12px;font-size:15px">Emitir licencia manual en D1</h3>
+      <form onsubmit="createLic(event)" class="grid">
+        <select id="cPlan"><option value="pro">QuetzalMail Pro</option><option value="team">QuetzalMail Team</option></select>
+        <input id="cEmail" type="email" placeholder="cliente@dominio.gt" />
+        <input id="cSeats" type="number" min="1" placeholder="Cuentas (ej. 8, vacío=∞)" />
+        <input id="cNotes" placeholder="Nota (cortesía, emergencia...)" />
+        <button type="submit" class="btn-primary">+ Generar QM-...</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px">
+        <strong id="countLabel">Licencias</strong>
+        <input id="q" oninput="renderRows()" placeholder="Buscar clave, correo, instancia..." style="min-width:260px" />
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Estado / Plan</th>
+              <th>Clave &amp; Cliente</th>
+              <th>Instancia activa</th>
+              <th>Asientos / Vence</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let LICENSES = [];
+const getTok = () => sessionStorage.getItem("qm_admin_tok") || "";
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + getTok(), ...(opts.headers || {}) }
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
+function setMsg(t) { document.getElementById("msg").textContent = t; }
+
+async function login(e) {
+  e.preventDefault();
+  sessionStorage.setItem("qm_admin_tok", document.getElementById("tok").value.trim());
+  try {
+    await loadAll();
+    document.getElementById("loginBox").classList.add("hidden");
+    document.getElementById("app").classList.remove("hidden");
+    document.getElementById("topActions").classList.remove("hidden");
+  } catch (err) {
+    sessionStorage.removeItem("qm_admin_tok");
+    alert("Token inválido: " + err.message);
+  }
+}
+
+function logout() {
+  sessionStorage.removeItem("qm_admin_tok");
+  location.reload();
+}
+
+async function loadAll() {
+  const data = await api("/api/admin/overview");
+  LICENSES = data.licenses || [];
+  renderRows();
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function renderRows() {
+  const q = (document.getElementById("q").value || "").toLowerCase().trim();
+  const rows = LICENSES.filter(l => !q ||
+    (l.license_key || "").toLowerCase().includes(q) ||
+    (l.customer_email || "").toLowerCase().includes(q) ||
+    (l.instance_url || "").toLowerCase().includes(q) ||
+    (l.notes || "").toLowerCase().includes(q)
+  );
+  document.getElementById("countLabel").textContent = "Licencias (" + rows.length + ")";
+  document.getElementById("tbody").innerHTML = rows.map(l => {
+    const active = l.status === "active";
+    const keySafe = esc(l.license_key);
+    return "<tr>" +
+      "<td><span class='badge " + (active ? "b-active" : "b-revoked") + "'>" + esc(l.status) + "</span><br><small class='muted'>" + esc((l.plan || "").toUpperCase()) + " · " + esc(l.billing_mode || "-") + "</small></td>" +
+      "<td><code>" + keySafe + "</code><br><small class='muted'>" + esc(l.customer_email || "Sin correo") + (l.notes ? " · " + esc(l.notes) : "") + "</small></td>" +
+      "<td>" + (l.instance_url ? esc(l.instance_url) : "<span class='muted'>Sin activar</span>") + (l.app_version ? "<br><small class='muted'>v" + esc(l.app_version) + "</small>" : "") + "</td>" +
+      "<td>" + (l.seat_limit == null ? "∞" : esc(l.seat_limit)) + "<br><small class='muted'>" + (l.expires_at ? esc(l.expires_at.slice(0,10)) : "Vitalicia") + "</small></td>" +
+      "<td class='row'>" +
+        "<button onclick='editLic(" + JSON.stringify(l.license_key) + "," + JSON.stringify(l.seat_limit) + "," + JSON.stringify(l.expires_at || "") + ")'>Editar</button>" +
+        "<button class='btn-warn' onclick='resetInst(" + JSON.stringify(l.license_key) + ")'>Liberar</button>" +
+        (active
+          ? "<button class='btn-danger' onclick='toggleStatus(" + JSON.stringify(l.license_key) + ",\"revoked\")'>Revocar</button>"
+          : "<button class='btn-ok' onclick='toggleStatus(" + JSON.stringify(l.license_key) + ",\"active\")'>Reactivar</button>") +
+      "</td></tr>";
+  }).join("");
+}
+
+async function createLic(e) {
+  e.preventDefault();
+  const plan = document.getElementById("cPlan").value;
+  const customerEmail = document.getElementById("cEmail").value.trim();
+  const rawSeats = document.getElementById("cSeats").value.trim();
+  const notes = document.getElementById("cNotes").value.trim();
+  const res = await api("/api/admin/licenses", {
+    method: "POST",
+    body: JSON.stringify({ plan, customerEmail, seatLimit: rawSeats ? Number(rawSeats) : null, notes })
+  });
+  setMsg("Licencia creada: " + res.licenseKey);
+  document.getElementById("cEmail").value = "";
+  document.getElementById("cSeats").value = "";
+  document.getElementById("cNotes").value = "";
+  await loadAll();
+}
+
+async function toggleStatus(licenseKey, status) {
+  await api("/api/admin/licenses/revoke", { method: "POST", body: JSON.stringify({ licenseKey, status }) });
+  setMsg("Estado actualizado (" + status + "): " + licenseKey);
+  await loadAll();
+}
+
+async function resetInst(licenseKey) {
+  await api("/api/admin/licenses/reset", { method: "POST", body: JSON.stringify({ licenseKey }) });
+  setMsg("Instancia liberada: " + licenseKey);
+  await loadAll();
+}
+
+async function editLic(licenseKey, curSeats, curExp) {
+  const s = prompt("Nuevo límite de cuentas (vacío = ilimitado):", curSeats == null ? "" : String(curSeats));
+  if (s === null) return;
+  const exp = prompt("Nueva fecha de vencimiento YYYY-MM-DD (vacío = vitalicia):", curExp ? curExp.slice(0, 10) : "");
+  if (exp === null) return;
+  await api("/api/admin/licenses/update", {
+    method: "POST",
+    body: JSON.stringify({
+      licenseKey,
+      seatLimit: s.trim() ? Number(s.trim()) : null,
+      expiresAt: exp.trim() ? exp.trim() + "T23:59:59.000Z" : null
+    })
+  });
+  setMsg("Licencia actualizada: " + licenseKey);
+  await loadAll();
+}
+
+async function runBackup() {
+  setMsg("Generando backup D1...");
+  const res = await api("/api/admin/backup-d1", { method: "POST" });
+  setMsg("Backup enviado a Telegram: " + (res.filename || "OK") + " (" + res.rows + " registros)");
+}
+
+if (getTok()) {
+  loadAll().then(() => {
+    document.getElementById("loginBox").classList.add("hidden");
+    document.getElementById("app").classList.remove("hidden");
+    document.getElementById("topActions").classList.remove("hidden");
+  }).catch(() => sessionStorage.removeItem("qm_admin_tok"));
+}
+</script>
+</body>
+</html>`;
 }
 
 // ============================================================================
