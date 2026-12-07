@@ -74,12 +74,26 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <Link href="/" className="text-sm font-semibold text-teal-700">
-          ← Volver a Payments
-        </Link>
-        <h1 className="mt-3 text-2xl font-bold text-slate-900">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-50/60 via-slate-50 to-sky-50/70 p-6">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+        <div className="flex items-center justify-between">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-teal-700 hover:text-teal-900"
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 via-teal-500 to-sky-600 text-xs font-bold text-white">
+              P
+            </span>
+            <span>Payments</span>
+          </Link>
+          <Link
+            href="/"
+            className="text-xs font-medium text-slate-400 hover:text-slate-600"
+          >
+            ← Inicio
+          </Link>
+        </div>
+        <h1 className="mt-5 text-2xl font-bold tracking-tight text-slate-900">
           {mode === "register"
             ? "Crear cuenta y tienda"
             : mode === "forgot"
@@ -230,7 +244,7 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+            className="w-full rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:opacity-95 disabled:opacity-60"
           >
             {loading
               ? "Procesando..."

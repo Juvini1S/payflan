@@ -69,6 +69,7 @@ interface ProductItem {
 
 interface OrderItem {
   id: string;
+  productId?: string;
   orderNumber: string;
   customerEmail: string;
   gatewayProvider: string;
@@ -210,6 +211,10 @@ export function DashboardWorkspace(props: {
   const [retryingDeliveryId, setRetryingDeliveryId] = useState<string | null>(
     null,
   );
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [storeGroupOpen, setStoreGroupOpen] = useState(true);
+  const [platformGroupOpen, setPlatformGroupOpen] = useState(true);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   // Create Product form
   const [prodName, setProdName] = useState("");
@@ -1461,25 +1466,295 @@ export function DashboardWorkspace(props: {
     );
   });
 
-  return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-4">
-            <Link
-              href={`/dashboard?store=${encodeURIComponent(selectedStoreId)}`}
-              className="text-lg font-bold text-teal-700"
-            >
+  const enabledGatewaysCount = props.configuredGateways.filter(
+    (g) => g.enabled,
+  ).length;
+
+  const TAB_TITLES: Record<DashboardTab, string> = {
+    orders: "Inicio",
+    products: "Productos & Archivos",
+    licenses: "Licencias",
+    coupons: "Cupones",
+    gateways: "Pasarelas de Pago",
+    developers: "API & Webhooks",
+    settings: "Tienda & Marca",
+    pro: "Multi-tienda & Pro",
+  };
+
+  function selectTab(nextTab: DashboardTab) {
+    setTab(nextTab);
+    setMobileNavOpen(false);
+    setQuickAddOpen(false);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        null,
+        "",
+        `/dashboard?store=${encodeURIComponent(selectedStoreId)}&tab=${encodeURIComponent(nextTab)}`,
+      );
+    }
+  }
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col justify-between bg-white px-4 py-5">
+      <div className="space-y-6">
+        {/* Brand */}
+        <div className="flex items-center justify-between px-2">
+          <Link
+            href={`/dashboard?store=${encodeURIComponent(selectedStoreId)}`}
+            onClick={() => selectTab("orders")}
+            className="flex items-center gap-2.5"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-sky-600 text-sm font-bold text-white shadow-xs">
+              P
+            </span>
+            <span className="text-[15px] font-bold tracking-tight text-slate-900">
               Payments
-            </Link>
+            </span>
+          </Link>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${
+              props.initialLicense.valid
+                ? "bg-gradient-to-r from-emerald-50 to-sky-50 text-teal-800 ring-1 ring-teal-200/80"
+                : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            {props.initialLicense.valid ? "PRO" : "CORE"}
+          </span>
+        </div>
+
+        {/* Navigation */}
+        <nav className="space-y-1.5 text-[13.5px]">
+          <button
+            type="button"
+            onClick={() => selectTab("orders")}
+            className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 font-medium transition-all ${
+              tab === "orders"
+                ? "bg-gradient-to-r from-emerald-50 to-sky-50/90 font-semibold text-teal-900 ring-1 ring-teal-200/70"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            }`}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              className={`h-4 w-4 ${tab === "orders" ? "text-teal-600" : "text-slate-400"}`}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z"
+              />
+            </svg>
+            <span>Inicio</span>
+          </button>
+
+          {/* Store group (collapsible with vertical tree line) */}
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setStoreGroupOpen((v) => !v)}
+              className="flex w-full items-center justify-between rounded-xl px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <span className="flex items-center gap-2.5">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-4 w-4 text-sky-600"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 9l1.5-5h15L21 9M4 9h16v10a1 1 0 01-1 1H5a1 1 0 01-1-1V9z"
+                  />
+                </svg>
+                <span>Tienda</span>
+              </span>
+              <span className="text-[10px] text-slate-400">
+                {storeGroupOpen ? "▴" : "▾"}
+              </span>
+            </button>
+
+            {storeGroupOpen && (
+              <div className="ml-5 mt-1 space-y-0.5 border-l border-slate-200/90 pl-3">
+                {(
+                  [
+                    ["products", "Productos", props.initialProducts.length],
+                    ["licenses", "Licencias", props.initialLicenses.length],
+                    ["coupons", "Cupones", props.initialCoupons.length],
+                    ["gateways", "Pasarelas", enabledGatewaysCount],
+                  ] as const
+                ).map(([id, label, count]) => {
+                  const active = tab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => selectTab(id)}
+                      className={`group relative flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-all ${
+                        active
+                          ? "bg-teal-50/90 font-semibold text-teal-900"
+                          : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      }`}
+                    >
+                      <span
+                        className={`absolute -left-[15.5px] h-1.5 w-1.5 rounded-full transition-colors ${
+                          active
+                            ? "bg-gradient-to-r from-emerald-500 to-sky-500 ring-2 ring-white"
+                            : "bg-slate-300 group-hover:bg-teal-400"
+                        }`}
+                      />
+                      <span>{label}</span>
+                      {id === "gateways" ? (
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            enabledGatewaysCount > 0
+                              ? "bg-emerald-500"
+                              : "bg-amber-400"
+                          }`}
+                          title={
+                            enabledGatewaysCount > 0
+                              ? `${enabledGatewaysCount} activa(s)`
+                              : "Sin pasarela activa"
+                          }
+                        />
+                      ) : count > 0 ? (
+                        <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                          {count}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Platform & Integrations group */}
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setPlatformGroupOpen((v) => !v)}
+              className="flex w-full items-center justify-between rounded-xl px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <span className="flex items-center gap-2.5">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-4 w-4 text-teal-600"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"
+                  />
+                </svg>
+                <span>Plataforma</span>
+              </span>
+              <span className="text-[10px] text-slate-400">
+                {platformGroupOpen ? "▴" : "▾"}
+              </span>
+            </button>
+
+            {platformGroupOpen && (
+              <div className="ml-5 mt-1 space-y-0.5 border-l border-slate-200/90 pl-3">
+                {(
+                  [
+                    ["developers", "API & Webhooks"],
+                    ["settings", "Tienda & Marca"],
+                    ["pro", "Multi-tienda & Pro"],
+                  ] as const
+                ).map(([id, label]) => {
+                  const active = tab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => selectTab(id)}
+                      className={`group relative flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-all ${
+                        active
+                          ? "bg-sky-50/90 font-semibold text-sky-900"
+                          : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      }`}
+                    >
+                      <span
+                        className={`absolute -left-[15.5px] h-1.5 w-1.5 rounded-full transition-colors ${
+                          active
+                            ? "bg-gradient-to-r from-teal-500 to-sky-500 ring-2 ring-white"
+                            : "bg-slate-300 group-hover:bg-sky-400"
+                        }`}
+                      />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </nav>
+      </div>
+
+      {/* Sidebar Bottom Footer */}
+      <div className="space-y-3 pt-4">
+        {enabledGatewaysCount === 0 && (
+          <div className="rounded-xl border border-sky-200/80 bg-gradient-to-br from-sky-50/90 to-emerald-50/70 p-3 text-xs leading-relaxed text-sky-950">
+            <p>
+              <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-sky-500 align-middle" />
+              Activa al menos una pasarela para comenzar a cobrar.{" "}
+              <button
+                type="button"
+                onClick={() => selectTab("gateways")}
+                className="font-semibold text-teal-800 underline underline-offset-2 hover:text-teal-950"
+              >
+                Configurar pasarelas
+              </button>
+            </p>
+          </div>
+        )}
+
+        {activeStore && (
+          <Link
+            href={`/store/${activeStore.slug}`}
+            target="_blank"
+            className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-teal-200 hover:bg-teal-50/50 hover:text-teal-900"
+          >
+            <span>Ver tienda pública</span>
+            <span>↗</span>
+          </Link>
+        )}
+
+        {/* Store Switcher Card (bottom-left like reference) */}
+        <div className="rounded-xl border border-slate-200/90 bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center gap-2">
+            {activeStore?.logoUrl ? (
+              <img
+                src={activeStore.logoUrl}
+                alt={activeStore.name}
+                className="h-7 w-7 shrink-0 rounded-lg border border-slate-200 object-cover"
+              />
+            ) : (
+              <span
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white"
+                style={{
+                  background: `linear-gradient(135deg, ${activeStore?.primaryColor || "#0d9488"}, #0284c7)`,
+                }}
+              >
+                {(activeStore?.name || "P").slice(0, 1).toUpperCase()}
+              </span>
+            )}
             <select
+              aria-label="Seleccionar tienda"
               value={selectedStoreId}
               onChange={(e) => {
                 window.location.assign(
                   `/dashboard?store=${encodeURIComponent(e.target.value)}&tab=${encodeURIComponent(tab)}`,
                 );
               }}
-              className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-medium"
+              className="min-w-0 flex-1 cursor-pointer truncate bg-transparent text-xs font-semibold text-slate-800 focus:outline-none"
             >
               {props.stores.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1487,190 +1762,310 @@ export function DashboardWorkspace(props: {
                 </option>
               ))}
             </select>
-            {activeStore && (
-              <Link
-                href={`/store/${activeStore.slug}`}
-                target="_blank"
-                className="hidden rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 sm:inline-flex"
-              >
-                Ver tienda ↗
-              </Link>
-            )}
           </div>
-          <div className="flex items-center gap-4 text-sm">
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-              Plan: {props.initialLicense.valid ? "PRO" : "CORE"}
-            </span>
-            <span className="hidden text-slate-500 sm:inline">
+          <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+            <span className="truncate pr-2" title={props.user.email}>
               {props.user.email}
             </span>
             <button
               type="button"
               onClick={handleLogout}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="shrink-0 font-semibold text-slate-500 hover:text-rose-600"
             >
               Salir
             </button>
           </div>
         </div>
-      </header>
+      </div>
+    </div>
+  );
 
-      <main className="mx-auto max-w-6xl px-6 py-8">
-        <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4">
-          {(
-            [
-              ["orders", "Órdenes & Analíticas"],
-              ["products", "Productos & Archivos"],
-              ["licenses", "Licencias"],
-              ["coupons", "Cupones"],
-              ["gateways", "Pasarelas de Pago"],
-              ["developers", "API & Webhooks"],
-              ["settings", "Tienda & Marca"],
-              ["pro", "Multi-tienda & Pro"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                setTab(id);
-                if (typeof window !== "undefined") {
-                  window.history.replaceState(
-                    null,
-                    "",
-                    `/dashboard?store=${encodeURIComponent(selectedStoreId)}&tab=${encodeURIComponent(id)}`,
-                  );
-                }
-              }}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold ${
-                tab === id
-                  ? "bg-teal-700 text-white"
-                  : "bg-white text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+  return (
+    <div className="min-h-screen bg-[#f8fafc] lg:flex">
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden lg:sticky lg:top-0 lg:block lg:h-screen lg:w-64 lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-slate-200/80 lg:bg-white">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Slide-Over Sidebar */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px]"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <div className="relative z-10 h-full w-72 max-w-[85vw] overflow-y-auto bg-white shadow-xl">
+            {sidebarContent}
+          </div>
         </div>
+      )}
 
-        {feedback && (
-          <div className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            {feedback}
-          </div>
-        )}
-        {error && (
-          <div className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
-
-        {/* TAB 1: ORDERS & ANALYTICS */}
-        {tab === "orders" && (
-          <div className="mt-6 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-500">
-                Resumen de {activeStore?.name}
-              </p>
+      {/* Right Main Area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Clean Airy Top Header */}
+        <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/90 backdrop-blur-md">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
+            <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setShowCustomize((v) => !v)}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                aria-label="Abrir menú"
+                onClick={() => setMobileNavOpen(true)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 lg:hidden"
               >
-                ⚙ Personalizar vista
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="h-4 w-4"
+                >
+                  <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+              </button>
+              <div>
+                <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                  {TAB_TITLES[tab]}
+                </h1>
+              </div>
+            </div>
+
+            <div className="relative flex items-center gap-2.5">
+              {tab === "orders" && (
+                <button
+                  type="button"
+                  onClick={() => setShowCustomize((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                    showCustomize
+                      ? "border-teal-300 bg-teal-50 text-teal-800"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <span>⚙</span>
+                  <span className="hidden sm:inline">Personalizar</span>
+                </button>
+              )}
+
+              {activeStore && (
+                <Link
+                  href={`/store/${activeStore.slug}`}
+                  target="_blank"
+                  title="Abrir tienda pública"
+                  className="hidden h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:border-sky-200 hover:bg-sky-50/50 hover:text-sky-800 sm:inline-flex"
+                >
+                  <span>Storefront</span>
+                  <span>↗</span>
+                </Link>
+              )}
+
+              {/* Circular green-to-blue Quick Action "+" button */}
+              <button
+                type="button"
+                aria-label="Acciones rápidas"
+                onClick={() => setQuickAddOpen((v) => !v)}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 via-teal-500 to-sky-600 text-lg font-medium text-white shadow-sm transition-all hover:scale-[1.03] hover:shadow-md focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+              >
+                +
+              </button>
+
+              {quickAddOpen && (
+                <div className="absolute right-0 top-12 z-40 w-52 rounded-2xl border border-slate-200/90 bg-white p-1.5 text-xs shadow-lg">
+                  <p className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Crear rápido
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => selectTab("products")}
+                    className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900"
+                  >
+                    <span className="text-teal-600">＋</span> Nuevo producto
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectTab("licenses")}
+                    className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900"
+                  >
+                    <span className="text-sky-600">＋</span> Emitir licencia
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectTab("coupons")}
+                    className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900"
+                  >
+                    <span className="text-emerald-600">＋</span> Nuevo cupón
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectTab("gateways")}
+                    className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left font-medium text-slate-700 hover:bg-sky-50 hover:text-sky-900"
+                  >
+                    <span className="text-sky-600">⚡</span> Conectar pasarela
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-7 sm:px-8">
+          {feedback && (
+            <div className="mb-5 flex items-center justify-between rounded-xl border border-emerald-200/80 bg-emerald-50/90 px-4 py-3 text-sm font-medium text-emerald-900">
+              <span>{feedback}</span>
+              <button
+                type="button"
+                onClick={() => setFeedback("")}
+                className="ml-3 text-xs text-emerald-700 hover:text-emerald-950"
+              >
+                ✕
               </button>
             </div>
-
-            {showCustomize && (
-              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs">
-                <span className="font-bold text-slate-700">Mostrar módulos:</span>
-                <label className="flex cursor-pointer items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={dashPrefs.kpis}
-                    onChange={() => toggleDashPref("kpis")}
-                  />
-                  Tarjetas KPI
-                </label>
-                <label className="flex cursor-pointer items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={dashPrefs.chart}
-                    onChange={() => toggleDashPref("chart")}
-                  />
-                  Gráfica de ventas
-                </label>
-                <label className="flex cursor-pointer items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={dashPrefs.ordersTable}
-                    onChange={() => toggleDashPref("ordersTable")}
-                  />
-                  Órdenes recientes
-                </label>
-              </div>
-            )}
-
-            {dashPrefs.kpis && (
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <p className="text-xs font-semibold uppercase text-slate-500">
-                  Ingresos netos cobrados
-                </p>
-                <div className="mt-2 space-y-1">
-                  {Object.keys(revenueByCurrency).length === 0 ? (
-                    <p className="text-2xl font-extrabold text-slate-900">
-                      {formatMoney(0, activeStore?.defaultCurrency || "GTQ")}
-                    </p>
-                  ) : (
-                    Object.entries(revenueByCurrency).map(([cur, cents]) => (
-                      <p
-                        key={cur}
-                        className="text-2xl font-extrabold text-slate-900"
-                      >
-                        {formatMoney(cents, cur)}
-                      </p>
-                    ))
-                  )}
-                </div>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <p className="text-xs font-semibold uppercase text-slate-500">
-                  Órdenes pagadas
-                </p>
-                <p className="mt-2 text-2xl font-extrabold text-slate-900">
-                  {paidOrders.length}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {Object.entries(revenueByGateway)
-                    .map(([gw, count]) => `${gw}: ${count}`)
-                    .join(" · ") || "Sin ventas aún"}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <p className="text-xs font-semibold uppercase text-slate-500">
-                  Transferencias por verificar
-                </p>
-                <p className="mt-2 text-2xl font-extrabold text-amber-700">
-                  {pendingReviewOrders.length}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Aprobación en 1 clic con entrega automática
-                </p>
-              </div>
+          )}
+          {error && (
+            <div className="mb-5 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={() => setError("")}
+                className="ml-3 text-xs text-rose-600 hover:text-rose-900"
+              >
+                ✕
+              </button>
             </div>
-            )}
+          )}
 
-            {dashPrefs.chart && (
-              <SalesChart
-                storeId={selectedStoreId}
-                brandColor={activeStore?.primaryColor || "#0f766e"}
-                defaultCurrency={activeStore?.defaultCurrency || "GTQ"}
-                orders={props.initialOrders}
-              />
-            )}
+          {/* TAB 1: ORDERS & ANALYTICS */}
+          {tab === "orders" && (
+            <div className="space-y-6">
+              {showCustomize && (
+                <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-teal-200/70 bg-gradient-to-r from-emerald-50/50 to-sky-50/50 px-4 py-3 text-xs">
+                  <span className="font-bold text-slate-800">
+                    Mostrar módulos en Inicio:
+                  </span>
+                  <label className="flex cursor-pointer items-center gap-1.5 text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={dashPrefs.chart}
+                      onChange={() => toggleDashPref("chart")}
+                      className="accent-teal-600"
+                    />
+                    Gráfica de ingresos
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-1.5 text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={dashPrefs.kpis}
+                      onChange={() => toggleDashPref("kpis")}
+                      className="accent-teal-600"
+                    />
+                    Tarjetas resumen
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-1.5 text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={dashPrefs.ordersTable}
+                      onChange={() => toggleDashPref("ordersTable")}
+                      className="accent-teal-600"
+                    />
+                    Órdenes recientes
+                  </label>
+                </div>
+              )}
 
-            {dashPrefs.ordersTable && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
+              {/* Contextual onboarding banner (like screenshot) when no gateway is enabled */}
+              {enabledGatewaysCount === 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-teal-200/70 bg-gradient-to-r from-emerald-50/80 via-teal-50/60 to-sky-50/80 px-5 py-4">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      Conecta una pasarela de pago para aceptar pagos
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-600">
+                      Tus clientes pagan directo a tu cuenta — Payments nunca retiene tus fondos.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => selectTab("gateways")}
+                    className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-slate-800"
+                  >
+                    Conectar pasarelas
+                  </button>
+                </div>
+              )}
+
+              {/* Hero SalesChart front-and-center */}
+              {dashPrefs.chart && (
+                <SalesChart
+                  storeId={selectedStoreId}
+                  brandColor={activeStore?.primaryColor || "#0d9488"}
+                  defaultCurrency={activeStore?.defaultCurrency || "GTQ"}
+                  orders={props.initialOrders}
+                  products={props.initialProducts.map((p) => ({
+                    id: p.id,
+                    name: p.name,
+                  }))}
+                />
+              )}
+
+              {dashPrefs.kpis && (
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Ingresos netos cobrados
+                      </p>
+                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    </div>
+                    <div className="mt-2.5 space-y-1">
+                      {Object.keys(revenueByCurrency).length === 0 ? (
+                        <p className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+                          {formatMoney(0, activeStore?.defaultCurrency || "GTQ")}
+                        </p>
+                      ) : (
+                        Object.entries(revenueByCurrency).map(([cur, cents]) => (
+                          <p
+                            key={cur}
+                            className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums"
+                          >
+                            {formatMoney(cents, cur)}
+                          </p>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Órdenes pagadas
+                      </p>
+                      <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
+                    </div>
+                    <p className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+                      {paidOrders.length}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {Object.entries(revenueByGateway)
+                        .map(([gw, count]) => `${gw}: ${count}`)
+                        .join(" · ") || "Sin ventas aún"}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Por verificar
+                      </p>
+                      <span className="h-2.5 w-2.5 rounded-full bg-teal-500" />
+                    </div>
+                    <p className="mt-2.5 text-2xl font-bold tracking-tight text-sky-700 tabular-nums">
+                      {pendingReviewOrders.length}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Aprobación en 1 clic con entrega automática
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {dashPrefs.ordersTable && (
+                <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-bold">Órdenes recientes</h2>
                 {selectedStoreId && (
@@ -3661,7 +4056,8 @@ export function DashboardWorkspace(props: {
             </section>
           </div>
         )}
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

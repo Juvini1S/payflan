@@ -5,6 +5,7 @@ import { formatMoney } from "@/lib/pricing";
 
 export interface ChartOrderItem {
   id: string;
+  productId?: string;
   status: string;
   gatewayProvider: string;
   totalCents: number;
@@ -13,19 +14,28 @@ export interface ChartOrderItem {
   createdAt: string;
 }
 
-type RangeOption = "7d" | "30d" | "90d" | "all";
-type ChartType = "bar" | "area";
+export interface ChartProductOption {
+  id: string;
+  name: string;
+}
+
+type RangeOption = "7d" | "14d" | "30d" | "90d" | "all";
+type ChartType = "line" | "bar";
 type MetricType = "revenue" | "orders";
+type CurveMode = "cumulative" | "daily";
 
 export function SalesChart(props: {
   storeId: string;
   brandColor: string;
   defaultCurrency: string;
   orders: ChartOrderItem[];
+  products?: ChartProductOption[];
 }) {
   const [range, setRange] = useState<RangeOption>("30d");
-  const [chartType, setChartType] = useState<ChartType>("bar");
+  const [chartType, setChartType] = useState<ChartType>("line");
   const [metric, setMetric] = useState<MetricType>("revenue");
+  const [curveMode, setCurveMode] = useState<CurveMode>("cumulative");
+  const [selectedProductId, setSelectedProductId] = useState<string>("all");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const paidOrders = useMemo(
@@ -47,49 +57,102 @@ export function SalesChart(props: {
     ? selectedCurrency
     : currencies[0] || props.defaultCurrency.toUpperCase();
 
-  const { buckets, totalRevenueCents, totalOrdersCount, byGateway } =
-    useMemo(() => {
-      const now = new Date();
-      const daysCount =
-        range === "7d" ? 7 : range === "30d" ? 30 : range === "90d" ? 90 : null;
-      const cutoffMs = daysCount
-        ? Date.now() - daysCount * 24 * 60 * 60 * 1000
-        : 0;
+  const {
+    buckets,
+    totalRevenueCents,
+    totalOrdersCount,
+    prevTotalRevenueCents,
+    prevTotalOrdersCount,
+    hasPreviousPeriod,
+    rangeLabel,
+    byGateway,
+  } = useMemo(() => {
+    const now = new Date();
+    const todayUtc = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+    );
+    const dayMs = 24 * 60 * 60 * 1000;
+    const daysCount =
+      range === "7d"
+        ? 7
+        : range === "14d"
+          ? 14
+          : range === "30d"
+            ? 30
+            : range === "90d"
+              ? 90
+              : null;
 
-      const filtered = paidOrders.filter((o) => {
-        if (metric === "revenue" && o.currency.toUpperCase() !== activeCurrency) {
-          return false;
-        }
-        const ts = Date.parse(o.createdAt);
-        if (!Number.isFinite(ts)) return false;
-        return ts >= cutoffMs;
-      });
-
-      const dayMap = new Map<
-        string,
-        { key: string; label: string; revenueCents: number; ordersCount: number }
-      >();
-
-      if (daysCount) {
-        for (let i = daysCount - 1; i >= 0; i -= 1) {
-          const d = new Date(now);
-          d.setUTCDate(d.getUTCDate() - i);
-          const key = d.toISOString().slice(0, 10);
-          const label = d.toLocaleDateString("es", {
-            month: "short",
-            day: "numeric",
-            timeZone: "UTC",
-          });
-          dayMap.set(key, { key, label, revenueCents: 0, ordersCount: 0 });
-        }
+    const matchingBase = paidOrders.filter((o) => {
+      if (metric === "revenue" && o.currency.toUpperCase() !== activeCurrency) {
+        return false;
       }
+      if (selectedProductId !== "all" && o.productId !== selectedProductId) {
+        return false;
+      }
+      return true;
+    });
 
-      const gwTotals = new Map<string, { count: number; cents: number }>();
-      let sumCents = 0;
+    const currentStartMs = daysCount ? todayUtc - (daysCount - 1) * dayMs : 0;
+    const prevStartMs = daysCount ? currentStartMs - daysCount * dayMs : 0;
 
-      for (const o of filtered) {
-        const net = Math.max(0, o.totalCents - o.refundedCents);
+    type BucketRow = {
+      key: string;
+      label: string;
+      revenueCents: number;
+      ordersCount: number;
+      prevRevenueCents: number;
+      prevOrdersCount: number;
+      cumRevenueCents: number;
+      cumOrdersCount: number;
+      prevCumRevenueCents: number;
+      prevCumOrdersCount: number;
+    };
+
+    const dayMap = new Map<string, BucketRow>();
+    const orderedKeys: string[] = [];
+
+    if (daysCount) {
+      for (let i = daysCount - 1; i >= 0; i -= 1) {
+        const d = new Date(todayUtc - i * dayMs);
+        const key = d.toISOString().slice(0, 10);
+        const label = d.toLocaleDateString("es", {
+          day: "numeric",
+          month: "short",
+          timeZone: "UTC",
+        });
+        orderedKeys.push(key);
+        dayMap.set(key, {
+          key,
+          label,
+          revenueCents: 0,
+          ordersCount: 0,
+          prevRevenueCents: 0,
+          prevOrdersCount: 0,
+          cumRevenueCents: 0,
+          cumOrdersCount: 0,
+          prevCumRevenueCents: 0,
+          prevCumOrdersCount: 0,
+        });
+      }
+    }
+
+    const gwTotals = new Map<string, { count: number; cents: number }>();
+    let sumCents = 0;
+    let sumOrders = 0;
+    let prevSumCents = 0;
+    let prevSumOrders = 0;
+
+    for (const o of matchingBase) {
+      const ts = Date.parse(o.createdAt);
+      if (!Number.isFinite(ts)) continue;
+      const net = Math.max(0, o.totalCents - o.refundedCents);
+
+      if (!daysCount || ts >= currentStartMs) {
         sumCents += net;
+        sumOrders += 1;
         const key = o.createdAt.slice(0, 10);
         const existing = dayMap.get(key);
         if (existing) {
@@ -102,12 +165,18 @@ export function SalesChart(props: {
             label: Number.isNaN(d.getTime())
               ? key
               : d.toLocaleDateString("es", {
-                  month: "short",
                   day: "numeric",
+                  month: "short",
                   timeZone: "UTC",
                 }),
             revenueCents: net,
             ordersCount: 1,
+            prevRevenueCents: 0,
+            prevOrdersCount: 0,
+            cumRevenueCents: 0,
+            cumOrdersCount: 0,
+            prevCumRevenueCents: 0,
+            prevCumOrdersCount: 0,
           });
         }
 
@@ -118,111 +187,226 @@ export function SalesChart(props: {
         prevGw.count += 1;
         prevGw.cents += net;
         gwTotals.set(o.gatewayProvider, prevGw);
+      } else if (daysCount && ts >= prevStartMs && ts < currentStartMs) {
+        prevSumCents += net;
+        prevSumOrders += 1;
+        const offsetDays = Math.floor((ts - prevStartMs) / dayMs);
+        const mappedKey =
+          orderedKeys[Math.max(0, Math.min(orderedKeys.length - 1, offsetDays))];
+        const mappedBucket = mappedKey ? dayMap.get(mappedKey) : undefined;
+        if (mappedBucket) {
+          mappedBucket.prevRevenueCents += net;
+          mappedBucket.prevOrdersCount += 1;
+        }
       }
+    }
 
-      const sortedBuckets = Array.from(dayMap.values()).sort((a, b) =>
-        a.key.localeCompare(b.key),
-      );
-      const gatewayList = Array.from(gwTotals.entries())
-        .map(([provider, stats]) => ({ provider, ...stats }))
-        .sort((a, b) => b.cents - a.cents);
+    const sortedBuckets = Array.from(dayMap.values()).sort((a, b) =>
+      a.key.localeCompare(b.key),
+    );
 
-      return {
-        buckets: sortedBuckets,
-        totalRevenueCents: sumCents,
-        totalOrdersCount: filtered.length,
-        byGateway: gatewayList,
-      };
-    }, [paidOrders, range, metric, activeCurrency]);
+    let runCurRev = 0;
+    let runCurOrd = 0;
+    let runPrevRev = 0;
+    let runPrevOrd = 0;
+    for (const b of sortedBuckets) {
+      runCurRev += b.revenueCents;
+      runCurOrd += b.ordersCount;
+      runPrevRev += b.prevRevenueCents;
+      runPrevOrd += b.prevOrdersCount;
+      b.cumRevenueCents = runCurRev;
+      b.cumOrdersCount = runCurOrd;
+      b.prevCumRevenueCents = runPrevRev;
+      b.prevCumOrdersCount = runPrevOrd;
+    }
+
+    const gatewayList = Array.from(gwTotals.entries())
+      .map(([provider, stats]) => ({ provider, ...stats }))
+      .sort((a, b) => b.cents - a.cents);
+
+    const firstLabel = sortedBuckets[0]?.label ?? "";
+    const lastLabel = sortedBuckets[sortedBuckets.length - 1]?.label ?? "";
+    const spanLabel =
+      firstLabel && lastLabel && firstLabel !== lastLabel
+        ? `${firstLabel} — ${lastLabel}`
+        : firstLabel || "Todo el historial";
+
+    return {
+      buckets: sortedBuckets,
+      totalRevenueCents: sumCents,
+      totalOrdersCount: sumOrders,
+      prevTotalRevenueCents: prevSumCents,
+      prevTotalOrdersCount: prevSumOrders,
+      hasPreviousPeriod: Boolean(daysCount),
+      rangeLabel: spanLabel,
+      byGateway: gatewayList,
+    };
+  }, [paidOrders, range, metric, activeCurrency, selectedProductId]);
+
+  const currentHeroVal =
+    metric === "revenue" ? totalRevenueCents : totalOrdersCount;
+  const previousHeroVal =
+    metric === "revenue" ? prevTotalRevenueCents : prevTotalOrdersCount;
+
+  const deltaPct = useMemo(() => {
+    if (!hasPreviousPeriod) return null;
+    if (previousHeroVal === 0 && currentHeroVal === 0) return 0;
+    if (previousHeroVal === 0) return 100;
+    return Math.round(((currentHeroVal - previousHeroVal) / previousHeroVal) * 100);
+  }, [hasPreviousPeriod, currentHeroVal, previousHeroVal]);
+
+  const getCurVal = (b: (typeof buckets)[number]) => {
+    if (chartType === "line" && curveMode === "cumulative") {
+      return metric === "revenue" ? b.cumRevenueCents : b.cumOrdersCount;
+    }
+    return metric === "revenue" ? b.revenueCents : b.ordersCount;
+  };
+
+  const getPrevVal = (b: (typeof buckets)[number]) => {
+    if (chartType === "line" && curveMode === "cumulative") {
+      return metric === "revenue" ? b.prevCumRevenueCents : b.prevCumOrdersCount;
+    }
+    return metric === "revenue" ? b.prevRevenueCents : b.prevOrdersCount;
+  };
 
   const maxVal = Math.max(
     1,
-    ...buckets.map((b) =>
-      metric === "revenue" ? b.revenueCents : b.ordersCount,
-    ),
+    ...buckets.map((b) => Math.max(getCurVal(b), hasPreviousPeriod ? getPrevVal(b) : 0)),
   );
 
-  const svgWidth = 640;
-  const svgHeight = 190;
-  const padX = 12;
-  const padY = 14;
+  const svgWidth = 760;
+  const svgHeight = 220;
+  const padX = 14;
+  const padY = 18;
   const innerW = svgWidth - padX * 2;
   const innerH = svgHeight - padY * 2;
 
   const points = buckets.map((b, i) => {
-    const val = metric === "revenue" ? b.revenueCents : b.ordersCount;
+    const val = getCurVal(b);
+    const prevVal = getPrevVal(b);
     const x =
       buckets.length <= 1
         ? padX + innerW / 2
         : padX + (i / (buckets.length - 1)) * innerW;
     const y = padY + innerH - (val / maxVal) * innerH;
-    return { x, y, val, bucket: b };
+    const prevY = padY + innerH - (prevVal / maxVal) * innerH;
+    return { x, y, prevY, val, prevVal, bucket: b };
   });
 
   const linePath = points
     .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+    .join(" ");
+  const prevLinePath = points
+    .map(
+      (p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.prevY.toFixed(1)}`,
+    )
     .join(" ");
   const areaPath =
     points.length > 0
       ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padY + innerH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padY + innerH).toFixed(1)} Z`
       : "";
 
-  const accent = props.brandColor || "#0f766e";
-  const hovered = hoveredIdx !== null ? buckets[hoveredIdx] : null;
+  const hovered = hoveredIdx !== null ? points[hoveredIdx] : null;
+  const verticalGuideCount = 6;
+  const gradId = `payGrad-${props.storeId.slice(0, 8)}`;
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">
-            Gráfica de ventas ({metric === "revenue" ? activeCurrency : "Órdenes"})
-          </h2>
-          <p className="text-xs text-slate-500">
-            {metric === "revenue"
-              ? `Total en periodo: ${formatMoney(totalRevenueCents, activeCurrency)} (${totalOrdersCount} ventas)`
-              : `Total en periodo: ${totalOrdersCount} órdenes pagadas`}
-          </p>
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      {/* Top inline filter bar (Lemon/Linear style) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px]">
+          <select
+            aria-label="Métrica"
+            value={metric}
+            onChange={(e) => setMetric(e.target.value as MetricType)}
+            className="cursor-pointer rounded-lg border border-transparent bg-transparent px-2 py-1.5 font-semibold text-slate-800 hover:bg-slate-100/80 focus:border-teal-300 focus:bg-white focus:outline-none"
+          >
+            <option value="revenue">Todos los ingresos ({activeCurrency})</option>
+            <option value="orders">Órdenes pagadas</option>
+          </select>
+
+          <span className="text-slate-300">·</span>
+
+          <select
+            aria-label="Periodo"
+            value={range}
+            onChange={(e) => setRange(e.target.value as RangeOption)}
+            className="cursor-pointer rounded-lg border border-transparent bg-transparent px-2 py-1.5 font-medium text-slate-700 hover:bg-slate-100/80 focus:border-teal-300 focus:bg-white focus:outline-none"
+          >
+            <option value="7d">Últimos 7 días</option>
+            <option value="14d">Últimos 14 días</option>
+            <option value="30d">Últimos 30 días</option>
+            <option value="90d">Últimos 90 días</option>
+            <option value="all">Todo el historial</option>
+          </select>
+
+          {props.products && props.products.length > 0 && (
+            <>
+              <span className="text-slate-300">·</span>
+              <select
+                aria-label="Producto"
+                value={selectedProductId}
+                onChange={(e) => setSelectedProductId(e.target.value)}
+                className="max-w-[200px] cursor-pointer truncate rounded-lg border border-transparent bg-transparent px-2 py-1.5 font-medium text-slate-700 hover:bg-slate-100/80 focus:border-teal-300 focus:bg-white focus:outline-none"
+              >
+                <option value="all">Todos los productos</option>
+                {props.products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+
+          {metric === "revenue" && currencies.length > 1 && (
+            <>
+              <span className="text-slate-300">·</span>
+              <select
+                aria-label="Moneda"
+                value={activeCurrency}
+                onChange={(e) => setSelectedCurrency(e.target.value)}
+                className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                {currencies.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {/* Metric */}
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 font-semibold">
-            {(
-              [
-                ["revenue", "Ingresos"],
-                ["orders", "Órdenes"],
-              ] as const
-            ).map(([m, lbl]) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMetric(m)}
-                className={`rounded-md px-2.5 py-1 ${
-                  metric === m
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
+        {/* Right legend + view toggles */}
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="hidden items-center gap-3 text-slate-500 md:flex">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-r from-emerald-500 to-sky-500" />
+              Periodo actual
+            </span>
+            {hasPreviousPeriod && chartType === "line" && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block w-4 border-t-2 border-dashed border-slate-400" />
+                Periodo anterior
+              </span>
+            )}
           </div>
 
-          {/* Chart Type */}
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 font-semibold">
+          <div className="inline-flex rounded-lg border border-slate-200/80 bg-slate-50 p-0.5 font-medium">
             {(
               [
+                ["line", "Línea"],
                 ["bar", "Barras"],
-                ["area", "Área"],
               ] as const
             ).map(([t, lbl]) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setChartType(t)}
-                className={`rounded-md px-2.5 py-1 ${
+                className={`rounded-md px-2.5 py-1 transition-colors ${
                   chartType === t
-                    ? "bg-white text-slate-900 shadow-xs"
+                    ? "bg-white text-teal-800 shadow-xs"
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
@@ -231,124 +415,245 @@ export function SalesChart(props: {
             ))}
           </div>
 
-          {/* Range */}
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 font-semibold">
-            {(
-              [
-                ["7d", "7d"],
-                ["30d", "30d"],
-                ["90d", "90d"],
-                ["all", "Todo"],
-              ] as const
-            ).map(([r, lbl]) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setRange(r)}
-                className={`rounded-md px-2 py-1 ${
-                  range === r
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
-
-          {/* Currency filter */}
-          {metric === "revenue" && currencies.length > 1 && (
-            <select
-              value={activeCurrency}
-              onChange={(e) => setSelectedCurrency(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700"
-            >
-              {currencies.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
+          {chartType === "line" && (
+            <div className="inline-flex rounded-lg border border-slate-200/80 bg-slate-50 p-0.5 font-medium">
+              {(
+                [
+                  ["cumulative", "Acumulado"],
+                  ["daily", "Diario"],
+                ] as const
+              ).map(([m, lbl]) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setCurveMode(m)}
+                  className={`rounded-md px-2 py-1 transition-colors ${
+                    curveMode === m
+                      ? "bg-white text-sky-800 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {lbl}
+                </button>
               ))}
-            </select>
+            </div>
           )}
         </div>
       </div>
 
-      {/* Hover readout */}
-      <div className="mt-3 h-5 text-xs text-slate-600">
-        {hovered ? (
-          <span>
-            <strong>{hovered.label}</strong> ({hovered.key}):{" "}
-            <strong className="text-slate-900">
-              {formatMoney(hovered.revenueCents, activeCurrency)}
-            </strong>{" "}
-            · {hovered.ordersCount} orden(es)
-          </span>
-        ) : (
-          <span className="text-slate-400">
-            Pasa el cursor sobre la gráfica para ver el detalle por día.
-          </span>
-        )}
+      {/* Hero Metric Header */}
+      <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums sm:text-4xl">
+              {metric === "revenue"
+                ? formatMoney(totalRevenueCents, activeCurrency)
+                : `${totalOrdersCount} órdenes`}
+            </p>
+            {deltaPct !== null && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  deltaPct >= 0
+                    ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80"
+                    : "bg-rose-50 text-rose-600 ring-1 ring-rose-200/80"
+                }`}
+              >
+                {deltaPct >= 0 ? "↑" : "↓"} {Math.abs(deltaPct)}%
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            {hasPreviousPeriod ? (
+              <>
+                vs.{" "}
+                <span className="font-medium text-slate-600">
+                  {metric === "revenue"
+                    ? formatMoney(prevTotalRevenueCents, activeCurrency)
+                    : `${prevTotalOrdersCount} órdenes`}
+                </span>{" "}
+                periodo anterior ·{" "}
+                <span className="text-slate-400">{rangeLabel}</span>
+              </>
+            ) : (
+              <span>
+                {totalOrdersCount} ventas pagadas · {rangeLabel}
+              </span>
+            )}
+          </p>
+        </div>
+
+        {/* Live hover readout */}
+        <div className="min-h-[24px] text-right text-xs">
+          {hovered ? (
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-teal-200/70 bg-teal-50/60 px-3 py-1.5 text-slate-700">
+              <span className="font-semibold text-teal-900">
+                {hovered.bucket.label}
+              </span>
+              <span className="font-bold text-slate-900">
+                {metric === "revenue"
+                  ? formatMoney(hovered.val, activeCurrency)
+                  : `${hovered.val} ord.`}
+              </span>
+              {hasPreviousPeriod && chartType === "line" && (
+                <span className="text-slate-500">
+                  (ant.:{" "}
+                  {metric === "revenue"
+                    ? formatMoney(hovered.prevVal, activeCurrency)
+                    : hovered.prevVal}
+                  )
+                </span>
+              )}
+            </div>
+          ) : (
+            <span className="text-slate-400">
+              Pasa el cursor sobre la gráfica para inspeccionar
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Chart Canvas */}
       {buckets.length === 0 ? (
-        <div className="mt-4 flex h-44 items-center justify-center rounded-xl bg-slate-50 text-sm text-slate-400">
+        <div className="mt-6 flex h-52 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 text-sm text-slate-400">
           Sin ventas pagadas en este periodo.
         </div>
       ) : (
-        <div className="mt-2 overflow-x-auto">
+        <div className="mt-5 overflow-x-auto">
           <svg
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            className="h-48 w-full"
+            className="h-56 w-full select-none"
             onMouseLeave={() => setHoveredIdx(null)}
           >
-            {/* Subtle horizontal gridlines */}
-            {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-              const y = padY + innerH * (1 - ratio);
+            <defs>
+              <linearGradient id={`${gradId}-line`} x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#10b981" />
+                <stop offset="52%" stopColor="#0d9488" />
+                <stop offset="100%" stopColor="#0284c7" />
+              </linearGradient>
+              <linearGradient id={`${gradId}-area`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#0d9488" stopOpacity="0.16" />
+                <stop offset="65%" stopColor="#0ea5e9" stopOpacity="0.06" />
+                <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.0" />
+              </linearGradient>
+              <linearGradient id={`${gradId}-bar`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#0284c7" />
+                <stop offset="100%" stopColor="#10b981" />
+              </linearGradient>
+            </defs>
+
+            {/* Clean vertical dashed guides (matching reference screenshot) */}
+            {Array.from({ length: verticalGuideCount }).map((_, i) => {
+              const x =
+                padX + (i / Math.max(1, verticalGuideCount - 1)) * innerW;
               return (
                 <line
-                  key={ratio}
-                  x1={padX}
-                  x2={svgWidth - padX}
-                  y1={y}
-                  y2={y}
+                  key={i}
+                  x1={x}
+                  x2={x}
+                  y1={padY}
+                  y2={padY + innerH}
                   stroke="#e2e8f0"
-                  strokeDasharray="3 3"
+                  strokeDasharray="4 4"
                   strokeWidth="1"
                 />
               );
             })}
 
-            {chartType === "area" ? (
+            {/* Subtle baseline */}
+            <line
+              x1={padX}
+              x2={svgWidth - padX}
+              y1={padY + innerH}
+              y2={padY + innerH}
+              stroke="#e2e8f0"
+              strokeWidth="1"
+            />
+
+            {chartType === "line" ? (
               <>
-                <path d={areaPath} fill={accent} fillOpacity="0.16" />
+                <path d={areaPath} fill={`url(#${gradId}-area)`} />
+
+                {/* Previous period dashed comparison line */}
+                {hasPreviousPeriod && (
+                  <path
+                    d={prevLinePath}
+                    fill="none"
+                    stroke="#94a3b8"
+                    strokeWidth="2"
+                    strokeDasharray="5 5"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                )}
+
+                {/* Current period emerald-to-blue line */}
                 <path
                   d={linePath}
                   fill="none"
-                  stroke={accent}
-                  strokeWidth="2.5"
+                  stroke={`url(#${gradId}-line)`}
+                  strokeWidth="2.6"
                   strokeLinejoin="round"
                   strokeLinecap="round"
                 />
-                {points.map((p, idx) => (
-                  <circle
-                    key={p.bucket.key}
-                    cx={p.x}
-                    cy={p.y}
-                    r={hoveredIdx === idx ? 5 : p.val > 0 ? 3 : 2}
-                    fill={hoveredIdx === idx ? accent : "#ffffff"}
-                    stroke={accent}
-                    strokeWidth="2"
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHoveredIdx(idx)}
+
+                {/* Hover vertical highlight line */}
+                {hovered && (
+                  <line
+                    x1={hovered.x}
+                    x2={hovered.x}
+                    y1={padY}
+                    y2={padY + innerH}
+                    stroke="#0d9488"
+                    strokeOpacity="0.35"
+                    strokeWidth="1.5"
                   />
-                ))}
+                )}
+
+                {/* Wide invisible hover hit-targets + active dot */}
+                {points.map((p, idx) => {
+                  const slotW = innerW / Math.max(1, points.length);
+                  return (
+                    <g key={p.bucket.key}>
+                      <rect
+                        x={Math.max(padX, p.x - slotW / 2)}
+                        y={padY}
+                        width={Math.max(12, slotW)}
+                        height={innerH}
+                        fill="transparent"
+                        className="cursor-pointer"
+                        onMouseEnter={() => setHoveredIdx(idx)}
+                      />
+                      {hoveredIdx === idx && (
+                        <>
+                          {hasPreviousPeriod && (
+                            <circle
+                              cx={p.x}
+                              cy={p.prevY}
+                              r={4}
+                              fill="#ffffff"
+                              stroke="#94a3b8"
+                              strokeWidth="2"
+                            />
+                          )}
+                          <circle
+                            cx={p.x}
+                            cy={p.y}
+                            r={5.5}
+                            fill="#0d9488"
+                            stroke="#ffffff"
+                            strokeWidth="2.5"
+                          />
+                        </>
+                      )}
+                    </g>
+                  );
+                })}
               </>
             ) : (
               buckets.map((b, idx) => {
-                const val = metric === "revenue" ? b.revenueCents : b.ordersCount;
+                const val = getCurVal(b);
                 const slotW = innerW / Math.max(1, buckets.length);
-                const barW = Math.max(4, Math.min(28, slotW * 0.68));
+                const barW = Math.max(5, Math.min(28, slotW * 0.64));
                 const barH = val > 0 ? Math.max(4, (val / maxVal) * innerH) : 2;
                 const x = padX + idx * slotW + (slotW - barW) / 2;
                 const y = padY + innerH - barH;
@@ -359,9 +664,9 @@ export function SalesChart(props: {
                     y={y}
                     width={barW}
                     height={barH}
-                    rx={3}
-                    fill={val > 0 ? accent : "#e2e8f0"}
-                    fillOpacity={hoveredIdx === idx ? 1 : val > 0 ? 0.82 : 0.6}
+                    rx={4}
+                    fill={val > 0 ? `url(#${gradId}-bar)` : "#e2e8f0"}
+                    fillOpacity={hoveredIdx === idx ? 1 : val > 0 ? 0.85 : 0.6}
                     className="cursor-pointer transition-opacity"
                     onMouseEnter={() => setHoveredIdx(idx)}
                   />
@@ -369,9 +674,10 @@ export function SalesChart(props: {
               })
             )}
           </svg>
-          <div className="mt-1 flex justify-between px-3 text-[11px] text-slate-400">
+
+          <div className="mt-1.5 flex justify-between px-3 text-[11px] font-medium text-slate-400">
             <span>{buckets[0]?.label}</span>
-            {buckets.length > 2 && (
+            {buckets.length > 4 && (
               <span>{buckets[Math.floor(buckets.length / 2)]?.label}</span>
             )}
             <span>{buckets[buckets.length - 1]?.label}</span>
@@ -381,11 +687,11 @@ export function SalesChart(props: {
 
       {/* Gateway breakdown bars */}
       {byGateway.length > 0 && (
-        <div className="mt-5 border-t border-slate-100 pt-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+        <div className="mt-6 border-t border-slate-100 pt-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Desglose por pasarela
           </p>
-          <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+          <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
             {byGateway.map((g) => {
               const pct =
                 totalRevenueCents > 0
@@ -394,23 +700,20 @@ export function SalesChart(props: {
               return (
                 <div
                   key={g.provider}
-                  className="rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+                  className="rounded-xl border border-slate-200/70 bg-slate-50/50 px-3.5 py-2.5 text-xs"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold capitalize text-slate-800">
+                    <span className="font-semibold capitalize text-slate-700">
                       {g.provider.replace(/_/g, " ")}
                     </span>
-                    <span className="font-bold text-slate-900">
+                    <span className="font-semibold text-slate-900 tabular-nums">
                       {formatMoney(g.cents, activeCurrency)} · {g.count} ({pct}%)
                     </span>
                   </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
                     <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${Math.max(4, pct)}%`,
-                        backgroundColor: accent,
-                      }}
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500"
+                      style={{ width: `${Math.max(4, pct)}%` }}
                     />
                   </div>
                 </div>
