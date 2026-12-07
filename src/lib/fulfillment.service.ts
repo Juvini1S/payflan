@@ -114,15 +114,19 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
 
   // Create subscription if recurring
   let subscriptionId: string | null = null;
+  let currentPeriodEnd: string | null = null;
+  const resolvedInterval =
+    variant?.billingInterval ?? product?.billingInterval ?? null;
   if (product?.pricingModel === "subscription" && input.gatewaySubscriptionId) {
     subscriptionId = crypto.randomUUID();
-    const interval = variant?.billingInterval ?? product.billingInterval ?? "month";
+    const interval = resolvedInterval ?? "month";
     const periodEnd = new Date();
     if (interval === "year") {
       periodEnd.setFullYear(periodEnd.getFullYear() + 1);
     } else {
       periodEnd.setMonth(periodEnd.getMonth() + 1);
     }
+    currentPeriodEnd = periodEnd.toISOString();
     await db.insert(subscriptions).values({
       id: subscriptionId,
       storeId: order.storeId,
@@ -135,7 +139,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       gatewaySubscriptionId: input.gatewaySubscriptionId,
       status: "active",
       currentPeriodStart: now,
-      currentPeriodEnd: periodEnd.toISOString(),
+      currentPeriodEnd,
       cancelAtPeriodEnd: false,
       createdAt: now,
       updatedAt: now,
@@ -146,6 +150,8 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       orderId: order.id,
       customerEmail: normalizedEmail,
       productId: order.productId,
+      billingInterval: interval,
+      currentPeriodEnd,
     });
   }
 
@@ -246,6 +252,9 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       licensePrefix: product?.licensePrefix ?? "PAY",
       seatLimit: issuedLicense?.seatLimit ?? null,
       variantId: order.variantId,
+      pricingModel: product?.pricingModel ?? "one_time",
+      billingInterval: resolvedInterval,
+      currentPeriodEnd,
       subscriptionId,
       licenseKey: issuedLicense?.licenseKey ?? null,
       licenseKeyHash: issuedLicense?.licenseKeyHash ?? null,

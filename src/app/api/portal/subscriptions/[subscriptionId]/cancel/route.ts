@@ -87,6 +87,7 @@ export async function POST(
       subscriptionId: sub.id,
       gatewaySubscriptionId: sub.gatewaySubscriptionId,
       customerEmail: normalizedEmail,
+      currentPeriodEnd: sub.currentPeriodEnd,
       cancelledBy: "customer_portal",
     });
 
