@@ -36,7 +36,9 @@ docker compose -f docker-compose.image.yml pull && docker compose -f docker-comp
 
 ¿Prefieres compilar localmente desde el código fuente? Usa `docker compose up -d --build`.
 
-Guía completa: [Self-hosting con Docker](docs/deploy-docker.md).
+Guías completas:
+* [Self-hosting con Docker (SQLite / Turso + R2 opcional)](docs/deploy-docker.md)
+* [Despliegue serverless en Cloudflare Workers (D1 + R2)](docs/deploy-cloudflare.md)
 
 ---
 
