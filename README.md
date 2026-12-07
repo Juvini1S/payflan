@@ -61,12 +61,12 @@ Abre [http://localhost:3000](http://localhost:3000) (la base SQLite se crea y mi
 
 ---
 
-## Emitir licencias Pro (Ed25519)
+## Payments Pro (Multi-tienda y Dominios personalizados)
 
-```bash
-# 1. Generar par de llaves Ed25519 (pon la pública en LICENSE_PUBLIC_KEY)
-npx tsx scripts/issue-pro-license.ts keygen
+Payments Core incluye todas las 14 pasarelas, productos digitales, suscripciones, licencias, multi-moneda, alertas a Telegram y backups SQLite gratis para 1 tienda.
 
-# 2. Emitir un token Pro firmado para un cliente
-npx tsx scripts/issue-pro-license.ts issue <PRIVATE_KEY> cliente@empresa.gt unlimited
-```
+Para habilitar **Multi-tienda** y **Dominios personalizados**, activa tu token oficial **`PAYLIC1...`** (firmado criptográficamente con Ed25519) desde **Dashboard → Multi-tienda & Pro**.
+
+### Modos de base de datos y archivos soportados
+* **Docker / VPS (por defecto):** SQLite en `/data/payments.db` (o Turso/LibSQL remoto) + almacenamiento local `/data/storage`.
+* **Cloudflare Workers (`wrangler.jsonc`):** **Cloudflare D1** (base de datos) + **Cloudflare R2** (archivos, logos y boletas).
