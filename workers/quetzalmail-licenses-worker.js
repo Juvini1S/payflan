@@ -1041,9 +1041,8 @@ async function handleLicenseApi(action, request, env, pathInstanceId = "") {
 function isAdminAuthorized(request, env) {
   const auth = request.headers.get("Authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  return Boolean(
-    env.ADMIN_TOKEN && token && timingSafeEqual(token, env.ADMIN_TOKEN),
-  );
+  const expected = String(env.ADMIN_TOKEN || "").trim();
+  return Boolean(expected && token && timingSafeEqual(token, expected));
 }
 
 async function handleAdminOverview(env) {
@@ -1227,6 +1226,7 @@ function renderAdminPage() {
       <input id="tok" type="password" placeholder="ADMIN_TOKEN" required style="min-width:280px" />
       <button type="submit" class="btn-primary">Entrar</button>
     </form>
+    <div id="loginErr" style="margin-top:10px;font-size:13px;color:#f87171"></div>
   </div>
 
   <div id="app" class="hidden">
@@ -1284,6 +1284,7 @@ function setMsg(t) { document.getElementById("msg").textContent = t; }
 
 async function login(e) {
   e.preventDefault();
+  document.getElementById("loginErr").textContent = "";
   sessionStorage.setItem("qm_admin_tok", document.getElementById("tok").value.trim());
   try {
     await loadAll();
@@ -1292,7 +1293,7 @@ async function login(e) {
     document.getElementById("topActions").classList.remove("hidden");
   } catch (err) {
     sessionStorage.removeItem("qm_admin_tok");
-    alert("Token inválido: " + err.message);
+    document.getElementById("loginErr").textContent = "Error al iniciar sesión: " + err.message;
   }
 }
 
@@ -1320,7 +1321,7 @@ function renderRows() {
     (l.notes || "").toLowerCase().includes(q)
   );
   document.getElementById("countLabel").textContent = "Licencias (" + rows.length + ")";
-  document.getElementById("tbody").innerHTML = rows.map(l => {
+  document.getElementById("tbody").innerHTML = rows.map((l, idx) => {
     const active = l.status === "active";
     const keySafe = esc(l.license_key);
     return "<tr>" +
@@ -1329,14 +1330,27 @@ function renderRows() {
       "<td>" + (l.instance_url ? esc(l.instance_url) : "<span class='muted'>Sin activar</span>") + (l.app_version ? "<br><small class='muted'>v" + esc(l.app_version) + "</small>" : "") + "</td>" +
       "<td>" + (l.seat_limit == null ? "∞" : esc(l.seat_limit)) + "<br><small class='muted'>" + (l.expires_at ? esc(l.expires_at.slice(0,10)) : "Vitalicia") + "</small></td>" +
       "<td class='row'>" +
-        "<button onclick='editLic(" + JSON.stringify(l.license_key) + "," + JSON.stringify(l.seat_limit) + "," + JSON.stringify(l.expires_at || "") + ")'>Editar</button>" +
-        "<button class='btn-warn' onclick='resetInst(" + JSON.stringify(l.license_key) + ")'>Liberar</button>" +
+        "<button data-act='edit' data-key='" + keySafe + "'>Editar</button>" +
+        "<button class='btn-warn' data-act='reset' data-key='" + keySafe + "'>Liberar</button>" +
         (active
-          ? "<button class='btn-danger' onclick='toggleStatus(" + JSON.stringify(l.license_key) + ",\"revoked\")'>Revocar</button>"
-          : "<button class='btn-ok' onclick='toggleStatus(" + JSON.stringify(l.license_key) + ",\"active\")'>Reactivar</button>") +
+          ? "<button class='btn-danger' data-act='revoke' data-key='" + keySafe + "'>Revocar</button>"
+          : "<button class='btn-ok' data-act='activate' data-key='" + keySafe + "'>Reactivar</button>") +
       "</td></tr>";
   }).join("");
 }
+
+document.getElementById("tbody").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button[data-act]");
+  if (!btn) return;
+  const act = btn.getAttribute("data-act");
+  const key = btn.getAttribute("data-key");
+  const row = LICENSES.find(x => x.license_key === key);
+  if (!key) return;
+  if (act === "edit") editLic(key, row ? row.seat_limit : null, row ? (row.expires_at || "") : "");
+  else if (act === "reset") resetInst(key);
+  else if (act === "revoke") toggleStatus(key, "revoked");
+  else if (act === "activate") toggleStatus(key, "active");
+});
 
 async function createLic(e) {
   e.preventDefault();
