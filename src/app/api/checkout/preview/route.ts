@@ -1,0 +1,102 @@
+import { NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { coupons, products, productVariants } from "@/db/schema";
+import { calculateCheckoutPrice } from "@/lib/pricing";
+
+const previewSchema = z.object({
+  storeId: z.string().min(1),
+  productId: z.string().min(1),
+  variantId: z.string().optional(),
+  couponCode: z.string().max(40).optional(),
+  customAmountCents: z.number().int().min(0).optional(),
+  extraSeats: z.number().int().min(0).max(1000).default(0),
+});
+
+export async function POST(request: Request) {
+  try {
+    const body = previewSchema.parse(await request.json());
+    const db = await getDb();
+
+    const product = await db.query.products.findFirst({
+      where: and(
+        eq(products.id, body.productId),
+        eq(products.storeId, body.storeId),
+      ),
+    });
+    if (!product || product.status !== "published") {
+      return NextResponse.json(
+        { error: "Product not available." },
+        { status: 404 },
+      );
+    }
+
+    const variant = body.variantId
+      ? await db.query.productVariants.findFirst({
+          where: and(
+            eq(productVariants.id, body.variantId),
+            eq(productVariants.productId, product.id),
+          ),
+        })
+      : null;
+
+    const cleanCode = body.couponCode?.trim().toUpperCase();
+    const coupon = cleanCode
+      ? await db.query.coupons.findFirst({
+          where: and(
+            eq(coupons.storeId, body.storeId),
+            eq(coupons.code, cleanCode),
+          ),
+        })
+      : null;
+
+    if (cleanCode && !coupon) {
+      return NextResponse.json(
+        { error: "El código de descuento no existe." },
+        { status: 400 },
+      );
+    }
+
+    const pricing = calculateCheckoutPrice({
+      pricingModel: product.pricingModel as "one_time" | "subscription" | "pwyw",
+      basePriceCents: variant?.priceCents ?? product.basePriceCents,
+      minPriceCents: product.minPriceCents,
+      customAmountCents: body.customAmountCents,
+      currency: variant?.currency ?? product.currency,
+      extraSeats: body.extraSeats,
+      extraSeatPriceCents: product.extraSeatPriceCents,
+      allowExtraSeats: product.allowExtraSeats,
+      coupon: coupon
+        ? {
+            type: coupon.type as "percent" | "fixed",
+            value: coupon.value,
+            currency: coupon.currency,
+            productId: coupon.productId,
+            maxUses: coupon.maxUses,
+            usedCount: coupon.usedCount,
+            startsAt: coupon.startsAt,
+            expiresAt: coupon.expiresAt,
+            active: coupon.active,
+          }
+        : null,
+      productId: product.id,
+    });
+
+    if (cleanCode && !pricing.couponApplied) {
+      return NextResponse.json(
+        { error: pricing.couponError || "Cupón inválido." },
+        { status: 400 },
+      );
+    }
+
+    return NextResponse.json({
+      pricing,
+      couponCode: pricing.couponApplied ? cleanCode : null,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "No se pudo calcular el total.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

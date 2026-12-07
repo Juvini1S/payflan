@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { gatewayConfigs, products, productVariants } from "@/db/schema";
+import { decryptWithSecret } from "@/lib/crypto";
+import { getEnv } from "@/lib/env";
 import { resolveStoreForRequest } from "@/lib/store-resolver";
 import { CheckoutForm } from "@/components/CheckoutForm";
 
@@ -49,34 +51,72 @@ export default async function BuyProductPage(props: {
 
   // Deduplicate gateways by provider (prefer live over sandbox)
   const uniqueGateways = Array.from(
-    gateways.reduce((map, g) => {
-      const prev = map.get(g.provider);
-      if (!prev || g.mode === "live") map.set(g.provider, g);
-      return map;
-    }, new Map<string, (typeof gateways)[number]>()).values(),
+    gateways
+      .reduce((map, g) => {
+        const prev = map.get(g.provider);
+        if (!prev || g.mode === "live") map.set(g.provider, g);
+        return map;
+      }, new Map<string, (typeof gateways)[number]>())
+      .values(),
   );
 
-  return (
-    <div className="min-h-screen bg-slate-50 px-4 py-10">
-      <div className="mx-auto max-w-2xl">
-        <div className="mb-6 text-center">
-          <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
-            {store.name}
-          </p>
-          <h1 className="mt-1 text-3xl font-extrabold text-slate-900">
-            {product.name}
-          </h1>
-          {product.description && (
-            <p className="mt-2 text-sm text-slate-600">{product.description}</p>
-          )}
-        </div>
+  // Extract only public (non-secret) client ID for PayPal Smart Buttons iframe SDK
+  let paypalClientId: string | undefined;
+  const paypalRow = uniqueGateways.find((g) => g.provider === "paypal");
+  if (paypalRow) {
+    try {
+      const encKey = await getEnv("ENCRYPTION_KEY");
+      if (encKey) {
+        const creds = JSON.parse(
+          await decryptWithSecret(paypalRow.encryptedCredentials, encKey),
+        ) as { clientId?: string };
+        if (creds.clientId) paypalClientId = creds.clientId.trim();
+      }
+    } catch {
+      // Fall back to standard redirect button if decryption unavailable
+    }
+  }
 
+  return (
+    <div className="min-h-screen bg-[#f9fafb] text-slate-900">
+      <header className="border-b border-slate-200/80 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold text-white"
+              style={{ backgroundColor: store.primaryColor || "#0f766e" }}
+            >
+              {store.name.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="text-sm font-bold tracking-tight text-slate-900">
+              {store.name}
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Pago seguro PCI-free
+          </span>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
         <CheckoutForm
           storeId={store.id}
+          storeName={store.name}
+          storeColor={store.primaryColor || "#0f766e"}
           product={{
             id: product.id,
             name: product.name,
-            pricingModel: product.pricingModel as "one_time" | "subscription" | "pwyw",
+            description: product.description,
+            coverUrl: product.coverUrl,
+            deliveryType: product.deliveryType,
+            licenseEnabled: product.licenseEnabled,
+            baseSeatLimit: product.baseSeatLimit,
+            pricingModel: product.pricingModel as
+              | "one_time"
+              | "subscription"
+              | "pwyw",
+            billingInterval: product.billingInterval,
             basePriceCents: product.basePriceCents,
             minPriceCents: product.minPriceCents,
             currency: product.currency,
@@ -87,6 +127,7 @@ export default async function BuyProductPage(props: {
           variants={variants.map((v) => ({
             id: v.id,
             name: v.name,
+            description: v.description,
             priceCents: v.priceCents,
             currency: v.currency,
           }))}
@@ -95,10 +136,11 @@ export default async function BuyProductPage(props: {
             displayName: g.displayName,
             mode: g.mode,
           }))}
+          paypalClientId={paypalClientId}
           prefillEmail={search.email || ""}
           preselectedVariantId={search.variant || variants[0]?.id || ""}
         />
-      </div>
+      </main>
     </div>
   );
 }

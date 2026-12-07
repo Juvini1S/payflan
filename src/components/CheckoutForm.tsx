@@ -4,13 +4,32 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BankAccountInstruction } from "@/gateways/types";
 import { formatMoney } from "@/lib/pricing";
+import { PayPalSmartButton } from "./PayPalSmartButton";
+
+interface PreviewPricing {
+  unitPriceCents: number;
+  extraSeatsTotalCents: number;
+  subtotalCents: number;
+  discountCents: number;
+  totalCents: number;
+  currency: string;
+  couponApplied: boolean;
+}
 
 export function CheckoutForm(props: {
   storeId: string;
+  storeName: string;
+  storeColor: string;
   product: {
     id: string;
     name: string;
+    description: string;
+    coverUrl: string | null;
+    deliveryType: string;
+    licenseEnabled: boolean;
+    baseSeatLimit: number | null;
     pricingModel: "one_time" | "subscription" | "pwyw";
+    billingInterval: string | null;
     basePriceCents: number;
     minPriceCents: number;
     currency: string;
@@ -18,24 +37,34 @@ export function CheckoutForm(props: {
     extraSeatPriceCents: number;
     extraSeatLabel: string;
   };
-  variants: Array<{ id: string; name: string; priceCents: number; currency: string }>;
+  variants: Array<{
+    id: string;
+    name: string;
+    description: string;
+    priceCents: number;
+    currency: string;
+  }>;
   gateways: Array<{ provider: string; displayName: string; mode: string }>;
+  paypalClientId?: string;
   prefillEmail: string;
   preselectedVariantId: string;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState(props.prefillEmail);
   const [name, setName] = useState("");
+  const [marketingOptIn, setMarketingOptIn] = useState(true);
   const [variantId, setVariantId] = useState(props.preselectedVariantId);
-  const [gatewayProvider, setGatewayProvider] = useState(
-    props.gateways[0]?.provider ?? "",
-  );
-  const [couponCode, setCouponCode] = useState("");
+  const [showCouponInput, setShowCouponInput] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponError, setCouponError] = useState("");
+  const [preview, setPreview] = useState<PreviewPricing | null>(null);
   const [extraSeats, setExtraSeats] = useState(0);
   const [customAmount, setCustomAmount] = useState(
     (props.product.basePriceCents / 100).toFixed(2),
   );
-  const [loading, setLoading] = useState(false);
+  const [busyProvider, setBusyProvider] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   // Manual Guatemala bank transfer state
@@ -51,66 +80,143 @@ export function CheckoutForm(props: {
   const [proofSubmitted, setProofSubmitted] = useState(false);
 
   const selectedVariant = props.variants.find((v) => v.id === variantId);
-  const activeCurrency = selectedVariant?.currency ?? props.product.currency;
+  const activeCurrency =
+    preview?.currency ?? selectedVariant?.currency ?? props.product.currency;
   const activeUnitCents =
     props.product.pricingModel === "pwyw"
       ? Math.round(Number(customAmount || 0) * 100)
       : (selectedVariant?.priceCents ?? props.product.basePriceCents);
-  const estimatedTotalCents =
+  const fallbackSubtotal =
     activeUnitCents +
     (props.product.allowExtraSeats
       ? extraSeats * props.product.extraSeatPriceCents
       : 0);
+  const subtotalCents = preview ? preview.subtotalCents : fallbackSubtotal;
+  const discountCents = preview ? preview.discountCents : 0;
+  const totalCents = preview ? preview.totalCents : fallbackSubtotal;
 
-  async function handleCheckout(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
+  const billingSuffix =
+    props.product.pricingModel === "subscription"
+      ? props.product.billingInterval === "year"
+        ? "/año"
+        : "/mes"
+      : "";
+
+  async function refreshPreview(nextCoupon?: string, nextVariantId?: string, nextSeats?: number) {
+    const code = (nextCoupon ?? appliedCoupon ?? "").trim();
+    if (!code) {
+      setPreview(null);
+      setAppliedCoupon(null);
+      setCouponError("");
+      return;
+    }
+    setCouponLoading(true);
+    setCouponError("");
     try {
-      const res = await fetch("/api/checkout", {
+      const res = await fetch("/api/checkout/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           storeId: props.storeId,
           productId: props.product.id,
-          variantId: variantId || undefined,
-          gatewayProvider: gatewayProvider || "free",
-          customerEmail: email,
-          customerName: name || undefined,
-          couponCode: couponCode || undefined,
-          extraSeats,
+          variantId: (nextVariantId ?? variantId) || undefined,
+          couponCode: code,
+          extraSeats: nextSeats ?? extraSeats,
           customAmountCents:
             props.product.pricingModel === "pwyw"
               ? Math.round(Number(customAmount || 0) * 100)
               : undefined,
         }),
       });
-      const rawText = await res.text();
-      let data: {
-        error?: string;
-        flow?: string;
-        orderId?: string;
-        checkoutUrl?: string;
-        successUrl?: string;
-        instructions?: {
-          referenceCode: string;
-          amountCents: number;
-          currency: string;
-          bankAccounts: BankAccountInstruction[];
-          notes?: string;
-        };
-      };
+      const raw = await res.text();
+      let data: { error?: string; pricing?: PreviewPricing; couponCode?: string };
       try {
-        data = JSON.parse(rawText);
+        data = JSON.parse(raw);
       } catch {
-        throw new Error(
-          `El servidor devolvió una respuesta inesperada (HTTP ${res.status}). Verifica los logs del contenedor o tu reverse proxy.`,
-        );
+        throw new Error(`Error calculando cupón (HTTP ${res.status}).`);
       }
-      if (!res.ok) {
-        throw new Error(data.error || `Error en checkout (HTTP ${res.status}).`);
+      if (!res.ok || !data.pricing) {
+        throw new Error(data.error || "Código de descuento inválido.");
       }
+      setPreview(data.pricing);
+      setAppliedCoupon(data.couponCode ?? code.toUpperCase());
+    } catch (err) {
+      setPreview(null);
+      setAppliedCoupon(null);
+      setCouponError(err instanceof Error ? err.message : "Cupón inválido.");
+    } finally {
+      setCouponLoading(false);
+    }
+  }
 
+  function validateBuyerEmail(): boolean {
+    const clean = email.trim();
+    if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      setError("Ingresa un correo electrónico válido para recibir tu compra.");
+      return false;
+    }
+    return true;
+  }
+
+  async function createOrderForProvider(provider: string) {
+    if (!validateBuyerEmail()) {
+      throw new Error("Ingresa un correo electrónico válido.");
+    }
+    setError("");
+    const res = await fetch("/api/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        storeId: props.storeId,
+        productId: props.product.id,
+        variantId: variantId || undefined,
+        gatewayProvider: provider,
+        customerEmail: email.trim(),
+        customerName: name.trim() || undefined,
+        couponCode: appliedCoupon || undefined,
+        extraSeats,
+        customAmountCents:
+          props.product.pricingModel === "pwyw"
+            ? Math.round(Number(customAmount || 0) * 100)
+            : undefined,
+        customData: marketingOptIn ? { marketing_opt_in: "true" } : undefined,
+      }),
+    });
+
+    const rawText = await res.text();
+    let data: {
+      error?: string;
+      flow?: string;
+      orderId?: string;
+      gatewaySessionId?: string;
+      checkoutUrl?: string;
+      successUrl?: string;
+      instructions?: {
+        referenceCode: string;
+        amountCents: number;
+        currency: string;
+        bankAccounts: BankAccountInstruction[];
+        notes?: string;
+      };
+    };
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      throw new Error(
+        `El servidor devolvió una respuesta inesperada (HTTP ${res.status}). Verifica los logs del contenedor o tu reverse proxy.`,
+      );
+    }
+    if (!res.ok) {
+      throw new Error(data.error || `Error en checkout (HTTP ${res.status}).`);
+    }
+    return data;
+  }
+
+  async function handleGatewayClick(provider: string) {
+    setBusyProvider(provider);
+    setError("");
+    try {
+      const data = await createOrderForProvider(provider);
       if (data.flow === "instant" && data.successUrl) {
         router.push(data.successUrl);
         return;
@@ -119,7 +225,11 @@ export function CheckoutForm(props: {
         window.location.href = data.checkoutUrl;
         return;
       }
-      if (data.flow === "manual_instructions" && data.instructions && data.orderId) {
+      if (
+        data.flow === "manual_instructions" &&
+        data.instructions &&
+        data.orderId
+      ) {
         setManualOrder({
           orderId: data.orderId,
           ...data.instructions,
@@ -128,9 +238,9 @@ export function CheckoutForm(props: {
       }
       throw new Error("Respuesta de checkout inesperada.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error en el checkout");
+      setError(err instanceof Error ? err.message : "Error en el checkout.");
     } finally {
-      setLoading(false);
+      setBusyProvider(null);
     }
   }
 
@@ -138,259 +248,525 @@ export function CheckoutForm(props: {
     e.preventDefault();
     if (!manualOrder) return;
     setError("");
-    setLoading(true);
+    setBusyProvider("proof");
     try {
       const res = await fetch(`/api/checkout/${manualOrder.orderId}/proof`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reference: proofRef }),
       });
-      const data = (await res.json()) as { error?: string };
+      const raw = await res.text();
+      let data: { error?: string } = {};
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        // non-json error
+      }
       if (!res.ok) throw new Error(data.error || "Error enviando comprobante.");
       setProofSubmitted(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error");
     } finally {
-      setLoading(false);
+      setBusyProvider(null);
     }
   }
 
-  if (manualOrder) {
-    return (
-      <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="rounded-xl bg-teal-50 p-4">
-          <p className="text-xs font-semibold uppercase text-teal-800">
-            Transferencia / Depósito Bancario
-          </p>
-          <p className="mt-1 text-2xl font-extrabold text-teal-950">
-            {formatMoney(manualOrder.amountCents, manualOrder.currency)}
-          </p>
-          <p className="mt-1 text-sm text-teal-900">
-            Referencia obligatoria:{" "}
-            <strong className="font-mono">{manualOrder.referenceCode}</strong>
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          {manualOrder.bankAccounts.map((acc, idx) => (
-            <div
-              key={`${acc.bankName}-${idx}`}
-              className="rounded-xl border border-slate-200 p-4 text-sm"
-            >
-              <p className="font-bold text-slate-900">
-                {acc.bankName} ({acc.currency})
-              </p>
-              <p className="text-slate-600">
-                {acc.accountType}: <strong className="font-mono">{acc.accountNumber}</strong>
-              </p>
-              <p className="text-slate-600">Titular: {acc.accountHolder}</p>
-            </div>
-          ))}
-        </div>
-
-        {manualOrder.notes && (
-          <p className="text-xs text-slate-500">{manualOrder.notes}</p>
-        )}
-
-        {proofSubmitted ? (
-          <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
-            ¡Comprobante registrado! En cuanto el comercio valide tu depósito recibirás tu entrega.{" "}
-            <button
-              type="button"
-              onClick={() => router.push(`/order/${manualOrder.orderId}`)}
-              className="font-semibold underline"
-            >
-              Ver estado de mi orden
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmitProof} className="space-y-3 border-t border-slate-200 pt-4">
-            <label className="block text-sm font-medium">
-              Número de boleta o autorización bancaria
-            </label>
-            <input
-              required
-              value={proofRef}
-              onChange={(e) => setProofRef(e.target.value)}
-              placeholder="Ej. BI-98451234"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-            />
-            {error && <p className="text-sm text-red-600">{error}</p>}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
-            >
-              {loading ? "Enviando..." : "Ya realicé la transferencia"}
-            </button>
-          </form>
-        )}
-      </div>
-    );
-  }
+  const paypalGateway = props.gateways.find((g) => g.provider === "paypal");
+  const otherGateways = props.gateways.filter((g) => g.provider !== "paypal");
 
   return (
-    <form
-      onSubmit={handleCheckout}
-      className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-    >
-      {props.variants.length > 0 && (
-        <div>
-          <label className="block text-sm font-semibold text-slate-800">
-            Selecciona una variante
-          </label>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            {props.variants.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => setVariantId(v.id)}
-                className={`rounded-xl border p-3 text-left text-sm ${
-                  variantId === v.id
-                    ? "border-teal-700 bg-teal-50/50"
-                    : "border-slate-200"
-                }`}
-              >
-                <p className="font-semibold">{v.name}</p>
-                <p className="text-xs text-slate-500">
-                  {formatMoney(v.priceCents, v.currency)}
-                </p>
-              </button>
-            ))}
+    <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-12">
+      {/* LEFT COLUMN — Product Showcase */}
+      <section className="space-y-6 lg:col-span-7">
+        <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-slate-200 pb-4">
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
+            {props.product.name}
+          </h1>
+          <div className="text-right">
+            <span className="text-3xl font-extrabold text-slate-950">
+              {formatMoney(activeUnitCents, activeCurrency)}
+            </span>
+            {billingSuffix && (
+              <span className="ml-1 text-sm font-medium text-slate-500">
+                {billingSuffix}
+              </span>
+            )}
           </div>
         </div>
-      )}
 
-      {props.product.pricingModel === "pwyw" && (
-        <div>
-          <label className="block text-sm font-medium">
-            Monto a pagar ({activeCurrency})
-          </label>
-          <input
-            type="number"
-            step="0.01"
-            min={(props.product.minPriceCents / 100).toFixed(2)}
-            value={customAmount}
-            onChange={(e) => setCustomAmount(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-          />
-        </div>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-sm font-medium">Correo electrónico</label>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="cliente@correo.com"
-            className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium">Nombre</label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Tu nombre"
-            className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-          />
-        </div>
-      </div>
-
-      {props.product.allowExtraSeats && (
-        <div>
-          <label className="block text-sm font-medium">
-            {props.product.extraSeatLabel} adicionales (
-            {formatMoney(props.product.extraSeatPriceCents, activeCurrency)} c/u)
-          </label>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            value={extraSeats}
-            onChange={(e) => setExtraSeats(Math.max(0, Number(e.target.value) || 0))}
-            className="mt-1 w-32 rounded-xl border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-      )}
-
-      <div>
-        <label className="block text-sm font-medium">Cupón de descuento (opcional)</label>
-        <input
-          type="text"
-          value={couponCode}
-          onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-          placeholder="PROMO20"
-          className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono uppercase"
-        />
-      </div>
-
-      {estimatedTotalCents > 0 && (
-        <div>
-          <label className="block text-sm font-semibold text-slate-800">
-            Método de pago
-          </label>
-          {props.gateways.length === 0 ? (
-            <p className="mt-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
-              Esta tienda aún no tiene pasarelas de pago activadas.
-            </p>
+        {/* Cover Image or Modern Geometric Art */}
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+          {props.product.coverUrl ? (
+            <img
+              src={props.product.coverUrl}
+              alt={props.product.name}
+              className="aspect-[16/9] w-full object-cover"
+            />
           ) : (
-            <div className="mt-2 space-y-2">
-              {props.gateways.map((gw) => (
-                <label
-                  key={gw.provider}
-                  className={`flex cursor-pointer items-center justify-between rounded-xl border p-3.5 text-sm ${
-                    gatewayProvider === gw.provider
-                      ? "border-teal-700 bg-teal-50/40"
-                      : "border-slate-200"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 font-medium">
-                    <input
-                      type="radio"
-                      name="gateway"
-                      checked={gatewayProvider === gw.provider}
-                      onChange={() => setGatewayProvider(gw.provider)}
-                    />
-                    {gw.displayName}
-                  </span>
-                  {gw.mode === "sandbox" && (
-                    <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                      Sandbox
-                    </span>
-                  )}
-                </label>
-              ))}
+            <div
+              className="relative flex aspect-[16/9] w-full flex-col justify-between overflow-hidden p-8 text-white"
+              style={{
+                background: `linear-gradient(135deg, ${props.storeColor} 0%, #0f172a 100%)`,
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-xs">
+                  {props.storeName}
+                </span>
+                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase backdrop-blur-xs">
+                  {props.product.pricingModel === "subscription"
+                    ? "Suscripción"
+                    : "Entrega inmediata"}
+                </span>
+              </div>
+              <div>
+                <p className="text-2xl font-bold tracking-tight sm:text-3xl">
+                  {props.product.name}
+                </p>
+                <p className="mt-1 text-sm text-white/75">
+                  Checkout seguro directo con pasarelas certificadas PCI
+                </p>
+              </div>
             </div>
           )}
         </div>
-      )}
 
-      {error && (
-        <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+        {/* Description & What's Included */}
+        <div className="space-y-4 text-sm leading-7 text-slate-600">
+          {props.product.description ? (
+            <p className="whitespace-pre-wrap text-base text-slate-700">
+              {props.product.description}
+            </p>
+          ) : (
+            <p className="text-base text-slate-700">
+              Al completar tu compra recibirás acceso inmediato a tu producto digital en tu correo y en el portal de clientes.
+            </p>
+          )}
 
-      <div className="flex items-center justify-between border-t border-slate-200 pt-4">
-        <div>
-          <p className="text-xs text-slate-500">Total estimado</p>
-          <p className="text-2xl font-extrabold text-slate-900">
-            {formatMoney(estimatedTotalCents, activeCurrency)}
-          </p>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Qué incluye esta compra
+            </p>
+            <ul className="mt-3 space-y-2 text-sm text-slate-700">
+              {props.product.licenseEnabled && (
+                <li className="flex items-center gap-2">
+                  <span className="text-teal-600">✓</span>
+                  Llave de licencia automática{" "}
+                  {props.product.baseSeatLimit
+                    ? `(${props.product.baseSeatLimit} dispositivos base)`
+                    : "(activación inmediata)"}
+                </li>
+              )}
+              <li className="flex items-center gap-2">
+                <span className="text-teal-600">✓</span>
+                Acceso inmediato en el Portal de Clientes y recibo de orden
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="text-teal-600">✓</span>
+                Pago procesado 100% por la pasarela (tus datos de tarjeta nunca tocan este servidor)
+              </li>
+            </ul>
+          </div>
         </div>
-        <button
-          type="submit"
-          disabled={loading || (estimatedTotalCents > 0 && props.gateways.length === 0)}
-          className="rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
-        >
-          {loading ? "Procesando..." : "Pagar ahora"}
-        </button>
-      </div>
-    </form>
+
+        {/* Variants selector (if any) */}
+        {props.variants.length > 0 && (
+          <div className="space-y-2.5">
+            <label className="block text-sm font-semibold text-slate-900">
+              Elige tu plan / variante
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {props.variants.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => {
+                    setVariantId(v.id);
+                    if (appliedCoupon) void refreshPreview(appliedCoupon, v.id);
+                  }}
+                  className={`rounded-xl border p-4 text-left transition ${
+                    variantId === v.id
+                      ? "border-teal-700 bg-teal-50/50 ring-1 ring-teal-700"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900">{v.name}</span>
+                    <span className="font-bold text-slate-900">
+                      {formatMoney(v.priceCents, v.currency)}
+                    </span>
+                  </div>
+                  {v.description && (
+                    <p className="mt-1 text-xs text-slate-500">{v.description}</p>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* RIGHT COLUMN — PCI-Free Payment Panel */}
+      <aside className="lg:sticky lg:top-8 lg:col-span-5">
+        {manualOrder ? (
+          <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="rounded-xl bg-teal-50 p-4">
+              <p className="text-xs font-semibold uppercase text-teal-800">
+                Transferencia / Depósito Bancario
+              </p>
+              <p className="mt-1 text-2xl font-extrabold text-teal-950">
+                {formatMoney(manualOrder.amountCents, manualOrder.currency)}
+              </p>
+              <p className="mt-1 text-sm text-teal-900">
+                Referencia obligatoria:{" "}
+                <strong className="font-mono">{manualOrder.referenceCode}</strong>
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {manualOrder.bankAccounts.map((acc, idx) => (
+                <div
+                  key={`${acc.bankName}-${idx}`}
+                  className="rounded-xl border border-slate-200 p-4 text-sm"
+                >
+                  <p className="font-bold text-slate-900">
+                    {acc.bankName} ({acc.currency})
+                  </p>
+                  <p className="text-slate-600">
+                    {acc.accountType}:{" "}
+                    <strong className="font-mono">{acc.accountNumber}</strong>
+                  </p>
+                  <p className="text-slate-600">Titular: {acc.accountHolder}</p>
+                </div>
+              ))}
+            </div>
+
+            {manualOrder.notes && (
+              <p className="text-xs text-slate-500">{manualOrder.notes}</p>
+            )}
+
+            {proofSubmitted ? (
+              <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
+                ¡Comprobante registrado! En cuanto el comercio valide tu depósito recibirás tu entrega.{" "}
+                <button
+                  type="button"
+                  onClick={() => router.push(`/order/${manualOrder.orderId}`)}
+                  className="font-semibold underline"
+                >
+                  Ver estado de mi orden
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleSubmitProof}
+                className="space-y-3 border-t border-slate-200 pt-4"
+              >
+                <label className="block text-sm font-medium">
+                  Número de boleta o autorización bancaria
+                </label>
+                <input
+                  required
+                  value={proofRef}
+                  onChange={(e) => setProofRef(e.target.value)}
+                  placeholder="Ej. BI-98451234"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                />
+                {error && <p className="text-sm text-red-600">{error}</p>}
+                <button
+                  type="submit"
+                  disabled={busyProvider === "proof"}
+                  className="w-full rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+                >
+                  {busyProvider === "proof"
+                    ? "Enviando..."
+                    : "Ya realicé la transferencia"}
+                </button>
+              </form>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            {/* Buyer Info */}
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-800">
+                  Correo electrónico
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (error) setError("");
+                  }}
+                  placeholder="tu@correo.com"
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-800">
+                  Nombre <span className="font-normal text-slate-400">(opcional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Tu nombre"
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                />
+              </div>
+
+              {props.product.pricingModel === "pwyw" && (
+                <div>
+                  <label className="block text-sm font-medium text-slate-800">
+                    Monto a pagar ({activeCurrency})
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min={(props.product.minPriceCents / 100).toFixed(2)}
+                    value={customAmount}
+                    onChange={(e) => setCustomAmount(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+              )}
+
+              {props.product.allowExtraSeats && (
+                <div>
+                  <label className="block text-sm font-medium text-slate-800">
+                    {props.product.extraSeatLabel} adicionales (
+                    {formatMoney(props.product.extraSeatPriceCents, activeCurrency)} c/u)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={extraSeats}
+                    onChange={(e) => {
+                      const next = Math.max(0, Number(e.target.value) || 0);
+                      setExtraSeats(next);
+                      if (appliedCoupon) void refreshPreview(appliedCoupon, variantId, next);
+                    }}
+                    className="mt-1.5 w-28 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
+
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={marketingOptIn}
+                  onChange={(e) => setMarketingOptIn(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-300 accent-teal-700"
+                />
+                <span>
+                  Enviarme actualizaciones del producto y novedades de {props.storeName}.
+                </span>
+              </label>
+
+              {/* Collapsible Discount Code */}
+              <div>
+                {!showCouponInput && !appliedCoupon ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowCouponInput(true)}
+                    className="text-xs font-semibold text-amber-700 hover:text-amber-800 hover:underline"
+                  >
+                    Agregar código de descuento
+                  </button>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) =>
+                          setCouponInput(e.target.value.toUpperCase())
+                        }
+                        placeholder="CODIGO20"
+                        className="flex-1 rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs uppercase"
+                      />
+                      <button
+                        type="button"
+                        disabled={couponLoading || !couponInput.trim()}
+                        onClick={() => void refreshPreview(couponInput)}
+                        className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        {couponLoading ? "..." : "Aplicar"}
+                      </button>
+                    </div>
+                    {appliedCoupon && (
+                      <div className="flex items-center justify-between text-xs text-emerald-700">
+                        <span>Cupón {appliedCoupon} aplicado</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCouponInput("");
+                            setAppliedCoupon(null);
+                            setPreview(null);
+                          }}
+                          className="underline"
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    )}
+                    {couponError && (
+                      <p className="text-xs text-red-600">{couponError}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Order Summary */}
+            <div className="mt-6 space-y-2.5 border-t border-slate-200 pt-5 text-sm">
+              <p className="font-semibold text-slate-900">Resumen de orden</p>
+              <div className="flex items-center justify-between text-slate-600">
+                <span className="truncate pr-2">
+                  {selectedVariant
+                    ? `${props.product.name} (${selectedVariant.name})`
+                    : props.product.name}
+                </span>
+                <span className="font-medium text-slate-900">
+                  {formatMoney(subtotalCents, activeCurrency)}
+                </span>
+              </div>
+              {discountCents > 0 && (
+                <div className="flex items-center justify-between text-emerald-700">
+                  <span>Descuento ({appliedCoupon})</span>
+                  <span>-{formatMoney(discountCents, activeCurrency)}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-base font-bold text-slate-950">
+                <span>Total</span>
+                <span>
+                  {formatMoney(totalCents, activeCurrency)}
+                  {billingSuffix && (
+                    <span className="ml-1 text-xs font-normal text-slate-500">
+                      {billingSuffix}
+                    </span>
+                  )}
+                </span>
+              </div>
+            </div>
+
+            {error && (
+              <div className="mt-4 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                {error}
+              </div>
+            )}
+
+            {/* Direct PCI-Free Gateway Payment Buttons */}
+            <div className="mt-5 space-y-3">
+              {totalCents === 0 ? (
+                <button
+                  type="button"
+                  disabled={busyProvider !== null}
+                  onClick={() => void handleGatewayClick("free")}
+                  className="w-full rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                >
+                  {busyProvider === "free"
+                    ? "Procesando..."
+                    : "Completar gratis ahora"}
+                </button>
+              ) : props.gateways.length === 0 ? (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-600">
+                  Este comercio aún no ha conectado un método de pago. Un código de descuento del 100% aún puede completar la orden gratis.
+                </div>
+              ) : (
+                <>
+                  {/* PayPal Official Smart Buttons (PCI SAQ-A iframe: PayPal + Debit/Credit + Pay Later) */}
+                  {paypalGateway &&
+                    (props.paypalClientId ? (
+                      <div className="space-y-1">
+                        <PayPalSmartButton
+                          clientId={props.paypalClientId}
+                          currency={activeCurrency}
+                          disabled={busyProvider !== null}
+                          onCreateOrder={async () => {
+                            const created = await createOrderForProvider("paypal");
+                            if (!created.orderId || !created.gatewaySessionId) {
+                              throw new Error("No se pudo iniciar la orden PayPal.");
+                            }
+                            return {
+                              orderId: created.orderId,
+                              paypalOrderId: created.gatewaySessionId,
+                            };
+                          }}
+                          onCaptured={(url) => router.push(url)}
+                          onError={(msg) => setError(msg)}
+                        />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busyProvider !== null}
+                        onClick={() => void handleGatewayClick("paypal")}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FFC439] py-3 text-sm font-bold text-[#003087] hover:bg-[#f5ba2e] disabled:opacity-60"
+                      >
+                        {busyProvider === "paypal"
+                          ? "Abriendo PayPal..."
+                          : "Pagar con PayPal"}
+                      </button>
+                    ))}
+
+                  {/* Direct buttons for Stripe, Recurrente GT, Manual Bank GT, etc. */}
+                  {otherGateways.map((gw) => {
+                    const isStripe = gw.provider === "stripe";
+                    const isRecurrente = gw.provider === "recurrente";
+                    const isBank = gw.provider === "manual_bank_gt";
+
+                    const btnStyle = isStripe
+                      ? "bg-[#635BFF] text-white hover:bg-[#534be8]"
+                      : isRecurrente
+                        ? "bg-slate-900 text-white hover:bg-slate-800"
+                        : isBank
+                          ? "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
+                          : "bg-teal-700 text-white hover:bg-teal-800";
+
+                    const label = isStripe
+                      ? "Pagar con Tarjeta · Apple Pay · Google Pay (Stripe)"
+                      : isRecurrente
+                        ? "Pagar con Tarjeta · Apple Pay · GPay (Recurrente GT)"
+                        : isBank
+                          ? "Transferencia Bancaria / Depósito / QR (Guatemala)"
+                          : `Pagar con ${gw.displayName}`;
+
+                    return (
+                      <button
+                        key={gw.provider}
+                        type="button"
+                        disabled={busyProvider !== null}
+                        onClick={() => void handleGatewayClick(gw.provider)}
+                        className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:opacity-60 ${btnStyle}`}
+                      >
+                        <span>
+                          {busyProvider === gw.provider
+                            ? "Conectando con pasarela..."
+                            : label}
+                        </span>
+                        {gw.mode === "sandbox" && (
+                          <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-bold uppercase">
+                            Test
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </>
+              )}
+            </div>
+
+            <p className="mt-4 text-center text-[11px] text-slate-400">
+              Ningún dato de tarjeta se almacena ni procesa en {props.storeName}.
+            </p>
+          </div>
+        )}
+      </aside>
+    </div>
   );
 }

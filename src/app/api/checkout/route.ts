@@ -227,6 +227,7 @@ export async function POST(request: Request) {
       orderId,
       orderNumber,
       flow: result.flow,
+      gatewaySessionId: result.gatewaySessionId,
       checkoutUrl: result.checkoutUrl,
       instructions: result.instructions,
       pricing,

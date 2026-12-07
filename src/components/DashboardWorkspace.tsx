@@ -71,6 +71,8 @@ export function DashboardWorkspace(props: {
   // Product form
   const [prodName, setProdName] = useState("");
   const [prodSlug, setProdSlug] = useState("");
+  const [prodDescription, setProdDescription] = useState("");
+  const [prodCoverUrl, setProdCoverUrl] = useState("");
   const [prodPrice, setProdPrice] = useState("99.00");
   const [prodCurrency, setProdCurrency] = useState(
     props.stores[0]?.defaultCurrency ?? "GTQ",
@@ -139,6 +141,8 @@ export function DashboardWorkspace(props: {
         storeId: selectedStoreId,
         name: prodName,
         slug: prodSlug,
+        description: prodDescription,
+        coverUrl: prodCoverUrl || undefined,
         basePriceCents: priceCents,
         currency: prodCurrency,
         pricingModel: prodModel,
@@ -152,6 +156,8 @@ export function DashboardWorkspace(props: {
     }
     setProdName("");
     setProdSlug("");
+    setProdDescription("");
+    setProdCoverUrl("");
     setFeedback("Producto creado y publicado.");
     router.refresh();
   }
@@ -419,6 +425,26 @@ export function DashboardWorkspace(props: {
                   onChange={(e) => setProdSlug(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono"
                   placeholder="licencia-pro-anual"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Descripción</label>
+                <textarea
+                  rows={3}
+                  value={prodDescription}
+                  onChange={(e) => setProdDescription(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                  placeholder="Describe qué incluye tu producto (archivos, licencia, soporte...)"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">URL de imagen de portada (opcional)</label>
+                <input
+                  type="url"
+                  value={prodCoverUrl}
+                  onChange={(e) => setProdCoverUrl(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                  placeholder="https://.../portada.jpg"
                 />
               </div>
               <div className="grid grid-cols-3 gap-3">
