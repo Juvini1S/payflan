@@ -12,7 +12,7 @@ import {
   stores,
   subscriptions,
 } from "@/db/schema";
-import { generateLicenseKey } from "./crypto";
+import { generateLicenseKey, sha256Hex } from "./crypto";
 import { sendOrderReceiptEmail } from "./email.service";
 import { dispatchStoreWebhooks } from "./webhooks.service";
 
@@ -152,6 +152,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       baseLimit === null ? null : baseLimit + Math.max(0, order.extraSeats);
     const licenseId = crypto.randomUUID();
     const licenseKey = generateLicenseKey("PAY");
+    const licenseKeyHash = await sha256Hex(licenseKey);
 
     await db.insert(productLicenses).values({
       id: licenseId,
@@ -162,6 +163,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       subscriptionId,
       customerId: customer.id,
       licenseKey,
+      licenseKeyHash,
       status: "active",
       seatLimit,
       expiresAt: null,

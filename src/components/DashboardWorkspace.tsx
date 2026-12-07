@@ -47,6 +47,9 @@ interface ProductItem {
   currency: string;
   status: string;
   licenseEnabled: boolean;
+  externalProductId: string | null;
+  licensePlan: string | null;
+  baseSeatLimit: number | null;
   variants: VariantItem[];
   files: FileItem[];
 }
@@ -184,6 +187,9 @@ export function DashboardWorkspace(props: {
     "one_time" | "subscription" | "pwyw"
   >("one_time");
   const [prodLicense, setProdLicense] = useState(true);
+  const [prodExternalId, setProdExternalId] = useState("");
+  const [prodLicensePlan, setProdLicensePlan] = useState("");
+  const [prodSeatLimit, setProdSeatLimit] = useState("");
 
   // Manage existing product (edit / variants / files)
   const [managingProductId, setManagingProductId] = useState<string | null>(
@@ -195,6 +201,9 @@ export function DashboardWorkspace(props: {
   const [editCoverUrl, setEditCoverUrl] = useState("");
   const [editPrice, setEditPrice] = useState("");
   const [editDeliveryContent, setEditDeliveryContent] = useState("");
+  const [editExternalId, setEditExternalId] = useState("");
+  const [editLicensePlan, setEditLicensePlan] = useState("");
+  const [editSeatLimit, setEditSeatLimit] = useState("");
   const [variantName, setVariantName] = useState("");
   const [variantPrice, setVariantPrice] = useState("149.00");
   const [uploadingFile, setUploadingFile] = useState(false);
@@ -306,6 +315,32 @@ export function DashboardWorkspace(props: {
     setEditCoverUrl(p.coverUrl ?? "");
     setEditPrice((p.basePriceCents / 100).toFixed(2));
     setEditDeliveryContent(p.deliveryContent);
+    setEditExternalId(p.externalProductId ?? "");
+    setEditLicensePlan(p.licensePlan ?? "");
+    setEditSeatLimit(p.baseSeatLimit !== null ? String(p.baseSeatLimit) : "");
+  }
+
+  function applyQuetzalMailPreset(plan: "pro" | "team") {
+    setProdLicense(true);
+    setProdCategory("QuetzalMail");
+    setProdLicensePlan(plan);
+    if (plan === "pro") {
+      setProdName("QuetzalMail Pro");
+      setProdSlug("quetzalmail-pro");
+      setProdDescription(
+        "Licencia QuetzalMail Pro: marca personalizada, reenvío de correos y hasta 8 cuentas.",
+      );
+      setProdExternalId("ebafa58f-af9f-4b8a-a48d-6cfd44dd2053");
+      setProdSeatLimit("8");
+    } else {
+      setProdName("QuetzalMail Team");
+      setProdSlug("quetzalmail-team");
+      setProdDescription(
+        "Licencia QuetzalMail Team: cuentas ilimitadas, buzones compartidos y co-anfitriones de reservas.",
+      );
+      setProdExternalId("6e42b54c-3221-4f8f-93a7-bab494f9e224");
+      setProdSeatLimit("");
+    }
   }
 
   async function handleLogout() {
@@ -368,6 +403,9 @@ export function DashboardWorkspace(props: {
         currency: prodCurrency,
         pricingModel: prodModel,
         licenseEnabled: prodLicense,
+        externalProductId: prodExternalId.trim() || null,
+        licensePlan: prodLicensePlan.trim() || null,
+        baseSeatLimit: prodSeatLimit ? Number(prodSeatLimit) : null,
       }),
     });
     const data = (await res.json()) as { error?: string };
@@ -380,6 +418,9 @@ export function DashboardWorkspace(props: {
     setProdDescription("");
     setProdCoverUrl("");
     setProdDeliveryContent("");
+    setProdExternalId("");
+    setProdLicensePlan("");
+    setProdSeatLimit("");
     setFeedback("Producto creado y publicado.");
     router.refresh();
   }
@@ -399,6 +440,9 @@ export function DashboardWorkspace(props: {
         coverUrl: editCoverUrl || null,
         basePriceCents: Math.round(Number(editPrice) * 100),
         deliveryContent: editDeliveryContent,
+        externalProductId: editExternalId.trim() || null,
+        licensePlan: editLicensePlan.trim() || null,
+        baseSeatLimit: editSeatLimit ? Number(editSeatLimit) : null,
       }),
     });
     const data = (await res.json()) as { error?: string };
@@ -977,7 +1021,25 @@ export function DashboardWorkspace(props: {
                 onSubmit={handleCreateProduct}
                 className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
               >
-                <h2 className="text-lg font-bold">Nuevo producto</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold">Nuevo producto</h2>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => applyQuetzalMailPreset("pro")}
+                      className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                    >
+                      + Plantilla QuetzalMail Pro
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyQuetzalMailPreset("team")}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      + QuetzalMail Team
+                    </button>
+                  </div>
+                </div>
                 <div>
                   <label className="block text-sm font-medium">Nombre</label>
                   <input
@@ -1103,6 +1165,45 @@ export function DashboardWorkspace(props: {
                   />
                   Generar llave de licencia automáticamente al pagarse
                 </label>
+                {prodLicense && (
+                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3">
+                    <div className="col-span-3 sm:col-span-1">
+                      <label className="block text-[11px] font-semibold text-slate-600">
+                        Plan (ej. pro / team)
+                      </label>
+                      <input
+                        value={prodLicensePlan}
+                        onChange={(e) => setProdLicensePlan(e.target.value)}
+                        placeholder="pro"
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                      />
+                    </div>
+                    <div className="col-span-3 sm:col-span-1">
+                      <label className="block text-[11px] font-semibold text-slate-600">
+                        Asientos (vacío = ∞)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={prodSeatLimit}
+                        onChange={(e) => setProdSeatLimit(e.target.value)}
+                        placeholder="8"
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div className="col-span-3">
+                      <label className="block text-[11px] font-semibold text-slate-600">
+                        External Product ID (para QuetzalMail u otra app)
+                      </label>
+                      <input
+                        value={prodExternalId}
+                        onChange={(e) => setProdExternalId(e.target.value)}
+                        placeholder="ebafa58f-af9f-4b8a-a48d-6cfd44dd2053"
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
                 <button
                   type="submit"
                   className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
@@ -1208,6 +1309,28 @@ export function DashboardWorkspace(props: {
                       onChange={(e) => setEditDeliveryContent(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                       placeholder="Contenido de entrega post-compra"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        value={editLicensePlan}
+                        onChange={(e) => setEditLicensePlan(e.target.value)}
+                        className="rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
+                        placeholder="Plan (pro / team)"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        value={editSeatLimit}
+                        onChange={(e) => setEditSeatLimit(e.target.value)}
+                        className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        placeholder="Asientos (∞)"
+                      />
+                    </div>
+                    <input
+                      value={editExternalId}
+                      onChange={(e) => setEditExternalId(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
+                      placeholder="External Product ID (QuetzalMail)"
                     />
                     <button
                       type="submit"

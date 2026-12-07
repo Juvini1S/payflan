@@ -354,6 +354,14 @@ test("dLocal Go and NOWPayments verify HMAC-SHA256 and canonical HMAC-SHA512 web
   );
 });
 
+test("SHA-256 licenseKeyHash matches QuetzalMail 64-char hex format", async () => {
+  const key = "PAY-ABCD-EFGH-JKLM-2345";
+  const hash = await sha256Hex(key);
+  assert.equal(hash.length, 64);
+  assert.match(hash, /^[0-9a-f]{64}$/);
+  assert.equal(hash, await sha256Hex(key));
+});
+
 test("Gateway registry exposes all 14 implemented adapters across Waves 1, 2, and 3", () => {
   const implemented = listImplementedGateways().map((g) => g.id);
   assert.deepEqual(implemented.sort(), [

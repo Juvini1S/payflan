@@ -117,6 +117,9 @@ export const products = sqliteTable(
     licenseEnabled: integer("license_enabled", { mode: "boolean" })
       .notNull()
       .default(false),
+    externalProductId: text("external_product_id"),
+    licensePlan: text("license_plan"),
+    licenseFeaturesJson: text("license_features_json").notNull().default("[]"),
     baseSeatLimit: integer("base_seat_limit"),
     allowExtraSeats: integer("allow_extra_seats", { mode: "boolean" })
       .notNull()
@@ -344,6 +347,7 @@ export const productLicenses = sqliteTable(
       .notNull()
       .references(() => customers.id, { onDelete: "cascade" }),
     licenseKey: text("license_key").notNull().unique(),
+    licenseKeyHash: text("license_key_hash"),
     status: text("status").notNull().default("active"), // active | revoked | expired
     seatLimit: integer("seat_limit"),
     expiresAt: text("expires_at"),

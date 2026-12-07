@@ -1,8 +1,13 @@
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { orders, productLicenses } from "@/db/schema";
+import {
+  orders,
+  productLicenses,
+  subscriptions,
+} from "@/db/schema";
 import { formatMoney } from "@/lib/pricing";
+import { CancelSubscriptionButton } from "@/components/CancelSubscriptionButton";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +20,7 @@ export default async function CustomerPortalPage(props: {
 
   let matchedOrders: Array<typeof orders.$inferSelect> = [];
   let matchedLicenses: Array<typeof productLicenses.$inferSelect> = [];
+  let matchedSubscriptions: Array<typeof subscriptions.$inferSelect> = [];
 
   if (email && orderNumber) {
     const db = await getDb();
@@ -28,9 +34,15 @@ export default async function CustomerPortalPage(props: {
         limit: 20,
       });
       if (order.customerId) {
-        matchedLicenses = await db.query.productLicenses.findMany({
-          where: eq(productLicenses.customerId, order.customerId),
-        });
+        [matchedLicenses, matchedSubscriptions] = await Promise.all([
+          db.query.productLicenses.findMany({
+            where: eq(productLicenses.customerId, order.customerId),
+          }),
+          db.query.subscriptions.findMany({
+            where: eq(subscriptions.customerId, order.customerId),
+            orderBy: [desc(subscriptions.createdAt)],
+          }),
+        ]);
       }
     }
   }
@@ -39,13 +51,13 @@ export default async function CustomerPortalPage(props: {
     <div className="min-h-screen bg-slate-50 px-6 py-12">
       <div className="mx-auto max-w-2xl space-y-6">
         <Link href="/" className="text-sm font-semibold text-teal-700">
-          ← Volver a Payments
+          ← Volver a la tienda
         </Link>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
           <h1 className="text-2xl font-bold text-slate-900">Portal de Clientes</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Ingresa tu correo y número de orden para consultar tus compras y licencias.
+            Ingresa tu correo y número de orden para consultar tus compras, descargas, licencias y suscripciones.
           </p>
 
           <form method="GET" className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -76,7 +88,7 @@ export default async function CustomerPortalPage(props: {
 
         {matchedOrders.length > 0 && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="font-bold text-slate-900">Tus órdenes</h2>
+            <h2 className="font-bold text-slate-900">Tus órdenes y descargas</h2>
             <div className="mt-3 space-y-2">
               {matchedOrders.map((o) => (
                 <Link
@@ -99,19 +111,52 @@ export default async function CustomerPortalPage(props: {
 
         {matchedLicenses.length > 0 && (
           <div className="rounded-2xl border border-teal-200 bg-white p-6 shadow-sm">
-            <h2 className="font-bold text-slate-900">Tus licencias activas</h2>
+            <h2 className="font-bold text-slate-900">Tus licencias</h2>
             <div className="mt-3 space-y-2">
               {matchedLicenses.map((lic) => (
                 <div
                   key={lic.id}
                   className="flex items-center justify-between rounded-xl bg-teal-50 px-4 py-3 text-sm"
                 >
-                  <span className="font-mono font-bold text-teal-950">
+                  <span className="select-all font-mono font-bold text-teal-950">
                     {lic.licenseKey}
                   </span>
                   <span className="text-xs text-teal-800">
                     Asientos: {lic.seatLimit ?? "Ilimitados"} · {lic.status}
                   </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {matchedSubscriptions.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="font-bold text-slate-900">Tus suscripciones</h2>
+            <div className="mt-3 space-y-3">
+              {matchedSubscriptions.map((sub) => (
+                <div
+                  key={sub.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm"
+                >
+                  <div>
+                    <p className="font-semibold text-slate-900">
+                      Suscripción ({sub.gatewayProvider})
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Estado: <strong>{sub.status}</strong>
+                      {sub.currentPeriodEnd
+                        ? ` · Renueva: ${new Date(sub.currentPeriodEnd).toLocaleDateString("es-GT")}`
+                        : ""}
+                    </p>
+                  </div>
+                  {sub.status !== "cancelled" && sub.status !== "expired" && (
+                    <CancelSubscriptionButton
+                      subscriptionId={sub.id}
+                      email={email}
+                      orderNumber={orderNumber}
+                    />
+                  )}
                 </div>
               ))}
             </div>

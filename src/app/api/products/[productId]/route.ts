@@ -16,6 +16,9 @@ const updateProductSchema = z.object({
   currency: z.string().length(3).optional(),
   deliveryContent: z.string().max(10000).optional(),
   licenseEnabled: z.boolean().optional(),
+  externalProductId: z.string().max(128).nullable().optional().or(z.literal("")),
+  licensePlan: z.string().max(40).nullable().optional().or(z.literal("")),
+  licenseFeatures: z.array(z.string()).optional(),
   baseSeatLimit: z.number().int().min(1).nullable().optional(),
   allowExtraSeats: z.boolean().optional(),
   extraSeatPriceCents: z.number().int().min(0).optional(),
@@ -81,6 +84,15 @@ export async function PATCH(
           : {}),
         ...(body.licenseEnabled !== undefined
           ? { licenseEnabled: body.licenseEnabled }
+          : {}),
+        ...(body.externalProductId !== undefined
+          ? { externalProductId: body.externalProductId || null }
+          : {}),
+        ...(body.licensePlan !== undefined
+          ? { licensePlan: body.licensePlan || null }
+          : {}),
+        ...(body.licenseFeatures !== undefined
+          ? { licenseFeaturesJson: JSON.stringify(body.licenseFeatures) }
           : {}),
         ...(body.baseSeatLimit !== undefined
           ? { baseSeatLimit: body.baseSeatLimit }

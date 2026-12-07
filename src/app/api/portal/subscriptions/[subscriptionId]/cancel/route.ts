@@ -1,0 +1,99 @@
+import { NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { customers, orders, subscriptions } from "@/db/schema";
+import type { GatewayMode, GatewayProviderId } from "@/gateways/types";
+import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
+import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
+
+const cancelSchema = z.object({
+  email: z.string().email(),
+  orderNumber: z.string().min(3),
+});
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ subscriptionId: string }> },
+) {
+  try {
+    const { subscriptionId } = await context.params;
+    const body = cancelSchema.parse(await request.json());
+    const db = await getDb();
+
+    const sub = await db.query.subscriptions.findFirst({
+      where: eq(subscriptions.id, subscriptionId),
+    });
+    if (!sub) {
+      return NextResponse.json(
+        { error: "Subscription not found." },
+        { status: 404 },
+      );
+    }
+
+    // Verify customer ownership using email + valid order number
+    const normalizedEmail = body.email.trim().toLowerCase();
+    const customer = await db.query.customers.findFirst({
+      where: and(
+        eq(customers.id, sub.customerId),
+        eq(customers.email, normalizedEmail),
+      ),
+    });
+    const order = await db.query.orders.findFirst({
+      where: and(
+        eq(orders.orderNumber, body.orderNumber.trim().toUpperCase()),
+        eq(orders.customerEmail, normalizedEmail),
+      ),
+    });
+    if (!customer || !order) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    }
+
+    if (sub.status === "cancelled") {
+      return NextResponse.json({ ok: true, status: "cancelled" });
+    }
+
+    // Cancel upstream at Stripe / PayPal if supported
+    if (sub.gatewaySubscriptionId) {
+      try {
+        const { adapter, context: gwCtx } = await loadStoreGatewayRuntime(
+          sub.storeId,
+          sub.gatewayProvider as GatewayProviderId,
+          sub.gatewayMode as GatewayMode,
+        );
+        if (adapter.cancelSubscription) {
+          await adapter.cancelSubscription(
+            { gatewaySubscriptionId: sub.gatewaySubscriptionId },
+            gwCtx,
+          );
+        }
+      } catch (err) {
+        console.error("[Portal Cancel Subscription] Upstream cancel error:", err);
+      }
+    }
+
+    const now = new Date().toISOString();
+    await db
+      .update(subscriptions)
+      .set({
+        status: "cancelled",
+        cancelledAt: now,
+        cancelledBy: "customer_portal",
+        updatedAt: now,
+      })
+      .where(eq(subscriptions.id, sub.id));
+
+    await dispatchStoreWebhooks(sub.storeId, "subscription.cancelled", {
+      subscriptionId: sub.id,
+      gatewaySubscriptionId: sub.gatewaySubscriptionId,
+      customerEmail: normalizedEmail,
+      cancelledBy: "customer_portal",
+    });
+
+    return NextResponse.json({ ok: true, status: "cancelled" });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Could not cancel subscription.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
