@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { gatewayConfigs, products, productVariants } from "@/db/schema";
+import { gatewayConfigs, products, productVariants, stores } from "@/db/schema";
 import { decryptWithSecret } from "@/lib/crypto";
 import { getEnv } from "@/lib/env";
 import { resolveStoreForRequest } from "@/lib/store-resolver";
@@ -18,21 +18,43 @@ export default async function BuyProductPage(props: {
   const search = await props.searchParams;
   const reqHeaders = await headers();
 
-  const store = await resolveStoreForRequest({
+  const db = await getDb();
+  let resolvedStore = await resolveStoreForRequest({
     host: reqHeaders.get("host"),
     storeSlug: search.store,
   });
-  if (!store) notFound();
 
-  const db = await getDb();
-  const product = await db.query.products.findFirst({
-    where: and(
-      eq(products.storeId, store.id),
-      eq(products.slug, slug.toLowerCase()),
-      eq(products.status, "published"),
-    ),
-  });
-  if (!product) notFound();
+  let product = resolvedStore
+    ? await db.query.products.findFirst({
+        where: and(
+          eq(products.storeId, resolvedStore.id),
+          eq(products.slug, slug.toLowerCase()),
+          eq(products.status, "published"),
+        ),
+      })
+    : undefined;
+
+  // Fallback for direct /buy/<slug> links when the product belongs to a secondary store
+  if (!product && !search.store) {
+    const anyStoreProduct = await db.query.products.findFirst({
+      where: and(
+        eq(products.slug, slug.toLowerCase()),
+        eq(products.status, "published"),
+      ),
+    });
+    if (anyStoreProduct) {
+      const ownerStore = await db.query.stores.findFirst({
+        where: eq(stores.id, anyStoreProduct.storeId),
+      });
+      if (ownerStore) {
+        product = anyStoreProduct;
+        resolvedStore = ownerStore;
+      }
+    }
+  }
+
+  if (!resolvedStore || !product) notFound();
+  const store = resolvedStore;
 
   const [variants, gateways] = await Promise.all([
     db.query.productVariants.findMany({

@@ -131,8 +131,33 @@ async function routeRequest(request, env) {
     const paymentsBase = String(
       env.PAYMENTS_APP_URL || "https://pagos.dennis.gt",
     ).replace(/\/+$/, "");
+
+    if (path === "/buy") {
+      const planParam = String(url.searchParams.get("plan") || "")
+        .trim()
+        .toLowerCase();
+      const storeQuery = env.PAYMENTS_STORE_SLUG
+        ? `?store=${encodeURIComponent(String(env.PAYMENTS_STORE_SLUG).trim())}`
+        : "";
+      if (planParam === "team") {
+        const target =
+          String(env.PAYMENTS_TEAM_URL || "").trim() ||
+          `${paymentsBase}/buy/quetzalmail-team${storeQuery}`;
+        return Response.redirect(target, 302);
+      }
+      if (planParam === "pro") {
+        const target =
+          String(env.PAYMENTS_PRO_URL || "").trim() ||
+          `${paymentsBase}/buy/quetzalmail-pro${storeQuery}`;
+        return Response.redirect(target, 302);
+      }
+      const fallbackStore = env.PAYMENTS_STORE_SLUG
+        ? `${paymentsBase}/store/${encodeURIComponent(String(env.PAYMENTS_STORE_SLUG).trim())}`
+        : `${paymentsBase}/`;
+      return Response.redirect(fallbackStore, 302);
+    }
+
     const redirectMap = {
-      "/buy": `${paymentsBase}/`,
       "/recover": `${paymentsBase}/portal#recover`,
       "/success": `${paymentsBase}/portal`,
       "/terms": `${paymentsBase}/terms`,
