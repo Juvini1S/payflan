@@ -28,6 +28,8 @@
 const BRAND = {
   name: "QuetzalMail",
   serviceName: "quetzalmail-licenses",
+  licensesHost: "licenses.dennis.gt",
+  logoPngUrl: "https://quetzalmail.dennis.gt/assets/quetzalmail-isotipo.png?v=2",
   supportEmail: "support@dennis.gt",
   defaultFromEmail: "QuetzalMail <noreply@dennis.gt>",
 };
@@ -439,6 +441,8 @@ async function handlePaymentsWebhook(request, env) {
       if (String(env.SEND_CUSTOMER_EMAIL || "true").toLowerCase() !== "false" && customerEmail) {
         await sendLicenseEmail(env, {
           to: customerEmail,
+          customerName: String(data.customerName || "").trim(),
+          orderNumber: String(data.orderNumber || "").trim(),
           licenseKey,
           plan,
           seatLimit,
@@ -644,6 +648,8 @@ async function handlePaymentsWebhook(request, env) {
           ) {
             await sendLicenseEmail(env, {
               to: customerEmail,
+              customerName: String(data.customerName || "").trim(),
+              orderNumber: String(data.orderNumber || "").trim(),
               licenseKey,
               plan,
               seatLimit,
@@ -733,9 +739,10 @@ async function handlePaymentsWebhook(request, env) {
       const targetEmail = String(data.customerEmail || "")
         .trim()
         .toLowerCase();
+      const customerName = String(data.customerName || "").trim();
       if (targetEmail) {
         const d1Rows = await env.DB.prepare(
-          `SELECT license_key, plan, seat_limit, expires_at, order_id
+          `SELECT license_key, plan, seat_limit, billing_mode, expires_at, order_id
            FROM licenses
            WHERE LOWER(TRIM(customer_email)) = ?
              AND status = 'active'
@@ -749,9 +756,11 @@ async function handlePaymentsWebhook(request, env) {
         for (const item of Array.isArray(data.licenses) ? data.licenses : []) {
           if (item && item.licenseKey) {
             byKey.set(String(item.licenseKey).trim().toUpperCase(), {
+              plan: String(item.licensePlan || "").toLowerCase() === "team" ? "team" : "pro",
               productName: item.productName || BRAND.name,
               licenseKey: String(item.licenseKey).trim(),
               orderNumber: item.orderNumber || "",
+              billingMode: item.billingMode || (item.expiresAt ? "monthly" : "lifetime"),
               seatLimit: item.seatLimit ?? null,
               expiresAt: item.expiresAt ?? null,
             });
@@ -761,9 +770,11 @@ async function handlePaymentsWebhook(request, env) {
           const k = String(row.license_key || "").trim().toUpperCase();
           if (k && !byKey.has(k)) {
             byKey.set(k, {
-              productName: `${BRAND.name} ${String(row.plan || "pro").toUpperCase()}`,
+              plan: row.plan === "team" ? "team" : "pro",
+              productName: `${BRAND.name} ${row.plan === "team" ? "Team" : "Pro"}`,
               licenseKey: String(row.license_key).trim(),
               orderNumber: row.order_id || "",
+              billingMode: row.billing_mode || (row.expires_at ? "monthly" : "lifetime"),
               seatLimit: row.seat_limit ?? null,
               expiresAt: row.expires_at ?? null,
             });
@@ -772,8 +783,25 @@ async function handlePaymentsWebhook(request, env) {
 
         const merged = Array.from(byKey.values());
         if (merged.length > 0) {
-          await sendRecoveryEmail(env, { to: targetEmail, licenses: merged });
+          await sendRecoveryEmail(env, {
+            to: targetEmail,
+            customerName,
+            licenses: merged,
+          });
         }
+      }
+    } else if (eventType === "auth.password_reset_requested") {
+      const targetEmail = String(data.email || "").trim().toLowerCase();
+      const resetUrl = String(data.resetUrl || "").trim();
+      const userName = String(data.name || "").trim();
+      const appName = String(data.appName || BRAND.name).trim();
+      if (targetEmail && resetUrl) {
+        await sendPasswordResetEmail(env, {
+          to: targetEmail,
+          name: userName,
+          resetUrl,
+          appName,
+        });
       }
     }
   } catch (err) {
@@ -1692,35 +1720,163 @@ async function notifyAdmin(env, { emoji, title, lines }) {
   return Promise.allSettled(tasks);
 }
 
+function formatEmailDate(isoStr) {
+  if (!isoStr) return "Vitalicia (sin vencimiento)";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 10);
+  const monthsEs = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  return `${d.getUTCDate()} ${monthsEs[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+function buildEmailHeaderBrandHtml(brandName = BRAND.name) {
+  return `
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td valign="middle" style="padding-right:10px;">
+          <img src="${escapeHtml(BRAND.logoPngUrl)}" alt="" width="26" height="26" style="display:block;border:0;border-radius:6px;" />
+        </td>
+        <td valign="middle" style="font-size:18px;font-weight:800;letter-spacing:-0.02em;color:#09090b;">
+          ${brandName === "QuetzalMail" ? `Quetzal<span style="font-weight:400;color:#52525b;">Mail</span>` : escapeHtml(brandName)}
+        </td>
+      </tr>
+    </table>`;
+}
+
 async function sendLicenseEmail(
   env,
-  { to, licenseKey, plan, seatLimit, billingMode = "lifetime", expiresAt = null },
+  {
+    to,
+    customerName = "",
+    orderNumber = "",
+    licenseKey,
+    plan,
+    seatLimit,
+    billingMode = "lifetime",
+    expiresAt = null,
+  },
 ) {
   if (!env.RESEND_API_KEY || !to) return { ok: false, skipped: true };
   const fromAddress = env.LICENSE_FROM_EMAIL || BRAND.defaultFromEmail;
   const planName = plan === "team" ? "Team" : "Pro";
   const seatsText = plan === "team" ? "Ilimitadas" : `${seatLimit} cuentas`;
-  const cycleText =
-    billingMode === "yearly"
-      ? "Anual"
-      : billingMode === "monthly"
-        ? "Mensual"
-        : "Vitalicia";
-  const validityText = expiresAt ? expiresAt.slice(0, 10) : "Sin vencimiento (Vitalicia)";
+  const modeMap = {
+    monthly: "Mensual",
+    yearly: "Anual",
+    lifetime: "Vitalicia",
+    manual: "Manual",
+  };
+  const modeText = modeMap[billingMode] || billingMode || "Estándar";
+  const expiresText = formatEmailDate(expiresAt);
+  const support = escapeHtml(BRAND.supportEmail);
+  const greeting = customerName ? `Hola ${escapeHtml(customerName)}, gracias por tu compra.` : "Gracias por tu compra.";
 
-  const htmlBody = `
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;color:#0f172a;line-height:1.6;">
-      <h2 style="margin-bottom:6px;">¡Tu licencia de ${escapeHtml(BRAND.name)} ${escapeHtml(planName)} está lista!</h2>
-      <p style="color:#475569;margin-top:0;">Plan: <strong>${escapeHtml(planName)} (${escapeHtml(cycleText)})</strong> · Cuentas: <strong>${escapeHtml(seatsText)}</strong></p>
-      <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:16px;margin:18px 0;">
-        <p style="margin:0 0 4px;font-size:12px;text-transform:uppercase;color:#115e59;font-weight:700;">Clave de licencia</p>
-        <p style="margin:0;font-family:monospace;font-size:17px;font-weight:700;color:#134e4a;word-break:break-all;">${escapeHtml(licenseKey)}</p>
-      </div>
-      <p style="font-size:13px;color:#475569;">Vigencia: <strong>${escapeHtml(validityText)}</strong></p>
-      <p style="font-size:13px;color:#475569;">Para activarla, entra a tu panel de ${escapeHtml(BRAND.name)} → <strong>Settings → Licenses</strong> y pega tu clave.</p>
-      <p style="font-size:12px;color:#64748b;margin-top:20px;">Soporte: ${escapeHtml(BRAND.supportEmail)}</p>
-    </div>
-  `.trim();
+  const htmlBody = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tu licencia de ${escapeHtml(BRAND.name)} ${escapeHtml(planName)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:36px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="padding:26px 32px 20px;border-bottom:1px solid #f4f4f5;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td>${buildEmailHeaderBrandHtml()}</td>
+                  <td align="right">
+                    <span style="display:inline-block;background-color:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;">
+                      &#10003; Pago confirmado
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px 32px;">
+              <h1 style="margin:0 0 8px;font-size:22px;font-weight:800;letter-spacing:-0.02em;color:#09090b;">
+                Tu licencia está lista
+              </h1>
+              <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#52525b;">
+                ${greeting} Usa la siguiente clave para desbloquear todas las funciones de <strong>${escapeHtml(BRAND.name)} ${escapeHtml(planName)}</strong> en tu servidor.
+              </p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #10b981;border-radius:12px;margin-bottom:24px;">
+                <tr>
+                  <td align="center" style="padding:18px 16px;">
+                    <div style="font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#047857;margin-bottom:8px;">
+                      Clave de licencia
+                    </div>
+                    <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:16px;font-weight:700;letter-spacing:0.06em;color:#0f172a;word-break:break-all;">
+                      ${escapeHtml(licenseKey)}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:24px;font-size:14px;">
+                <tr>
+                  <td style="padding:10px 0;color:#52525b;border-bottom:1px solid #f4f4f5;">Plan</td>
+                  <td align="right" style="padding:10px 0;font-weight:700;color:#09090b;border-bottom:1px solid #f4f4f5;">${escapeHtml(BRAND.name)} ${escapeHtml(planName)}</td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 0;color:#52525b;border-bottom:1px solid #f4f4f5;">Cuentas incluidas</td>
+                  <td align="right" style="padding:10px 0;font-weight:600;color:#09090b;border-bottom:1px solid #f4f4f5;">${escapeHtml(seatsText)}</td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 0;color:#52525b;border-bottom:1px solid #f4f4f5;">Modalidad</td>
+                  <td align="right" style="padding:10px 0;font-weight:600;color:#09090b;border-bottom:1px solid #f4f4f5;">${escapeHtml(modeText)}</td>
+                </tr>
+                ${orderNumber ? `<tr>
+                  <td style="padding:10px 0;color:#52525b;border-bottom:1px solid #f4f4f5;">Orden</td>
+                  <td align="right" style="padding:10px 0;font-weight:600;font-family:monospace;color:#09090b;border-bottom:1px solid #f4f4f5;">${escapeHtml(orderNumber)}</td>
+                </tr>` : ""}
+                <tr>
+                  <td style="padding:10px 0;color:#52525b;">Vigencia</td>
+                  <td align="right" style="padding:10px 0;font-weight:600;color:#09090b;">${escapeHtml(expiresText)}</td>
+                </tr>
+              </table>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#fafafa;border:1px solid #e4e4e7;border-radius:12px;">
+                <tr>
+                  <td style="padding:18px 20px;">
+                    <div style="font-size:13px;font-weight:700;color:#09090b;margin-bottom:12px;">
+                      Cómo activar tu licencia
+                    </div>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:13px;line-height:1.6;color:#52525b;">
+                      <tr>
+                        <td width="22" valign="top" style="font-weight:700;color:#047857;padding-bottom:6px;">1.</td>
+                        <td style="padding-bottom:6px;">Abre tu instancia de ${escapeHtml(BRAND.name)} y entra a <strong style="color:#18181b;">Settings &rarr; Licenses</strong>.</td>
+                      </tr>
+                      <tr>
+                        <td width="22" valign="top" style="font-weight:700;color:#047857;padding-bottom:6px;">2.</td>
+                        <td style="padding-bottom:6px;">Selecciona el plan <strong style="color:#18181b;">${escapeHtml(planName)}</strong>.</td>
+                      </tr>
+                      <tr>
+                        <td width="22" valign="top" style="font-weight:700;color:#047857;">3.</td>
+                        <td>Pega tu clave y haz clic en <strong style="color:#18181b;">Activate</strong>.</td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+          <tr>
+            <td align="center" style="padding:18px 16px 0;font-size:12px;line-height:1.5;color:#52525b;">
+              Guarda este correo como respaldo de tu licencia. ¿Necesitas ayuda? Escribe a <a href="mailto:${support}" style="color:#047857;">${support}</a>.<br />
+              ${escapeHtml(BRAND.name)} &middot; ${escapeHtml(BRAND.licensesHost)}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -1733,48 +1889,111 @@ async function sendLicenseEmail(
       to: [to],
       subject: `Tu licencia de ${BRAND.name} ${planName}`,
       html: htmlBody,
-      text: `Tu licencia de ${BRAND.name} ${planName} (${cycleText}, ${seatsText}) está activa:\n\n${licenseKey}\n\nVigencia: ${validityText}\nActívala en Settings -> Licenses.\nSoporte: ${BRAND.supportEmail}`,
+      text: `Tu licencia de ${BRAND.name} ${planName} está lista\n\nClave: ${licenseKey}\nPlan: ${BRAND.name} ${planName}\nCuentas incluidas: ${seatsText}\nModalidad: ${modeText}\n${orderNumber ? `Orden: ${orderNumber}\n` : ""}Vigencia: ${expiresText}\n\nCómo activar tu licencia:\n1. Abre tu instancia de ${BRAND.name} y entra a Settings -> Licenses.\n2. Selecciona el plan ${planName}.\n3. Pega tu clave y haz clic en Activate.\n\nSoporte: ${BRAND.supportEmail}`,
     }),
   });
   return { ok: res.ok, status: res.status };
 }
 
-async function sendRecoveryEmail(env, { to, licenses }) {
+async function sendRecoveryEmail(env, { to, customerName = "", licenses }) {
   if (!env.RESEND_API_KEY || !to || !licenses || licenses.length === 0) {
     return { ok: false, skipped: true };
   }
   const fromAddress = env.LICENSE_FROM_EMAIL || BRAND.defaultFromEmail;
-  const rowsHtml = licenses
-    .map(
-      (lic) => `
-      <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:14px;margin:12px 0;">
-        <p style="margin:0 0 4px;font-size:13px;font-weight:700;color:#0f172a;">
-          ${escapeHtml(lic.productName || BRAND.name)}${lic.orderNumber ? ` <span style="color:#64748b;font-weight:400;">(${escapeHtml(lic.orderNumber)})</span>` : ""}
-        </p>
-        <p style="margin:0 0 6px;font-family:monospace;font-size:15px;font-weight:700;color:#134e4a;word-break:break-all;">
-          ${escapeHtml(lic.licenseKey)}
-        </p>
-        <p style="margin:0;font-size:12px;color:#475569;">
-          Cuentas: ${lic.seatLimit === null ? "Ilimitadas" : escapeHtml(String(lic.seatLimit))} ·
-          Vigencia: ${lic.expiresAt ? escapeHtml(String(lic.expiresAt).slice(0, 10)) : "Vitalicia"}
-        </p>
-      </div>`,
-    )
+  const modeMap = {
+    monthly: "Mensual",
+    yearly: "Anual",
+    lifetime: "Vitalicia",
+    manual: "Manual",
+  };
+  const support = escapeHtml(BRAND.supportEmail);
+  const greeting = customerName ? `Hola ${escapeHtml(customerName)}, recibimos` : "Recibimos";
+
+  const cardsHtml = licenses
+    .map((lic) => {
+      const planName = lic.plan === "team" ? "Team" : "Pro";
+      const seatsText =
+        lic.seatLimit === null || lic.plan === "team"
+          ? "Ilimitadas"
+          : `${lic.seatLimit} cuentas`;
+      const modeText = modeMap[lic.billingMode] || (lic.expiresAt ? "Mensual" : "Vitalicia");
+      const expiresText = formatEmailDate(lic.expiresAt);
+      const titleText = lic.productName || `${BRAND.name} ${planName}`;
+
+      return `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:16px;">
+        <tr>
+          <td style="padding:16px 18px;">
+            <div style="font-size:12px;font-weight:700;color:#09090b;margin-bottom:6px;">
+              ${escapeHtml(titleText)} &middot; ${escapeHtml(seatsText)} &middot; ${escapeHtml(modeText)}
+            </div>
+            <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:15px;font-weight:700;letter-spacing:0.05em;color:#0f172a;word-break:break-all;margin-bottom:6px;">
+              ${escapeHtml(lic.licenseKey)}
+            </div>
+            <div style="font-size:12px;color:#475569;">
+              Vigencia: ${escapeHtml(expiresText)}${lic.orderNumber ? ` &middot; Orden: <strong style="font-family:monospace;">${escapeHtml(lic.orderNumber)}</strong>` : ""}
+            </div>
+          </td>
+        </tr>
+      </table>`;
+    })
     .join("");
+
+  const htmlBody = `<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /></head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:36px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="padding:26px 32px 20px;border-bottom:1px solid #f4f4f5;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td>${buildEmailHeaderBrandHtml()}</td>
+                  <td align="right">
+                    <span style="display:inline-block;background-color:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;">
+                      Recuperación de licencia
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px 24px;">
+              <h1 style="margin:0 0 8px;font-size:21px;font-weight:800;color:#09090b;">
+                Tus licencias activas
+              </h1>
+              <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#52525b;">
+                ${greeting} una solicitud para reenviar las licencias activas asociadas a este correo. Pega tu clave en <strong>Settings &rarr; Licenses</strong> dentro de tu instancia de ${escapeHtml(BRAND.name)}.
+              </p>
+              ${cardsHtml}
+              <p style="margin:6px 0 0;font-size:12px;color:#52525b;">
+                Si no solicitaste este correo, puedes ignorarlo sin problema.
+              </p>
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+          <tr>
+            <td align="center" style="padding:18px 16px 0;font-size:12px;line-height:1.5;color:#52525b;">
+              ¿Necesitas ayuda? Escribe a <a href="mailto:${support}" style="color:#047857;">${support}</a>.<br />
+              ${escapeHtml(BRAND.name)} &middot; ${escapeHtml(BRAND.licensesHost)}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 
   const textLines = licenses.map(
     (lic) =>
-      `- ${lic.productName || BRAND.name}: ${lic.licenseKey} (Cuentas: ${lic.seatLimit === null ? "Ilimitadas" : lic.seatLimit}, Vigencia: ${lic.expiresAt ? String(lic.expiresAt).slice(0, 10) : "Vitalicia"})`,
+      `- ${lic.productName || BRAND.name}: ${lic.licenseKey}${lic.orderNumber ? ` | Orden: ${lic.orderNumber}` : ""} | Vigencia: ${formatEmailDate(lic.expiresAt)}`,
   );
-
-  const htmlBody = `
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:580px;margin:0 auto;color:#0f172a;line-height:1.6;">
-      <h2 style="margin-bottom:6px;">Recuperación de licencias</h2>
-      <p style="color:#475569;margin-top:0;">Aquí tienes las licencias activas asociadas a <strong>${escapeHtml(to)}</strong>:</p>
-      ${rowsHtml}
-      <p style="font-size:12px;color:#64748b;margin-top:20px;">Soporte: ${escapeHtml(BRAND.supportEmail)}</p>
-    </div>
-  `.trim();
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -1785,9 +2004,88 @@ async function sendRecoveryEmail(env, { to, licenses }) {
     body: JSON.stringify({
       from: fromAddress,
       to: [to],
-      subject: `Tus licencias activas (${licenses.length}) — ${BRAND.name}`,
+      subject: `Tus licencias activas de ${BRAND.name}`,
       html: htmlBody,
-      text: `Tus licencias activas asociadas a ${to}:\n\n${textLines.join("\n")}\n\nSoporte: ${BRAND.supportEmail}`,
+      text: `Tus licencias activas de ${BRAND.name}:\n\n${textLines.join("\n")}\n\nActívala en Settings -> Licenses.\nSoporte: ${BRAND.supportEmail}`,
+    }),
+  });
+  return { ok: res.ok, status: res.status };
+}
+
+async function sendPasswordResetEmail(
+  env,
+  { to, name = "", resetUrl, appName = BRAND.name },
+) {
+  if (!env.RESEND_API_KEY || !to || !resetUrl) {
+    return { ok: false, skipped: true };
+  }
+  const fromAddress = env.LICENSE_FROM_EMAIL || BRAND.defaultFromEmail;
+  const support = escapeHtml(BRAND.supportEmail);
+  const safeName = name ? escapeHtml(name) : "";
+  const greetingLine = safeName
+    ? `Hola <strong>${safeName}</strong>, alguien ha solicitado restablecer la contraseña de <strong>${escapeHtml(to)}</strong> en ${escapeHtml(appName)}.`
+    : `Hola, alguien ha solicitado restablecer la contraseña de <strong>${escapeHtml(to)}</strong> en ${escapeHtml(appName)}.`;
+
+  const htmlBody = `<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /></head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:36px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="padding:30px 32px;">
+              <div style="margin-bottom:22px;">
+                ${buildEmailHeaderBrandHtml(appName)}
+              </div>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#18181b;">
+                ${greetingLine}
+              </p>
+              <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#52525b;">
+                Abre este enlace en los próximos 30 minutos para elegir una contraseña nueva:
+              </p>
+              <div style="margin-bottom:22px;">
+                <a href="${escapeHtml(resetUrl)}" style="display:inline-block;background-color:#047857;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:13px 26px;border-radius:999px;">
+                  Restablece tu contraseña de ${escapeHtml(appName)}
+                </a>
+              </div>
+              <p style="margin:0 0 22px;font-size:13px;line-height:1.5;word-break:break-all;">
+                <a href="${escapeHtml(resetUrl)}" style="color:#059669;text-decoration:underline;">${escapeHtml(resetUrl)}</a>
+              </p>
+              <hr style="border:none;border-top:1px solid #e4e4e7;margin:20px 0 16px;" />
+              <p style="margin:0;font-size:13px;line-height:1.5;color:#71717a;">
+                Si no fuiste tú, puedes ignorar este mensaje; la contraseña seguirá igual.
+              </p>
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+          <tr>
+            <td align="center" style="padding:18px 16px 0;font-size:12px;line-height:1.5;color:#52525b;">
+              ¿Necesitas ayuda? Escribe a <a href="mailto:${support}" style="color:#047857;">${support}</a>.<br />
+              ${escapeHtml(appName)} &middot; ${escapeHtml(BRAND.licensesHost)}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: fromAddress,
+      to: [to],
+      subject: `Restablece tu contraseña de ${appName}`,
+      html: htmlBody,
+      text: `${name ? `Hola ${name}, ` : "Hola, "}alguien ha solicitado restablecer la contraseña de ${to} en ${appName}.\n\nAbre este enlace en los próximos 30 minutos para elegir una contraseña nueva:\n${resetUrl}\n\nSi no fuiste tú, puedes ignorar este mensaje; la contraseña seguirá igual.\nSoporte: ${BRAND.supportEmail}`,
     }),
   });
   return { ok: res.ok, status: res.status };

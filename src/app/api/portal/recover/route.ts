@@ -49,12 +49,15 @@ export async function POST(request: Request) {
 
     let recoveryItems: Array<{
       productName: string;
+      licensePlan: string | null;
+      billingMode: string;
       licenseKey: string;
       orderNumber: string;
       orderId: string;
       seatLimit: number | null;
       expiresAt: string | null;
     }> = [];
+    const customerName = matchedCustomers.find((c) => c.name?.trim())?.name?.trim() || "";
 
     if (matchedCustomers.length > 0) {
       const customerIds = matchedCustomers.map((c) => c.id);
@@ -87,14 +90,23 @@ export async function POST(request: Request) {
         const prodMap = new Map(matchedProducts.map((p) => [p.id, p]));
         const ordMap = new Map(matchedOrders.map((o) => [o.id, o]));
 
-        recoveryItems = activeLicenses.map((lic) => ({
-          productName: prodMap.get(lic.productId)?.name ?? "Producto",
-          licenseKey: lic.licenseKey,
-          orderNumber: ordMap.get(lic.orderId)?.orderNumber ?? "ORD",
-          orderId: lic.orderId,
-          seatLimit: lic.seatLimit,
-          expiresAt: lic.expiresAt,
-        }));
+        recoveryItems = activeLicenses.map((lic) => {
+          const prod = prodMap.get(lic.productId);
+          return {
+            productName: prod?.name ?? "Producto",
+            licensePlan: prod?.licensePlan ?? null,
+            billingMode: lic.expiresAt
+              ? prod?.billingInterval === "year"
+                ? "yearly"
+                : "monthly"
+              : "lifetime",
+            licenseKey: lic.licenseKey,
+            orderNumber: ordMap.get(lic.orderId)?.orderNumber ?? "ORD",
+            orderId: lic.orderId,
+            seatLimit: lic.seatLimit,
+            expiresAt: lic.expiresAt,
+          };
+        });
       }
     }
 
@@ -118,6 +130,7 @@ export async function POST(request: Request) {
         storeIds.map((storeId) =>
           dispatchStoreWebhooks(storeId, "license.recovery_requested", {
             customerEmail: email,
+            customerName,
             licenses: recoveryItems,
           }),
         ),

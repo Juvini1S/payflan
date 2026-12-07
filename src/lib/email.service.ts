@@ -185,3 +185,94 @@ export async function sendLicenseRecoveryEmail(input: {
     `[Payments Email] License recovery for ${input.toEmail} | ${input.licenses.map((l) => `${l.productName}: ${l.licenseKey}`).join(" | ")}`,
   );
 }
+
+export async function sendPasswordResetEmail(input: {
+  toEmail: string;
+  userName: string;
+  resetUrl: string;
+  appName?: string;
+  supportEmail?: string | null;
+}): Promise<void> {
+  const apiKey = await getEnv("RESEND_API_KEY");
+  const configuredProvider = (await getEnv("EMAIL_PROVIDER"))?.trim().toLowerCase();
+  const provider = configuredProvider || (apiKey ? "resend" : "console");
+  const from = (await getEnv("EMAIL_FROM")) || "no-reply@example.com";
+  const appName = input.appName || "Payments";
+  const support = input.supportEmail || "support@dennis.gt";
+  const safeName = input.userName.trim() ? escapeHtml(input.userName.trim()) : "";
+  const greetingLine = safeName
+    ? `Hola <strong>${safeName}</strong>, alguien ha solicitado restablecer la contraseña de <strong>${escapeHtml(input.toEmail)}</strong> en ${escapeHtml(appName)}.`
+    : `Hola, alguien ha solicitado restablecer la contraseña de <strong>${escapeHtml(input.toEmail)}</strong> en ${escapeHtml(appName)}.`;
+
+  const subject = `Restablece tu contraseña de ${appName}`;
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /></head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:36px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="padding:30px 32px;">
+              <div style="font-size:19px;font-weight:800;letter-spacing:-0.02em;color:#09090b;margin-bottom:20px;">
+                ${escapeHtml(appName)}
+              </div>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#18181b;">
+                ${greetingLine}
+              </p>
+              <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#52525b;">
+                Abre este enlace en los próximos 30 minutos para elegir una contraseña nueva:
+              </p>
+              <div style="margin-bottom:22px;">
+                <a href="${escapeHtml(input.resetUrl)}" style="display:inline-block;background-color:#047857;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:13px 26px;border-radius:999px;">
+                  Restablece tu contraseña de ${escapeHtml(appName)}
+                </a>
+              </div>
+              <p style="margin:0 0 22px;font-size:13px;line-height:1.5;word-break:break-all;">
+                <a href="${escapeHtml(input.resetUrl)}" style="color:#059669;text-decoration:underline;">${escapeHtml(input.resetUrl)}</a>
+              </p>
+              <hr style="border:none;border-top:1px solid #e4e4e7;margin:20px 0 16px;" />
+              <p style="margin:0;font-size:13px;line-height:1.5;color:#71717a;">
+                Si no fuiste tú, puedes ignorar este mensaje; la contraseña seguirá igual.
+              </p>
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+          <tr>
+            <td align="center" style="padding:18px 16px 0;font-size:12px;line-height:1.5;color:#52525b;">
+              ¿Necesitas ayuda? Escribe a <a href="mailto:${escapeHtml(support)}" style="color:#047857;">${escapeHtml(support)}</a>.<br />
+              ${escapeHtml(appName)}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  if (provider === "resend" && apiKey) {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.toEmail],
+        subject,
+        html,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      console.error("[Payments Email] Resend reset error:", res.status, await res.text());
+    }
+    return;
+  }
+
+  console.log(`[Payments Email] Password reset for ${input.toEmail} | ${input.resetUrl}`);
+}
