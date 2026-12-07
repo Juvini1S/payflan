@@ -23,7 +23,7 @@ import { DashboardWorkspace } from "@/components/DashboardWorkspace";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage(props: {
-  searchParams: Promise<{ store?: string }>;
+  searchParams: Promise<{ store?: string; tab?: string }>;
 }) {
   const auth = await requireSession();
   if (!auth) {
@@ -126,9 +126,11 @@ export default async function DashboardPage(props: {
 
   return (
     <DashboardWorkspace
+      key={activeStore?.id ?? "no-store"}
       user={{ name: auth.user.name, email: auth.user.email }}
       appUrl={appUrl}
       activeStoreId={activeStore?.id ?? ""}
+      initialTab={search.tab}
       stores={userStores}
       initialProducts={storeProducts.map((p) => ({
         ...p,

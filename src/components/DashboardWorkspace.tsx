@@ -134,6 +134,7 @@ export function DashboardWorkspace(props: {
   user: { name: string; email: string };
   appUrl: string;
   activeStoreId: string;
+  initialTab?: string;
   stores: StoreItem[];
   initialProducts: ProductItem[];
   initialOrders: OrderItem[];
@@ -148,7 +149,19 @@ export function DashboardWorkspace(props: {
   isLicenseIssuer: boolean;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<DashboardTab>("orders");
+  const validTabs: DashboardTab[] = [
+    "orders",
+    "products",
+    "coupons",
+    "gateways",
+    "developers",
+    "settings",
+    "pro",
+  ];
+  const initialTab = validTabs.includes(props.initialTab as DashboardTab)
+    ? (props.initialTab as DashboardTab)
+    : "orders";
+  const [tab, setTab] = useState<DashboardTab>(initialTab);
   const selectedStoreId = props.activeStoreId;
   const activeStore =
     props.stores.find((s) => s.id === selectedStoreId) ?? props.stores[0];
@@ -749,7 +762,12 @@ export function DashboardWorkspace(props: {
             </Link>
             <select
               value={selectedStoreId}
-              onChange={(e) => router.push(`/dashboard?store=${e.target.value}`)}
+              onChange={(e) => {
+                router.push(
+                  `/dashboard?store=${encodeURIComponent(e.target.value)}&tab=${tab}`,
+                );
+                router.refresh();
+              }}
               className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-medium"
             >
               {props.stores.map((s) => (
