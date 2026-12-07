@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
-import { requireEnv } from "./env";
+import { getAppUrl, requireEnv } from "./env";
 
 const SESSION_COOKIE = "payments_session";
 const CUSTOMER_COOKIE = "payments_customer_session";
@@ -52,10 +52,11 @@ export async function createSessionCookie(payload: SessionPayload): Promise<void
     .sign(await getJwtKey());
 
   const cookieStore = await cookies();
+  const isHttps = (await getAppUrl()).startsWith("https://");
   cookieStore.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps,
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   });
@@ -108,10 +109,11 @@ export async function createCustomerSessionCookie(
     .sign(await getJwtKey());
 
   const cookieStore = await cookies();
+  const isHttps = (await getAppUrl()).startsWith("https://");
   cookieStore.set(CUSTOMER_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps,
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   });
