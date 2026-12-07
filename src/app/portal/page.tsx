@@ -49,14 +49,24 @@ export default async function CustomerPortalPage(props: {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 px-6 py-12">
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50/45 via-[#f8fafc] to-sky-50/55 px-6 py-12">
       <div className="mx-auto max-w-2xl space-y-6">
-        <Link href="/" className="text-sm font-semibold text-teal-700">
-          ← Volver a la tienda
-        </Link>
+        <div className="flex items-center justify-between">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-teal-700 hover:text-teal-900"
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 via-teal-500 to-sky-600 text-xs font-bold text-white">
+              P
+            </span>
+            <span>← Volver a la tienda</span>
+          </Link>
+        </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          <h1 className="text-2xl font-bold text-slate-900">Portal de Clientes</h1>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(15,23,42,0.05)]">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Portal de Clientes
+          </h1>
           <p className="mt-1 text-sm text-slate-600">
             Ingresa tu correo y número de orden para consultar tus compras, descargas, licencias y suscripciones.
           </p>
@@ -68,7 +78,7 @@ export default async function CustomerPortalPage(props: {
               required
               defaultValue={email}
               placeholder="tu@correo.com"
-              className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              className="rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm"
             />
             <input
               type="text"
@@ -76,11 +86,11 @@ export default async function CustomerPortalPage(props: {
               required
               defaultValue={orderNumber}
               placeholder="ORD-..."
-              className="rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-sm uppercase"
+              className="rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 font-mono text-sm uppercase"
             />
             <button
               type="submit"
-              className="sm:col-span-2 rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+              className="sm:col-span-2 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:opacity-95"
             >
               Consultar mis compras
             </button>
@@ -88,20 +98,22 @@ export default async function CustomerPortalPage(props: {
         </div>
 
         {matchedOrders.length > 0 && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <h2 className="font-bold text-slate-900">Tus órdenes y descargas</h2>
             <div className="mt-3 space-y-2">
               {matchedOrders.map((o) => (
                 <Link
                   key={o.id}
                   href={`/order/${o.id}`}
-                  className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm hover:bg-slate-50"
+                  className="flex items-center justify-between rounded-xl border border-slate-200/80 px-4 py-3 text-sm transition hover:border-teal-300 hover:bg-teal-50/30"
                 >
-                  <span className="font-mono text-xs">{o.orderNumber}</span>
-                  <span className="font-semibold">
+                  <span className="font-mono text-xs font-semibold text-teal-800">
+                    {o.orderNumber}
+                  </span>
+                  <span className="font-semibold text-slate-900 tabular-nums">
                     {formatMoney(o.totalCents, o.currency)}
                   </span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs">
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
                     {o.status}
                   </span>
                 </Link>
@@ -111,18 +123,18 @@ export default async function CustomerPortalPage(props: {
         )}
 
         {matchedLicenses.length > 0 && (
-          <div className="rounded-2xl border border-teal-200 bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-teal-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <h2 className="font-bold text-slate-900">Tus licencias</h2>
             <div className="mt-3 space-y-2">
               {matchedLicenses.map((lic) => (
                 <div
                   key={lic.id}
-                  className="flex items-center justify-between rounded-xl bg-teal-50 px-4 py-3 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200/70 bg-gradient-to-r from-emerald-50/70 to-sky-50/70 px-4 py-3 text-sm"
                 >
-                  <span className="select-all font-mono font-bold text-teal-950">
+                  <span className="select-all font-mono font-bold text-slate-900">
                     {lic.licenseKey}
                   </span>
-                  <span className="text-xs text-teal-800">
+                  <span className="text-xs font-medium text-teal-800">
                     Asientos: {lic.seatLimit ?? "Ilimitados"} · {lic.status}
                   </span>
                 </div>

@@ -28,13 +28,27 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Smooth green/blue focus polish across forms */
+/* Uniform crisp form fields across Dashboard, Checkout, Portal & Auth */
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]),
+textarea,
+select {
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
 input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):focus,
 textarea:focus,
 select:focus {
   outline: none;
   border-color: #0d9488;
   box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #0d9488;
 }
 
 ::selection {

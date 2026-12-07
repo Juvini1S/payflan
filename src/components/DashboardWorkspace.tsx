@@ -2071,7 +2071,7 @@ export function DashboardWorkspace(props: {
                 {selectedStoreId && (
                   <a
                     href={`/api/orders/export?storeId=${encodeURIComponent(selectedStoreId)}`}
-                    className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     ⬇ Exportar CSV
                   </a>
@@ -2084,48 +2084,74 @@ export function DashboardWorkspace(props: {
               ) : (
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <thead className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                       <tr>
-                        <th className="py-2 pr-4">Orden</th>
-                        <th className="py-2 pr-4">Cliente</th>
-                        <th className="py-2 pr-4">Pasarela</th>
-                        <th className="py-2 pr-4">Total</th>
-                        <th className="py-2 pr-4">Estado</th>
-                        <th className="py-2">Acciones</th>
+                        <th className="py-2.5 pr-4">Orden</th>
+                        <th className="py-2.5 pr-4">Cliente</th>
+                        <th className="py-2.5 pr-4">Pasarela</th>
+                        <th className="py-2.5 pr-4">Total</th>
+                        <th className="py-2.5 pr-4">Estado</th>
+                        <th className="py-2.5">Acciones</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {props.initialOrders.map((order) => (
-                        <tr key={order.id}>
-                          <td className="py-3 pr-4 font-mono text-xs">
+                    <tbody className="divide-y divide-slate-100/90">
+                      {props.initialOrders.map((order) => {
+                        const statusStyle =
+                          order.status === "paid"
+                            ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80"
+                            : order.status === "awaiting_verification"
+                              ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200/80"
+                              : order.status === "refunded" ||
+                                  order.status === "cancelled" ||
+                                  order.status === "failed"
+                                ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80"
+                                : "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80";
+                        const dotStyle =
+                          order.status === "paid"
+                            ? "bg-emerald-500"
+                            : order.status === "awaiting_verification"
+                              ? "bg-sky-500"
+                              : order.status === "refunded" ||
+                                  order.status === "cancelled" ||
+                                  order.status === "failed"
+                                ? "bg-rose-500"
+                                : "bg-amber-500";
+                        return (
+                        <tr key={order.id} className="transition-colors hover:bg-slate-50/70">
+                          <td className="py-3.5 pr-4 font-mono text-xs font-semibold">
                             <Link
                               href={`/order/${order.id}`}
-                              className="text-teal-700 hover:underline"
+                              className="text-teal-700 hover:text-sky-700 hover:underline"
                             >
                               {order.orderNumber}
                             </Link>
                           </td>
-                          <td className="py-3 pr-4">{order.customerEmail}</td>
-                          <td className="py-3 pr-4">{order.gatewayProvider}</td>
-                          <td className="py-3 pr-4 font-semibold">
+                          <td className="py-3.5 pr-4 text-slate-700">{order.customerEmail}</td>
+                          <td className="py-3.5 pr-4 capitalize text-slate-600">
+                            {order.gatewayProvider.replace(/_/g, " ")}
+                          </td>
+                          <td className="py-3.5 pr-4 font-semibold text-slate-900 tabular-nums">
                             {formatMoney(order.totalCents, order.currency)}
                           </td>
-                          <td className="py-3 pr-4">
-                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium">
+                          <td className="py-3.5 pr-4">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusStyle}`}
+                            >
+                              <span className={`h-1.5 w-1.5 rounded-full ${dotStyle}`} />
                               {order.status}
                             </span>
                             {order.proofReference && (
-                              <span className="ml-2 text-xs text-slate-500">
+                              <span className="ml-2 text-xs text-slate-400">
                                 Ref: {order.proofReference}
                               </span>
                             )}
                           </td>
-                          <td className="flex gap-2 py-3">
+                          <td className="flex gap-2 py-3.5">
                             {order.status === "awaiting_verification" && (
                               <button
                                 type="button"
                                 onClick={() => void handleApproveOrder(order.id)}
-                                className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                                className="rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1 text-xs font-semibold text-white shadow-2xs hover:opacity-95"
                               >
                                 Aprobar
                               </button>
@@ -2134,14 +2160,15 @@ export function DashboardWorkspace(props: {
                               <button
                                 type="button"
                                 onClick={() => void handleRefundOrder(order.id)}
-                                className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                                className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
                               >
                                 Reembolsar
                               </button>
                             )}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -2153,11 +2180,11 @@ export function DashboardWorkspace(props: {
 
         {/* TAB 2: PRODUCTS, VARIANTS & DIGITAL FILES */}
         {tab === "products" && (
-          <div className="mt-6 space-y-6">
+          <div className="space-y-6">
             <div className="grid gap-6 lg:grid-cols-2">
               <form
                 onSubmit={handleCreateProduct}
-                className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
+                className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-lg font-bold">Nuevo producto</h2>
@@ -2172,7 +2199,7 @@ export function DashboardWorkspace(props: {
                               prodCurrency === "GTQ" ? "GTQ" : "USD",
                             )
                           }
-                          className="rounded-lg bg-teal-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                          className="rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
                         >
                           {installingQuetzal
                             ? "Instalando..."
@@ -2219,7 +2246,7 @@ export function DashboardWorkspace(props: {
                           .replace(/^-+|-+$/g, ""),
                       );
                     }}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
                     placeholder="Licencia Pro Anual"
                   />
                 </div>
@@ -2232,7 +2259,7 @@ export function DashboardWorkspace(props: {
                       required
                       value={prodSlug}
                       onChange={(e) => setProdSlug(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm"
+                      className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-sm"
                       placeholder="licencia-pro-anual"
                     />
                   </div>
@@ -2241,7 +2268,7 @@ export function DashboardWorkspace(props: {
                     <input
                       value={prodCategory}
                       onChange={(e) => setProdCategory(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                      className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
                       placeholder="Software, Licencias, Cursos..."
                     />
                   </div>
@@ -2252,7 +2279,7 @@ export function DashboardWorkspace(props: {
                     rows={2}
                     value={prodDescription}
                     onChange={(e) => setProdDescription(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
                     placeholder="Describe qué incluye tu producto..."
                   />
                 </div>
@@ -2264,7 +2291,7 @@ export function DashboardWorkspace(props: {
                     type="url"
                     value={prodCoverUrl}
                     onChange={(e) => setProdCoverUrl(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
                     placeholder="https://.../portada.jpg"
                   />
                 </div>
@@ -2276,7 +2303,7 @@ export function DashboardWorkspace(props: {
                     rows={2}
                     value={prodDeliveryContent}
                     onChange={(e) => setProdDeliveryContent(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
                     placeholder="Instrucciones, enlace a comunidad o pasos de activación..."
                   />
                 </div>
@@ -2290,7 +2317,7 @@ export function DashboardWorkspace(props: {
                       min="0"
                       value={prodPrice}
                       onChange={(e) => setProdPrice(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -2298,7 +2325,7 @@ export function DashboardWorkspace(props: {
                     <select
                       value={prodCurrency}
                       onChange={(e) => setProdCurrency(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                     >
                       <option value="GTQ">GTQ</option>
                       <option value="USD">USD</option>
@@ -2314,7 +2341,7 @@ export function DashboardWorkspace(props: {
                           e.target.value as "one_time" | "subscription" | "pwyw",
                         )
                       }
-                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                     >
                       <option value="one_time">Pago único</option>
                       <option value="subscription">Suscripción</option>
@@ -2343,7 +2370,7 @@ export function DashboardWorkspace(props: {
                         }
                         maxLength={8}
                         placeholder="PRO"
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs uppercase"
+                        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs uppercase"
                       />
                     </div>
                     <div>
@@ -2354,7 +2381,7 @@ export function DashboardWorkspace(props: {
                         value={prodLicensePlan}
                         onChange={(e) => setProdLicensePlan(e.target.value)}
                         placeholder="pro"
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs"
                       />
                     </div>
                     <div>
@@ -2367,7 +2394,7 @@ export function DashboardWorkspace(props: {
                         value={prodSeatLimit}
                         onChange={(e) => setProdSeatLimit(e.target.value)}
                         placeholder="8"
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                       />
                     </div>
                     {props.isLicenseIssuer && (
@@ -2382,7 +2409,7 @@ export function DashboardWorkspace(props: {
                               e.target.value as "key" | "ed25519_pro",
                             )
                           }
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                          className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                         >
                           <option value="key">
                             Llave estándar ({prodLicensePrefix || "PAY"}
@@ -2405,7 +2432,7 @@ export function DashboardWorkspace(props: {
                         value={prodExternalId}
                         onChange={(e) => setProdExternalId(e.target.value)}
                         placeholder="mi-producto-pro"
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs"
                       />
                     </div>
                     <div className="col-span-3 space-y-2 border-t border-slate-200 pt-2">
@@ -2433,7 +2460,7 @@ export function DashboardWorkspace(props: {
                               onChange={(e) =>
                                 setProdExtraSeatPrice(e.target.value)
                               }
-                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                             />
                           </div>
                           <div>
@@ -2448,7 +2475,7 @@ export function DashboardWorkspace(props: {
                                 setProdMaxExtraSeats(e.target.value)
                               }
                               placeholder="Ej. 6"
-                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                             />
                           </div>
                           <div>
@@ -2461,7 +2488,7 @@ export function DashboardWorkspace(props: {
                                 setProdExtraSeatLabel(e.target.value)
                               }
                               placeholder="Cuentas extra"
-                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                             />
                           </div>
                         </div>
@@ -2471,13 +2498,13 @@ export function DashboardWorkspace(props: {
                 )}
                 <button
                   type="submit"
-                  className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+                  className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-5 py-2.5 text-sm font-semibold text-white"
                 >
                   Publicar producto
                 </button>
               </form>
 
-              <section className="rounded-2xl border border-slate-200 bg-white p-6">
+              <section className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-lg font-bold">
                     Productos publicados — {activeStore?.name}
@@ -2509,7 +2536,7 @@ export function DashboardWorkspace(props: {
                         <button
                           type="button"
                           onClick={() => openManageProduct(p)}
-                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
                           Editar / Archivos
                         </button>
@@ -2557,13 +2584,13 @@ export function DashboardWorkspace(props: {
                       required
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                       placeholder="Nombre"
                     />
                     <input
                       value={editCategory}
                       onChange={(e) => setEditCategory(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                       placeholder="Categoría (ej. Licencias)"
                     />
                     <input
@@ -2571,28 +2598,28 @@ export function DashboardWorkspace(props: {
                       step="0.01"
                       value={editPrice}
                       onChange={(e) => setEditPrice(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                       placeholder="Precio"
                     />
                     <input
                       type="url"
                       value={editCoverUrl}
                       onChange={(e) => setEditCoverUrl(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                       placeholder="URL de portada"
                     />
                     <textarea
                       rows={3}
                       value={editDescription}
                       onChange={(e) => setEditDescription(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                       placeholder="Descripción"
                     />
                     <textarea
                       rows={2}
                       value={editDeliveryContent}
                       onChange={(e) => setEditDeliveryContent(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                       placeholder="Contenido de entrega post-compra"
                     />
                     <div className="grid grid-cols-3 gap-2">
@@ -2602,13 +2629,13 @@ export function DashboardWorkspace(props: {
                           setEditLicensePrefix(e.target.value.toUpperCase())
                         }
                         maxLength={8}
-                        className="rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs uppercase"
+                        className="rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs uppercase"
                         placeholder="Prefijo (QM)"
                       />
                       <input
                         value={editLicensePlan}
                         onChange={(e) => setEditLicensePlan(e.target.value)}
-                        className="rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
+                        className="rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs"
                         placeholder="Plan (pro / team)"
                       />
                       <input
@@ -2616,14 +2643,14 @@ export function DashboardWorkspace(props: {
                         min="1"
                         value={editSeatLimit}
                         onChange={(e) => setEditSeatLimit(e.target.value)}
-                        className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
                         placeholder="Asientos (∞)"
                       />
                     </div>
                     <input
                       value={editExternalId}
                       onChange={(e) => setEditExternalId(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs"
                       placeholder="External Product ID (opcional)"
                     />
                     <div className="space-y-2 rounded-xl bg-slate-50 p-3">
@@ -2648,7 +2675,7 @@ export function DashboardWorkspace(props: {
                               setEditExtraSeatPrice(e.target.value)
                             }
                             placeholder="Precio c/u"
-                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           />
                           <input
                             type="number"
@@ -2658,7 +2685,7 @@ export function DashboardWorkspace(props: {
                               setEditMaxExtraSeats(e.target.value)
                             }
                             placeholder="Tope extra (∞)"
-                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           />
                           <input
                             value={editExtraSeatLabel}
@@ -2666,14 +2693,14 @@ export function DashboardWorkspace(props: {
                               setEditExtraSeatLabel(e.target.value)
                             }
                             placeholder="Cuentas extra"
-                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           />
                         </div>
                       )}
                     </div>
                     <button
                       type="submit"
-                      className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                      className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-4 py-2 text-xs font-semibold text-white"
                     >
                       Guardar cambios
                     </button>
@@ -2684,7 +2711,7 @@ export function DashboardWorkspace(props: {
                     <h4 className="text-sm font-bold">
                       Archivos digitales (hasta 50 MB)
                     </h4>
-                    <label className="block cursor-pointer rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                    <label className="block cursor-pointer rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs font-semibold text-slate-600 hover:bg-slate-100">
                       {uploadingFile
                         ? "Subiendo archivo..."
                         : "+ Seleccionar archivo (ZIP, PDF, instalador...)"}
@@ -2729,7 +2756,7 @@ export function DashboardWorkspace(props: {
                           value={variantName}
                           onChange={(e) => setVariantName(e.target.value)}
                           placeholder="Ej. Anual (2 meses gratis)"
-                          className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                          className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
                         />
                         <input
                           required
@@ -2737,7 +2764,7 @@ export function DashboardWorkspace(props: {
                           step="0.01"
                           value={variantPrice}
                           onChange={(e) => setVariantPrice(e.target.value)}
-                          className="w-24 rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+                          className="w-24 rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
                         />
                       </div>
                       <div className="flex gap-2">
@@ -2748,7 +2775,7 @@ export function DashboardWorkspace(props: {
                               e.target.value as "month" | "year" | "one_time",
                             )
                           }
-                          className="flex-1 rounded-xl border border-slate-300 px-3 py-1.5 text-xs"
+                          className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
                         >
                           <option value="month">Ciclo: Mensual (33d gracia)</option>
                           <option value="year">Ciclo: Anual (368d gracia)</option>
@@ -2791,12 +2818,12 @@ export function DashboardWorkspace(props: {
 
         {/* TAB: LICENSES */}
         {tab === "licenses" && (
-          <div className="mt-6 space-y-6">
+          <div className="space-y-6">
             <div className="grid gap-6 lg:grid-cols-3">
               {/* Manual License Issuance */}
               <form
                 onSubmit={handleCreateManualLicense}
-                className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5"
+                className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5"
               >
                 <h2 className="text-base font-bold">Emitir licencia manual</h2>
                 <p className="text-xs text-slate-500">
@@ -2811,7 +2838,7 @@ export function DashboardWorkspace(props: {
                   <select
                     value={manualLicProductId}
                     onChange={(e) => setManualLicProductId(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   >
                     {props.initialProducts.length === 0 ? (
                       <option value="">Crea un producto primero</option>
@@ -2834,7 +2861,7 @@ export function DashboardWorkspace(props: {
                     value={manualLicEmail}
                     onChange={(e) => setManualLicEmail(e.target.value)}
                     placeholder="cliente@ejemplo.com"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -2848,7 +2875,7 @@ export function DashboardWorkspace(props: {
                       value={manualLicSeats}
                       onChange={(e) => setManualLicSeats(e.target.value)}
                       placeholder="Ej. 8"
-                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -2859,7 +2886,7 @@ export function DashboardWorkspace(props: {
                       type="date"
                       value={manualLicExpires}
                       onChange={(e) => setManualLicExpires(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                     />
                   </div>
                 </div>
@@ -2871,12 +2898,12 @@ export function DashboardWorkspace(props: {
                     value={manualLicNotes}
                     onChange={(e) => setManualLicNotes(e.target.value)}
                     placeholder="Cortesía, cliente VIP, prueba..."
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+                  className="w-full rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 py-2.5 text-sm font-semibold text-white"
                 >
                   Generar y sincronizar licencia
                 </button>
@@ -2902,7 +2929,7 @@ export function DashboardWorkspace(props: {
               </form>
 
               {/* Licenses List & Controls */}
-              <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-2">
+              <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 lg:col-span-2">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-bold">
@@ -2918,7 +2945,7 @@ export function DashboardWorkspace(props: {
                       value={licSearch}
                       onChange={(e) => setLicSearch(e.target.value)}
                       placeholder="Buscar clave, correo, orden..."
-                      className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs"
+                      className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
                     />
                     <select
                       value={licStatusFilter}
@@ -2927,7 +2954,7 @@ export function DashboardWorkspace(props: {
                           e.target.value as "all" | "active" | "revoked",
                         )
                       }
-                      className="rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs"
+                      className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
                     >
                       <option value="all">Todas</option>
                       <option value="active">Activas</option>
@@ -2936,7 +2963,7 @@ export function DashboardWorkspace(props: {
                     {selectedStoreId && (
                       <a
                         href={`/api/licenses/export?storeId=${encodeURIComponent(selectedStoreId)}`}
-                        className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
                         ⬇ Exportar CSV
                       </a>
@@ -2959,25 +2986,25 @@ export function DashboardWorkspace(props: {
                         value={editLicSeats}
                         onChange={(e) => setEditLicSeats(e.target.value)}
                         placeholder="Asientos (vacío = ilimitado)"
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                       />
                       <input
                         type="date"
                         value={editLicExpires}
                         onChange={(e) => setEditLicExpires(e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                       />
                       <div className="flex gap-2">
                         <button
                           type="submit"
-                          className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white"
+                          className="rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-3 py-1.5 text-xs font-semibold text-white"
                         >
                           Guardar
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingLicId(null)}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
                         >
                           Cancelar
                         </button>
@@ -3072,7 +3099,7 @@ export function DashboardWorkspace(props: {
                                   lic.expiresAt ? lic.expiresAt.slice(0, 10) : "",
                                 );
                               }}
-                              className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                              className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                             >
                               Editar
                             </button>
@@ -3125,10 +3152,10 @@ export function DashboardWorkspace(props: {
 
         {/* TAB 3: COUPONS */}
         {tab === "coupons" && (
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-6 lg:grid-cols-2">
             <form
               onSubmit={handleCreateCoupon}
-              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
+              className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6"
             >
               <h2 className="text-lg font-bold">Nuevo cupón de descuento</h2>
               <div>
@@ -3138,7 +3165,7 @@ export function DashboardWorkspace(props: {
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                   placeholder="LANZAMIENTO20"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm uppercase"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-sm uppercase"
                 />
               </div>
               <div className="grid grid-cols-3 gap-3">
@@ -3149,7 +3176,7 @@ export function DashboardWorkspace(props: {
                     onChange={(e) =>
                       setCouponType(e.target.value as "percent" | "fixed")
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   >
                     <option value="percent">% Porcentaje</option>
                     <option value="fixed">Monto fijo</option>
@@ -3167,7 +3194,7 @@ export function DashboardWorkspace(props: {
                     step={couponType === "percent" ? "1" : "0.01"}
                     value={couponValue}
                     onChange={(e) => setCouponValue(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
@@ -3180,19 +3207,19 @@ export function DashboardWorkspace(props: {
                     value={couponMaxUses}
                     onChange={(e) => setCouponMaxUses(e.target.value)}
                     placeholder="Ilimitado"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
               </div>
               <button
                 type="submit"
-                className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+                className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-5 py-2.5 text-sm font-semibold text-white"
               >
                 Crear cupón
               </button>
             </form>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
+            <section className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
               <h2 className="text-lg font-bold">Cupones activos</h2>
               <div className="mt-4 space-y-2">
                 {props.initialCoupons.length === 0 ? (
@@ -3224,10 +3251,10 @@ export function DashboardWorkspace(props: {
 
         {/* TAB 4: GATEWAYS */}
         {tab === "gateways" && (
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-6 lg:grid-cols-2">
             <form
               onSubmit={handleSaveGateway}
-              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
+              className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6"
             >
               <h2 className="text-lg font-bold">Configurar pasarela</h2>
               <div className="grid grid-cols-2 gap-3">
@@ -3239,7 +3266,7 @@ export function DashboardWorkspace(props: {
                       setGwProvider(e.target.value);
                       setGwCredentials({});
                     }}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   >
                     {props.gatewayCatalog
                       .filter((g) => g.implemented)
@@ -3257,7 +3284,7 @@ export function DashboardWorkspace(props: {
                     onChange={(e) =>
                       setGwMode(e.target.value as "sandbox" | "live")
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   >
                     <option value="sandbox">Sandbox / Pruebas</option>
                     <option value="live">Producción (Live)</option>
@@ -3281,7 +3308,7 @@ export function DashboardWorkspace(props: {
                         [field.key]: e.target.value,
                       }))
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
                   />
                   {field.helpText && (
                     <p className="mt-1 text-xs text-slate-500">
@@ -3300,12 +3327,12 @@ export function DashboardWorkspace(props: {
                     rows={8}
                     value={gwBankJson}
                     onChange={(e) => setGwBankJson(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 p-3 font-mono text-xs"
+                    className="mt-1 w-full rounded-xl border border-slate-200 p-3 font-mono text-xs"
                   />
                 </div>
               )}
 
-              <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+              <div className="rounded-xl border border-teal-200/70 bg-gradient-to-r from-emerald-50/50 to-sky-50/50 p-3 text-xs text-slate-700">
                 URL de Webhook entrante para configurar en{" "}
                 <strong>{activeGatewayMeta?.name}</strong>:
                 <p className="mt-1 select-all break-all font-mono text-slate-800">
@@ -3315,13 +3342,13 @@ export function DashboardWorkspace(props: {
 
               <button
                 type="submit"
-                className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+                className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-5 py-2.5 text-sm font-semibold text-white"
               >
                 Guardar credenciales cifradas
               </button>
             </form>
 
-            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+            <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
               <h2 className="text-lg font-bold">
                 Pasarelas activas en esta tienda
               </h2>
@@ -3355,8 +3382,8 @@ export function DashboardWorkspace(props: {
 
         {/* TAB 5: DEVELOPERS (API KEYS & OUTBOUND WEBHOOKS) */}
         {tab === "developers" && (
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
               <h2 className="text-lg font-bold">API Keys (con Scopes)</h2>
               <form onSubmit={handleCreateApiKey} className="flex gap-2">
                 <input
@@ -3364,11 +3391,11 @@ export function DashboardWorkspace(props: {
                   value={apiKeyName}
                   onChange={(e) => setApiKeyName(e.target.value)}
                   placeholder="Ej. Mi integración API"
-                  className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white"
+                  className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-4 py-2 text-sm font-semibold text-white"
                 >
                   Generar
                 </button>
@@ -3407,7 +3434,7 @@ export function DashboardWorkspace(props: {
               </div>
             </section>
 
-            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+            <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
               <h2 className="text-lg font-bold">
                 Webhooks salientes (HMAC-SHA256)
               </h2>
@@ -3418,7 +3445,7 @@ export function DashboardWorkspace(props: {
                   value={webhookUrl}
                   onChange={(e) => setWebhookUrl(e.target.value)}
                   placeholder="https://tuapp.com/webhooks/payments"
-                  className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
                 <button
                   type="submit"
@@ -3495,7 +3522,7 @@ export function DashboardWorkspace(props: {
                             type="button"
                             disabled={retryingDeliveryId === d.id}
                             onClick={() => handleRetryWebhookDelivery(d.id)}
-                            className="rounded-lg border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                           >
                             {retryingDeliveryId === d.id
                               ? "Enviando..."
@@ -3515,7 +3542,7 @@ export function DashboardWorkspace(props: {
         {tab === "settings" && (
           <form
             onSubmit={handleSaveStoreSettings}
-            className="mt-6 max-w-2xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
+            className="max-w-3xl space-y-5 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
           >
             <h2 className="text-lg font-bold">Configuración y Marca de la Tienda</h2>
             <p className="text-xs text-slate-500">
@@ -3528,7 +3555,7 @@ export function DashboardWorkspace(props: {
                   required
                   value={storeNameEdit}
                   onChange={(e) => setStoreNameEdit(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
                 />
               </div>
               <div>
@@ -3542,7 +3569,7 @@ export function DashboardWorkspace(props: {
                     )
                   }
                   placeholder="mi-tienda"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-sm"
                 />
               </div>
               <div>
@@ -3550,7 +3577,7 @@ export function DashboardWorkspace(props: {
                 <select
                   value={storeCurrencyEdit}
                   onChange={(e) => setStoreCurrencyEdit(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 >
                   <option value="GTQ">GTQ (Quetzales)</option>
                   <option value="USD">USD (Dólares)</option>
@@ -3567,7 +3594,7 @@ export function DashboardWorkspace(props: {
                 value={storeDescEdit}
                 onChange={(e) => setStoreDescEdit(e.target.value)}
                 placeholder="Breve presentación que aparecerá en tu storefront público..."
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
@@ -3590,7 +3617,7 @@ export function DashboardWorkspace(props: {
                       {(storeNameEdit || "P").slice(0, 1).toUpperCase()}
                     </span>
                   )}
-                  <label className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                  <label className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                     {uploadingLogo ? "Subiendo..." : "📤 Subir logo (PNG, JPG, WEBP, SVG)"}
                     <input
                       type="file"
@@ -3614,7 +3641,7 @@ export function DashboardWorkspace(props: {
                   value={storeLogoEdit}
                   onChange={(e) => setStoreLogoEdit(e.target.value)}
                   placeholder="O pega una URL externa: https://ejemplo.com/logo.png"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-600"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-600"
                 />
               </div>
               <div>
@@ -3624,12 +3651,12 @@ export function DashboardWorkspace(props: {
                     type="color"
                     value={storeColorEdit}
                     onChange={(e) => setStoreColorEdit(e.target.value)}
-                    className="h-9 w-12 cursor-pointer rounded-lg border border-slate-300 p-0.5"
+                    className="h-9 w-12 cursor-pointer rounded-lg border border-slate-200 p-0.5"
                   />
                   <input
                     value={storeColorEdit}
                     onChange={(e) => setStoreColorEdit(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-2.5 py-2 font-mono text-xs"
+                    className="w-full rounded-xl border border-slate-200 px-2.5 py-2 font-mono text-xs"
                   />
                 </div>
               </div>
@@ -3641,7 +3668,7 @@ export function DashboardWorkspace(props: {
                 value={storeSupportEdit}
                 onChange={(e) => setStoreSupportEdit(e.target.value)}
                 placeholder="soporte@ejemplo.com"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
               />
             </div>
             <div>
@@ -3652,7 +3679,7 @@ export function DashboardWorkspace(props: {
                 value={storeDomainsAllowlist}
                 onChange={(e) => setStoreDomainsAllowlist(e.target.value)}
                 placeholder="app.ejemplo.com, *.ejemplo.com"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-xs"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-xs"
               />
             </div>
 
@@ -3689,7 +3716,7 @@ export function DashboardWorkspace(props: {
                     ? "USD=0.128205128"
                     : "GTQ=7.8, MXN=17.2"
                 }
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 font-mono text-xs"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-mono text-xs"
               />
               <p className="text-[11px] text-slate-500">
                 Formato: <code>CODIGO=tasa</code> separados por coma (ej. si tu moneda base es USD, pon <code>GTQ=7.8</code>; si es GTQ, pon <code>USD=0.128205128</code>). Déjalo vacío para cobrar solo en la moneda del producto.
@@ -3730,7 +3757,7 @@ export function DashboardWorkspace(props: {
                         ? "•••••••• (cifrado guardado — escribe para reemplazar)"
                         : "123456:ABC-DEF..."
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs"
                   />
                 </div>
                 <div>
@@ -3741,7 +3768,7 @@ export function DashboardWorkspace(props: {
                     value={storeTgChatId}
                     onChange={(e) => setStoreTgChatId(e.target.value)}
                     placeholder="-1001234567890"
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs"
                   />
                 </div>
               </div>
@@ -3750,7 +3777,7 @@ export function DashboardWorkspace(props: {
                   type="button"
                   disabled={testingTg}
                   onClick={() => void handleTestTelegram()}
-                  className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60"
                 >
                   {testingTg ? "Enviando..." : "🔔 Probar alerta Telegram"}
                 </button>
@@ -3769,7 +3796,7 @@ export function DashboardWorkspace(props: {
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <button
                 type="submit"
-                className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+                className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-5 py-2.5 text-sm font-semibold text-white"
               >
                 Guardar configuración de tienda
               </button>
@@ -3801,8 +3828,8 @@ export function DashboardWorkspace(props: {
 
         {/* TAB 7: PRO (MULTI-STORE, CUSTOM DOMAINS & ED25519 LICENSE) */}
         {tab === "pro" && (
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">Tu licencia Pro (Ed25519)</h2>
                 <span
@@ -3849,11 +3876,11 @@ export function DashboardWorkspace(props: {
                   value={licenseToken}
                   onChange={(e) => setLicenseToken(e.target.value)}
                   placeholder="Pega tu token PAYLIC1...."
-                  className="w-full rounded-xl border border-slate-300 p-3 font-mono text-xs"
+                  className="w-full rounded-xl border border-slate-200 p-3 font-mono text-xs"
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+                  className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-4 py-2 text-sm font-semibold text-white"
                 >
                   Activar Licencia Pro
                 </button>
@@ -3882,7 +3909,7 @@ export function DashboardWorkspace(props: {
                       value={issueEmail}
                       onChange={(e) => setIssueEmail(e.target.value)}
                       placeholder="cliente@empresa.com"
-                      className="col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                      className="col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-xs"
                     />
                     <input
                       type="number"
@@ -3890,7 +3917,7 @@ export function DashboardWorkspace(props: {
                       value={issueMaxStores}
                       onChange={(e) => setIssueMaxStores(e.target.value)}
                       placeholder="Tiendas (∞)"
-                      className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                      className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
                     />
                   </div>
                   <button
@@ -3913,7 +3940,7 @@ export function DashboardWorkspace(props: {
               )}
             </section>
 
-            <section className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6">
+            <section className="space-y-6 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
               <div className="space-y-3">
                 <h3 className="font-bold">Tus tiendas ({props.stores.length})</h3>
                 <div className="space-y-2">
@@ -3945,7 +3972,7 @@ export function DashboardWorkspace(props: {
                               `/dashboard?store=${encodeURIComponent(s.id)}&tab=settings`,
                             )
                           }
-                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
                         >
                           Editar
                         </button>
@@ -3984,14 +4011,14 @@ export function DashboardWorkspace(props: {
                     value={newStoreName}
                     onChange={(e) => setNewStoreName(e.target.value)}
                     placeholder="Nombre de nueva tienda"
-                    className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                   <input
                     required
                     value={newStoreSlug}
                     onChange={(e) => setNewStoreSlug(e.target.value)}
                     placeholder="slug-tienda"
-                    className="rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm"
+                    className="rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm"
                   />
                 </div>
                 <button
@@ -4013,7 +4040,7 @@ export function DashboardWorkspace(props: {
                     value={newDomain}
                     onChange={(e) => setNewDomain(e.target.value)}
                     placeholder="pagos.ejemplo.com"
-                    className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                   <button
                     type="submit"
@@ -4043,7 +4070,7 @@ export function DashboardWorkspace(props: {
                           <button
                             type="button"
                             onClick={() => void handleVerifyDomain(d.id)}
-                            className="shrink-0 rounded-lg bg-teal-700 px-2.5 py-1 text-[11px] font-semibold text-white"
+                            className="shrink-0 rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-2.5 py-1 text-[11px] font-semibold text-white"
                           >
                             Verificar DNS
                           </button>

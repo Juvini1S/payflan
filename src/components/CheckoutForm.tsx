@@ -392,7 +392,7 @@ export function CheckoutForm(props: {
                     }}
                     className={`rounded-lg px-2.5 py-1 transition ${
                       selectedCurrency === cur
-                        ? "bg-teal-700 text-white"
+                        ? "bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 text-white"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
@@ -466,7 +466,7 @@ export function CheckoutForm(props: {
             </p>
           )}
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Qué incluye esta compra
             </p>
@@ -510,7 +510,7 @@ export function CheckoutForm(props: {
                   className={`rounded-xl border p-4 text-left transition ${
                     variantId === v.id
                       ? "border-teal-700 bg-teal-50/50 ring-1 ring-teal-700"
-                      : "border-slate-200 bg-white hover:border-slate-300"
+                      : "border-slate-200 bg-white hover:border-slate-200"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -549,7 +549,7 @@ export function CheckoutForm(props: {
             onCancel={() => setEmbeddedRecurrente(null)}
           />
         ) : manualOrder ? (
-          <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="space-y-5 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6 shadow-sm">
             <div className="rounded-xl bg-teal-50 p-4">
               <p className="text-xs font-semibold uppercase text-teal-800">
                 Transferencia / Depósito Bancario
@@ -609,13 +609,13 @@ export function CheckoutForm(props: {
                   value={proofRef}
                   onChange={(e) => setProofRef(e.target.value)}
                   placeholder="Ej. BI-98451234"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
                 />
                 {error && <p className="text-sm text-red-600">{error}</p>}
                 <button
                   type="submit"
                   disabled={busyProvider === "proof"}
-                  className="w-full rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+                  className="w-full rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 py-2.5 text-sm font-semibold text-white"
                 >
                   {busyProvider === "proof"
                     ? "Enviando..."
@@ -625,7 +625,7 @@ export function CheckoutForm(props: {
             )}
           </div>
         ) : (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6 shadow-sm">
             {/* Buyer Info */}
             <div className="space-y-4">
               <div>
@@ -641,7 +641,7 @@ export function CheckoutForm(props: {
                     if (error) setError("");
                   }}
                   placeholder="tu@correo.com"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
                 />
               </div>
 
@@ -654,7 +654,7 @@ export function CheckoutForm(props: {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Tu nombre"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
                 />
               </div>
 
@@ -669,7 +669,7 @@ export function CheckoutForm(props: {
                     min={(props.product.minPriceCents / 100).toFixed(2)}
                     value={customAmount}
                     onChange={(e) => setCustomAmount(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
                   />
                 </div>
               )}
@@ -679,7 +679,7 @@ export function CheckoutForm(props: {
                   type="checkbox"
                   checked={marketingOptIn}
                   onChange={(e) => setMarketingOptIn(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 accent-teal-700"
+                  className="mt-0.5 rounded border-slate-200 accent-teal-700"
                 />
                 <span>
                   Enviarme actualizaciones del producto y novedades de {props.storeName}.
@@ -706,13 +706,13 @@ export function CheckoutForm(props: {
                           setCouponInput(e.target.value.toUpperCase())
                         }
                         placeholder="CODIGO20"
-                        className="flex-1 rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs uppercase"
+                        className="flex-1 rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs uppercase"
                       />
                       <button
                         type="button"
                         disabled={couponLoading || !couponInput.trim()}
                         onClick={() => void refreshPreview(couponInput)}
-                        className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                       >
                         {couponLoading ? "..." : "Aplicar"}
                       </button>
@@ -842,7 +842,7 @@ export function CheckoutForm(props: {
                   type="button"
                   disabled={busyProvider !== null}
                   onClick={() => void handleGatewayClick("free")}
-                  className="w-full rounded-xl bg-teal-700 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                  className="w-full rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 py-3 text-sm font-semibold text-white disabled:opacity-60"
                 >
                   {busyProvider === "free"
                     ? "Procesando..."
@@ -903,8 +903,8 @@ export function CheckoutForm(props: {
                         : isRecurrente
                           ? "bg-slate-900 text-white hover:bg-slate-800"
                           : isBank
-                            ? "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                            : "bg-teal-700 text-white hover:bg-teal-800";
+                            ? "border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+                            : "bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 text-white";
 
                     const label = isStripe
                       ? "Pagar con Tarjeta · Apple Pay · Google Pay (Stripe)"

@@ -76,7 +76,7 @@ export function StorefrontView(props: {
     : "";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f9fafb] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-slate-900">
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-6">
@@ -92,17 +92,19 @@ export function StorefrontView(props: {
               <img
                 src={props.store.logoUrl}
                 alt={props.store.name}
-                className="h-9 w-9 rounded-xl object-cover shadow-xs"
+                className="h-9 w-9 rounded-xl border border-slate-200/80 object-cover shadow-xs"
               />
             ) : (
               <span
                 className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-sm font-extrabold text-white shadow-xs"
-                style={{ backgroundColor: brandColor }}
+                style={{
+                  background: `linear-gradient(135deg, ${brandColor}, #0284c7)`,
+                }}
               >
                 {props.store.name.slice(0, 1).toUpperCase()}
               </span>
             )}
-            <span className="text-base font-extrabold tracking-tight text-slate-950">
+            <span className="text-base font-bold tracking-tight text-slate-900">
               {props.store.name}
             </span>
           </Link>
@@ -110,13 +112,13 @@ export function StorefrontView(props: {
           <nav className="flex items-center gap-2 sm:gap-3">
             <Link
               href="/portal"
-              className="rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:text-sm"
+              className="rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-teal-50/70 hover:text-teal-900 sm:text-sm"
             >
               Mis compras
             </Link>
             <a
               href="/dashboard"
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:text-sm"
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50/40 hover:text-teal-900 sm:text-sm"
             >
               Admin
             </a>
@@ -125,19 +127,14 @@ export function StorefrontView(props: {
       </header>
 
       {/* Store Hero */}
-      <section className="border-b border-slate-200/80 bg-white">
+      <section className="border-b border-slate-200/80 bg-gradient-to-br from-emerald-50/60 via-white to-sky-50/65">
         <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 lg:py-16">
           <div className="max-w-3xl">
-            <div
-              className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold"
-              style={{
-                backgroundColor: `${brandColor}14`,
-                color: brandColor,
-              }}
-            >
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3.5 py-1 text-xs font-semibold text-teal-800 shadow-2xs ring-1 ring-teal-200/80">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               <span>Tienda oficial · Entrega digital inmediata</span>
             </div>
-            <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-5xl">
+            <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
               {props.store.name}
             </h1>
             {props.store.description && (
@@ -155,7 +152,7 @@ export function StorefrontView(props: {
               {props.enabledGatewayNames.map((name) => (
                 <span
                   key={name}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700"
+                  className="rounded-full border border-teal-200/60 bg-white/90 px-2.5 py-1 font-medium text-slate-700"
                 >
                   {name}
                 </span>
@@ -270,7 +267,7 @@ export function StorefrontView(props: {
                       <div
                         className="flex h-full w-full flex-col justify-between p-5 text-white"
                         style={{
-                          background: `linear-gradient(135deg, ${brandColor} 0%, #0f172a 100%)`,
+                          background: `linear-gradient(135deg, ${brandColor} 0%, #0284c7 100%)`,
                         }}
                       >
                         <span className="w-fit rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold capitalize backdrop-blur-xs">

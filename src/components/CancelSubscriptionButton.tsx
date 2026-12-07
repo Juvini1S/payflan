@@ -65,7 +65,7 @@ export function CancelSubscriptionButton(props: {
         <button
           type="button"
           onClick={() => setConfirming(false)}
-          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-600"
+          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600"
         >
           No
         </button>

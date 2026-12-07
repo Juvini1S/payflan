@@ -39,9 +39,9 @@ export function RecoverLicensesForm() {
   return (
     <div
       id="recover"
-      className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm"
+      className="rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <h2 className="text-lg font-bold text-slate-900">
+      <h2 className="text-lg font-bold tracking-tight text-slate-900">
         ¿Olvidaste tu número de orden o perdiste tu licencia?
       </h2>
       <p className="mt-1 text-sm text-slate-600">
@@ -56,12 +56,12 @@ export function RecoverLicensesForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="tu@correo.com"
-          className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+          className="flex-1 rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm"
         />
         <button
           type="submit"
           disabled={loading}
-          className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+          className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
         >
           {loading ? "Enviando..." : "Reenviar mis licencias"}
         </button>

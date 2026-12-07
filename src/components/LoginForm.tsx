@@ -147,7 +147,7 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white px-3.5 py-2.5 text-sm"
                   placeholder="Tu nombre"
                 />
               </div>
@@ -160,7 +160,7 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
                     type="text"
                     value={storeName}
                     onChange={(e) => setStoreName(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white px-3.5 py-2.5 text-sm"
                     placeholder="Mi Tienda GT"
                   />
                 </div>
@@ -171,7 +171,7 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
                   <select
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white px-3.5 py-2.5 text-sm"
                   >
                     <option value="GTQ">GTQ</option>
                     <option value="USD">USD</option>
@@ -192,7 +192,7 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white px-3.5 py-2.5 text-sm"
               placeholder="hola@ejemplo.com"
             />
           </div>
@@ -223,7 +223,7 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white px-3.5 py-2.5 text-sm"
                 placeholder="Mínimo 8 caracteres"
               />
             </div>
