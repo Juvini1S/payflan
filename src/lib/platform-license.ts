@@ -11,7 +11,8 @@ export const PLATFORM_PRO_FEATURES: readonly PlatformProFeature[] = [
  * can activate your signed `PAYLIC1...` tokens without configuring env vars.
  * An explicit `LICENSE_PUBLIC_KEY` env var always overrides this default.
  */
-export const DEFAULT_LICENSE_PUBLIC_KEY = "";
+export const DEFAULT_LICENSE_PUBLIC_KEY =
+  "MCowBQYDK2VwAyEANbxiw_7I8TeNOtp22BR-331HLC-0K4MQyagvzkPNSVw";
 
 export interface SignedLicenseClaims {
   /** License ID or human-readable key */

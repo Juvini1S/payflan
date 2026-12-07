@@ -16,7 +16,7 @@ import {
 } from "@/db/schema";
 import { listAllGateways } from "@/gateways/catalog";
 import { requireSession } from "@/lib/auth";
-import { getAppUrl } from "@/lib/env";
+import { getAppUrl, getEnv } from "@/lib/env";
 import { getPlatformLicenseStatus } from "@/lib/platform-license.service";
 import { DashboardWorkspace } from "@/components/DashboardWorkspace";
 
@@ -55,6 +55,7 @@ export default async function DashboardPage(props: {
     domains,
     license,
     appUrl,
+    issuerPrivateKey,
   ] = await Promise.all([
     activeStore
       ? db.query.products.findMany({
@@ -120,6 +121,7 @@ export default async function DashboardPage(props: {
       : Promise.resolve([]),
     getPlatformLicenseStatus(),
     getAppUrl(),
+    getEnv("LICENSE_ISSUER_PRIVATE_KEY"),
   ]);
 
   return (
@@ -161,6 +163,7 @@ export default async function DashboardPage(props: {
       }))}
       initialDomains={domains}
       initialLicense={license}
+      isLicenseIssuer={Boolean(issuerPrivateKey) && auth.user.role === "owner"}
     />
   );
 }

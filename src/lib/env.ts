@@ -7,6 +7,7 @@ export type AppEnvKey =
   | "DATABASE_URL"
   | "DATABASE_AUTH_TOKEN"
   | "STORAGE_DIR"
+  | "LICENSE_ISSUER_PRIVATE_KEY"
   | "PORT"
   | "NODE_ENV";
 

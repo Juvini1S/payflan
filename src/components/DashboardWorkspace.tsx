@@ -145,6 +145,7 @@ export function DashboardWorkspace(props: {
   configuredGateways: ConfiguredGatewayItem[];
   initialDomains: DomainItem[];
   initialLicense: VerifiedLicenseResult;
+  isLicenseIssuer: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<DashboardTab>("orders");
@@ -224,6 +225,10 @@ export function DashboardWorkspace(props: {
   const [newStoreName, setNewStoreName] = useState("");
   const [newStoreSlug, setNewStoreSlug] = useState("");
   const [newDomain, setNewDomain] = useState("");
+  // Vendor Pro Issuer form
+  const [issueEmail, setIssueEmail] = useState("");
+  const [issueMaxStores, setIssueMaxStores] = useState("");
+  const [issuedProToken, setIssuedProToken] = useState("");
 
   // Store Settings form
   const [storeNameEdit, setStoreNameEdit] = useState(activeStore?.name ?? "");
@@ -624,6 +629,28 @@ export function DashboardWorkspace(props: {
     }
     setFeedback("Configuración de tienda actualizada.");
     router.refresh();
+  }
+
+  async function handleIssueProLicense(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setIssuedProToken("");
+    const res = await fetch("/api/admin/issue-pro-license", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: issueEmail,
+        maxStores: issueMaxStores ? Number(issueMaxStores) : null,
+      }),
+    });
+    const data = (await res.json()) as { error?: string; token?: string };
+    if (!res.ok || !data.token) {
+      setError(data.error || "No se pudo emitir la licencia Pro.");
+      return;
+    }
+    setIssueEmail("");
+    setIssueMaxStores("");
+    setIssuedProToken(data.token);
   }
 
   async function handleDeactivateLicense() {
@@ -1795,6 +1822,59 @@ export function DashboardWorkspace(props: {
                   Activar Licencia Pro
                 </button>
               </form>
+
+              {props.isLicenseIssuer && (
+                <form
+                  onSubmit={handleIssueProLicense}
+                  className="space-y-3 border-t border-slate-200 pt-5"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-slate-900">
+                      Emisor de Licencias Pro (Vendor)
+                    </h3>
+                    <span className="rounded bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
+                      Ed25519 Activo
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Genera tokens firmados `PAYLIC1...` para entregar a tus clientes self-hosted.
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    <input
+                      type="email"
+                      required
+                      value={issueEmail}
+                      onChange={(e) => setIssueEmail(e.target.value)}
+                      placeholder="cliente@empresa.com"
+                      className="col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      value={issueMaxStores}
+                      onChange={(e) => setIssueMaxStores(e.target.value)}
+                      placeholder="Tiendas (∞)"
+                      className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                  >
+                    Emitir nueva licencia Pro
+                  </button>
+                  {issuedProToken && (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs">
+                      <p className="font-bold text-emerald-900">
+                        Token Pro firmado (entrégalo a tu cliente):
+                      </p>
+                      <p className="mt-1 select-all break-all font-mono text-[11px] text-emerald-950">
+                        {issuedProToken}
+                      </p>
+                    </div>
+                  )}
+                </form>
+              )}
             </section>
 
             <section className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6">
