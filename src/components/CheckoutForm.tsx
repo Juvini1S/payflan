@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { BankAccountInstruction } from "@/gateways/types";
 import { formatMoney } from "@/lib/pricing";
 import { PayPalSmartButton } from "./PayPalSmartButton";
+import { RecurrenteEmbeddedCheckout } from "./RecurrenteEmbeddedCheckout";
 
 interface PreviewPricing {
   unitPriceCents: number;
@@ -66,6 +67,10 @@ export function CheckoutForm(props: {
   );
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [embeddedRecurrente, setEmbeddedRecurrente] = useState<{
+    orderId: string;
+    checkoutUrl: string;
+  } | null>(null);
 
   // Manual Guatemala bank transfer state
   const [manualOrder, setManualOrder] = useState<{
@@ -222,6 +227,13 @@ export function CheckoutForm(props: {
         return;
       }
       if (data.flow === "redirect" && data.checkoutUrl) {
+        if (provider === "recurrente" && data.orderId) {
+          setEmbeddedRecurrente({
+            orderId: data.orderId,
+            checkoutUrl: data.checkoutUrl,
+          });
+          return;
+        }
         window.location.href = data.checkoutUrl;
         return;
       }
@@ -408,7 +420,15 @@ export function CheckoutForm(props: {
 
       {/* RIGHT COLUMN — PCI-Free Payment Panel */}
       <aside className="lg:sticky lg:top-8 lg:col-span-5">
-        {manualOrder ? (
+        {embeddedRecurrente ? (
+          <RecurrenteEmbeddedCheckout
+            orderId={embeddedRecurrente.orderId}
+            checkoutUrl={embeddedRecurrente.checkoutUrl}
+            storeName={props.storeName}
+            onSuccess={(redirectUrl) => router.push(redirectUrl)}
+            onCancel={() => setEmbeddedRecurrente(null)}
+          />
+        ) : manualOrder ? (
           <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="rounded-xl bg-teal-50 p-4">
               <p className="text-xs font-semibold uppercase text-teal-800">

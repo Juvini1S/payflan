@@ -95,6 +95,53 @@ async function recurrenteJsonRequest<T>(
   return data as T;
 }
 
+export async function verifyRecurrenteCheckout(
+  checkoutId: string,
+  ctx: GatewayRuntimeContext,
+): Promise<{ paid: boolean; status: string; paymentId?: string; raw: unknown }> {
+  const headers = getRecurrenteHeaders(ctx);
+  const response = await fetch(
+    `${RECURRENTE_API_BASE}/checkouts/${encodeURIComponent(checkoutId)}`,
+    {
+      method: "GET",
+      headers,
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  const rawText = await response.text();
+  let data: Record<string, unknown>;
+  try {
+    data = JSON.parse(rawText) as Record<string, unknown>;
+  } catch {
+    throw new Error(
+      `Recurrente verify returned non-JSON (HTTP ${response.status}).`,
+    );
+  }
+  if (!response.ok) {
+    throw new Error(
+      (typeof data.message === "string" && data.message) ||
+        `Recurrente verify error (${response.status})`,
+    );
+  }
+  const status = String(data.status || "").toLowerCase();
+  const paid =
+    status === "paid" ||
+    status === "completed" ||
+    status === "succeeded" ||
+    Boolean(data.paid_at);
+  return {
+    paid,
+    status: status || "unknown",
+    paymentId:
+      typeof data.payment_id === "string"
+        ? data.payment_id
+        : typeof data.id === "string"
+          ? data.id
+          : checkoutId,
+    raw: data,
+  };
+}
+
 export const recurrenteGateway: PaymentGatewayAdapter = {
   metadata: recurrenteMetadata,
 
