@@ -3,8 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    # Cuando publiques tu imagen en GHCR o Docker Hub, reemplaza `build` por:
-    # image: ghcr.io/tu-org/payments:latest
+    # Imagen publicada automáticamente por GitHub Actions en GHCR:
+    # image: ghcr.io/juvini1s/payments:latest
     container_name: payments
     restart: unless-stopped
     ports:
