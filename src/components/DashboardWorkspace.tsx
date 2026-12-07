@@ -17,6 +17,7 @@ interface StoreItem {
   defaultCurrency: string;
   supportEmail: string | null;
   allowedRedirectDomainsJson: string;
+  isDefault: boolean;
 }
 
 interface VariantItem {
@@ -295,6 +296,7 @@ export function DashboardWorkspace(props: {
 
   // Store Settings form
   const [storeNameEdit, setStoreNameEdit] = useState(activeStore?.name ?? "");
+  const [storeSlugEdit, setStoreSlugEdit] = useState(activeStore?.slug ?? "");
   const [storeDescEdit, setStoreDescEdit] = useState(
     activeStore?.description ?? "",
   );
@@ -739,6 +741,7 @@ export function DashboardWorkspace(props: {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: storeNameEdit,
+        slug: storeSlugEdit.trim().toLowerCase(),
         description: storeDescEdit,
         logoUrl: storeLogoEdit || null,
         primaryColor: storeColorEdit,
@@ -754,6 +757,50 @@ export function DashboardWorkspace(props: {
     }
     setFeedback("Configuración de tienda actualizada.");
     router.refresh();
+  }
+
+  async function handleSetDefaultStore(storeId: string) {
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/stores/${storeId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isDefault: true }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudo cambiar la tienda principal.");
+      return;
+    }
+    setFeedback("Tienda principal actualizada.");
+    window.location.assign(
+      `/dashboard?store=${encodeURIComponent(storeId)}&tab=${encodeURIComponent(tab)}`,
+    );
+  }
+
+  async function handleDeleteStore(storeId: string, storeName: string) {
+    if (
+      !window.confirm(
+        `¿Seguro que deseas eliminar la tienda "${storeName}" y todos sus productos, cupones y órdenes? Esta acción no se puede deshacer.`,
+      )
+    ) {
+      return;
+    }
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/stores/${storeId}`, { method: "DELETE" });
+    const data = (await res.json()) as {
+      error?: string;
+      nextStoreId?: string | null;
+    };
+    if (!res.ok) {
+      setError(data.error || "No se pudo eliminar la tienda.");
+      return;
+    }
+    const targetUrl = data.nextStoreId
+      ? `/dashboard?store=${encodeURIComponent(data.nextStoreId)}&tab=pro`
+      : "/dashboard";
+    window.location.assign(targetUrl);
   }
 
   async function handleIssueProLicense(e: React.FormEvent) {
@@ -995,16 +1042,15 @@ export function DashboardWorkspace(props: {
             <select
               value={selectedStoreId}
               onChange={(e) => {
-                router.push(
-                  `/dashboard?store=${encodeURIComponent(e.target.value)}&tab=${tab}`,
+                window.location.assign(
+                  `/dashboard?store=${encodeURIComponent(e.target.value)}&tab=${encodeURIComponent(tab)}`,
                 );
-                router.refresh();
               }}
               className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-medium"
             >
               {props.stores.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name} ({s.defaultCurrency})
+                  {s.name} ({s.defaultCurrency}){s.isDefault ? " ★" : ""}
                 </option>
               ))}
             </select>
@@ -1053,7 +1099,16 @@ export function DashboardWorkspace(props: {
             <button
               key={id}
               type="button"
-              onClick={() => setTab(id)}
+              onClick={() => {
+                setTab(id);
+                if (typeof window !== "undefined") {
+                  window.history.replaceState(
+                    null,
+                    "",
+                    `/dashboard?store=${encodeURIComponent(selectedStoreId)}&tab=${encodeURIComponent(id)}`,
+                  );
+                }
+              }}
               className={`rounded-xl px-4 py-2 text-sm font-semibold ${
                 tab === id
                   ? "bg-teal-700 text-white"
@@ -1448,9 +1503,21 @@ export function DashboardWorkspace(props: {
               </form>
 
               <section className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h2 className="text-lg font-bold">Productos publicados</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold">
+                    Productos publicados — {activeStore?.name}
+                  </h2>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] text-slate-600">
+                    /store/{activeStore?.slug}
+                  </span>
+                </div>
                 <div className="mt-4 space-y-3">
-                  {props.initialProducts.map((p) => (
+                  {props.initialProducts.length === 0 ? (
+                    <p className="py-6 text-center text-sm text-slate-500">
+                      Esta tienda todavía no tiene productos.
+                    </p>
+                  ) : (
+                    props.initialProducts.map((p) => (
                     <div
                       key={p.id}
                       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4"
@@ -1472,14 +1539,15 @@ export function DashboardWorkspace(props: {
                           Editar / Archivos
                         </button>
                         <Link
-                          href={`/buy/${p.slug}`}
+                          href={`/buy/${p.slug}${activeStore ? `?store=${encodeURIComponent(activeStore.slug)}` : ""}`}
+                          target="_blank"
                           className="rounded-lg border border-teal-600 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
                         >
                           Checkout →
                         </Link>
                       </div>
                     </div>
-                  ))}
+                  )))}
                 </div>
               </section>
             </div>
@@ -2381,7 +2449,7 @@ export function DashboardWorkspace(props: {
             <p className="text-xs text-slate-500">
               Estos datos personalizan tu Storefront, tu Checkout embebido y los correos de recibo.
             </p>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="block text-sm font-medium">Nombre de la tienda</label>
                 <input
@@ -2389,6 +2457,20 @@ export function DashboardWorkspace(props: {
                   value={storeNameEdit}
                   onChange={(e) => setStoreNameEdit(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Slug (URL)</label>
+                <input
+                  required
+                  value={storeSlugEdit}
+                  onChange={(e) =>
+                    setStoreSlugEdit(
+                      e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""),
+                    )
+                  }
+                  placeholder="mi-tienda"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm"
                 />
               </div>
               <div>
@@ -2465,12 +2547,36 @@ export function DashboardWorkspace(props: {
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-xs"
               />
             </div>
-            <button
-              type="submit"
-              className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
-            >
-              Guardar configuración de tienda
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <button
+                type="submit"
+                className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+              >
+                Guardar configuración de tienda
+              </button>
+              <div className="flex flex-wrap gap-2">
+                {activeStore && !activeStore.isDefault && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSetDefaultStore(activeStore.id)}
+                    className="rounded-xl border border-teal-700 px-4 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                  >
+                    ★ Hacer tienda principal
+                  </button>
+                )}
+                {activeStore && props.stores.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleDeleteStore(activeStore.id, activeStore.name)
+                    }
+                    className="rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                  >
+                    Eliminar esta tienda
+                  </button>
+                )}
+              </div>
+            </div>
           </form>
         )}
 
@@ -2589,8 +2695,70 @@ export function DashboardWorkspace(props: {
             </section>
 
             <section className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6">
-              <form onSubmit={handleCreateStore} className="space-y-3">
-                <h3 className="font-bold">Multi-tienda (Pro)</h3>
+              <div className="space-y-3">
+                <h3 className="font-bold">Tus tiendas ({props.stores.length})</h3>
+                <div className="space-y-2">
+                  {props.stores.map((s) => (
+                    <div
+                      key={s.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-900">
+                            {s.name}
+                          </span>
+                          {s.isDefault && (
+                            <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                              Principal (/)
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-mono text-[11px] text-slate-500">
+                          /store/{s.slug} · {s.defaultCurrency}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            window.location.assign(
+                              `/dashboard?store=${encodeURIComponent(s.id)}&tab=settings`,
+                            )
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          Editar
+                        </button>
+                        {!s.isDefault && (
+                          <button
+                            type="button"
+                            onClick={() => void handleSetDefaultStore(s.id)}
+                            className="rounded-lg border border-teal-600 bg-white px-2.5 py-1 font-semibold text-teal-700 hover:bg-teal-50"
+                          >
+                            Hacer principal
+                          </button>
+                        )}
+                        {props.stores.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteStore(s.id, s.name)}
+                            className="rounded-lg bg-red-600 px-2.5 py-1 font-semibold text-white hover:bg-red-700"
+                          >
+                            Eliminar
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <form
+                onSubmit={handleCreateStore}
+                className="space-y-3 border-t border-slate-200 pt-5"
+              >
+                <h3 className="font-bold">Crear tienda adicional (Pro)</h3>
                 <div className="grid grid-cols-2 gap-3">
                   <input
                     required

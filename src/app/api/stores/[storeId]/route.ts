@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { stores } from "@/db/schema";
+import { orders, stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 
 const updateStoreSchema = z.object({
   name: z.string().min(2).max(100).optional(),
+  slug: z
+    .string()
+    .min(2)
+    .max(50)
+    .regex(/^[a-z0-9-]+$/, "Slug must contain only lowercase letters, numbers, and hyphens")
+    .optional(),
   description: z.string().max(1000).optional(),
   logoUrl: z.string().url().nullable().optional().or(z.literal("")),
   primaryColor: z
@@ -16,6 +22,7 @@ const updateStoreSchema = z.object({
   defaultCurrency: z.string().length(3).optional(),
   supportEmail: z.string().email().nullable().optional().or(z.literal("")),
   allowedRedirectDomains: z.array(z.string().max(253)).optional(),
+  isDefault: z.boolean().optional(),
 });
 
 export async function PATCH(
@@ -40,10 +47,19 @@ export async function PATCH(
     }
 
     const now = new Date().toISOString();
+
+    if (body.isDefault === true) {
+      await db
+        .update(stores)
+        .set({ isDefault: false, updatedAt: now })
+        .where(eq(stores.ownerId, auth.user.id));
+    }
+
     await db
       .update(stores)
       .set({
         ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+        ...(body.slug !== undefined ? { slug: body.slug.trim().toLowerCase() } : {}),
         ...(body.description !== undefined
           ? { description: body.description.trim() }
           : {}),
@@ -66,6 +82,7 @@ export async function PATCH(
               ),
             }
           : {}),
+        ...(body.isDefault !== undefined ? { isDefault: body.isDefault } : {}),
         updatedAt: now,
       })
       .where(eq(stores.id, store.id));
@@ -77,6 +94,57 @@ export async function PATCH(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Could not update store.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ storeId: string }> },
+) {
+  const auth = await requireSession();
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { storeId } = await context.params;
+    const db = await getDb();
+
+    const userStores = await db.query.stores.findMany({
+      where: eq(stores.ownerId, auth.user.id),
+    });
+    const target = userStores.find((s) => s.id === storeId);
+    if (!target) {
+      return NextResponse.json({ error: "Store not found." }, { status: 404 });
+    }
+    if (userStores.length <= 1) {
+      return NextResponse.json(
+        { error: "No puedes eliminar tu única tienda activa." },
+        { status: 400 },
+      );
+    }
+
+    // Delete orders first because orders.product_id has ON DELETE RESTRICT
+    await db.delete(orders).where(eq(orders.storeId, target.id));
+    await db.delete(stores).where(eq(stores.id, target.id));
+
+    // If the deleted store was default, promote another store to default
+    if (target.isDefault) {
+      const fallback = userStores.find((s) => s.id !== target.id);
+      if (fallback) {
+        await db
+          .update(stores)
+          .set({ isDefault: true, updatedAt: new Date().toISOString() })
+          .where(and(eq(stores.id, fallback.id), ne(stores.id, target.id)));
+      }
+    }
+
+    const remaining = userStores.find((s) => s.id !== target.id);
+    return NextResponse.json({ ok: true, nextStoreId: remaining?.id ?? null });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Could not delete store.";
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

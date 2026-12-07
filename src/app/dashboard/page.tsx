@@ -38,11 +38,12 @@ export default async function DashboardPage(props: {
   const userStores = await db.query.stores.findMany({
     where: eq(stores.ownerId, auth.user.id),
   });
+  const defaultStore = userStores.find((s) => s.isDefault) ?? userStores[0];
   const activeStore =
     (search.store
       ? userStores.find((s) => s.id === search.store)
-      : userStores[0]) ??
-    userStores[0] ??
+      : defaultStore) ??
+    defaultStore ??
     null;
 
   const [
