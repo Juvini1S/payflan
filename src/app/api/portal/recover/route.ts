@@ -2,16 +2,24 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { customers, orders, productLicenses, products } from "@/db/schema";
+import {
+  customers,
+  orders,
+  productLicenses,
+  products,
+  webhookEndpoints,
+} from "@/db/schema";
 import { sendLicenseRecoveryEmail } from "@/lib/email.service";
+import { getEnv } from "@/lib/env";
+import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
 
 const recoverSchema = z.object({
   email: z.string().email(),
 });
 
-// Simple per-email cooldown (3 minutes) to avoid abuse
+// Simple per-email cooldown (2 minutes) to avoid abuse
 const recentRecoveryRequests = new Map<string, number>();
-const COOLDOWN_MS = 3 * 60 * 1000;
+const COOLDOWN_MS = 2 * 60 * 1000;
 
 export async function POST(request: Request) {
   try {
@@ -28,7 +36,6 @@ export async function POST(request: Request) {
       });
     }
     recentRecoveryRequests.set(email, nowMs);
-    // Keep map bounded
     if (recentRecoveryRequests.size > 500) {
       for (const [k, ts] of recentRecoveryRequests) {
         if (nowMs - ts > COOLDOWN_MS) recentRecoveryRequests.delete(k);
@@ -39,6 +46,15 @@ export async function POST(request: Request) {
     const matchedCustomers = await db.query.customers.findMany({
       where: eq(customers.email, email),
     });
+
+    let recoveryItems: Array<{
+      productName: string;
+      licenseKey: string;
+      orderNumber: string;
+      orderId: string;
+      seatLimit: number | null;
+      expiresAt: string | null;
+    }> = [];
 
     if (matchedCustomers.length > 0) {
       const customerIds = matchedCustomers.map((c) => c.id);
@@ -71,21 +87,43 @@ export async function POST(request: Request) {
         const prodMap = new Map(matchedProducts.map((p) => [p.id, p]));
         const ordMap = new Map(matchedOrders.map((o) => [o.id, o]));
 
-        await sendLicenseRecoveryEmail({
-          toEmail: email,
-          licenses: activeLicenses.map((lic) => ({
-            productName: prodMap.get(lic.productId)?.name ?? "Producto",
-            licenseKey: lic.licenseKey,
-            orderNumber: ordMap.get(lic.orderId)?.orderNumber ?? "ORD",
-            orderId: lic.orderId,
-            seatLimit: lic.seatLimit,
-            expiresAt: lic.expiresAt,
-          })),
-        });
+        recoveryItems = activeLicenses.map((lic) => ({
+          productName: prodMap.get(lic.productId)?.name ?? "Producto",
+          licenseKey: lic.licenseKey,
+          orderNumber: ordMap.get(lic.orderId)?.orderNumber ?? "ORD",
+          orderId: lic.orderId,
+          seatLimit: lic.seatLimit,
+          expiresAt: lic.expiresAt,
+        }));
       }
     }
 
-    // Always return neutral message to prevent email enumeration
+    const hasResendInPayments = Boolean(await getEnv("RESEND_API_KEY"));
+    if (hasResendInPayments) {
+      if (recoveryItems.length > 0) {
+        await sendLicenseRecoveryEmail({
+          toEmail: email,
+          licenses: recoveryItems,
+        });
+      }
+    } else {
+      // Delegate email delivery to connected store webhook(s) (e.g. Cloudflare Worker with Resend + D1)
+      const activeEndpoints = await db.query.webhookEndpoints.findMany({
+        where: eq(webhookEndpoints.active, true),
+      });
+      const storeIds = Array.from(
+        new Set(activeEndpoints.map((e) => e.storeId)),
+      );
+      await Promise.allSettled(
+        storeIds.map((storeId) =>
+          dispatchStoreWebhooks(storeId, "license.recovery_requested", {
+            customerEmail: email,
+            licenses: recoveryItems,
+          }),
+        ),
+      );
+    }
+
     return NextResponse.json({
       ok: true,
       message:

@@ -14,6 +14,7 @@ export type OutboundWebhookEvent =
   | "license.updated"
   | "license.revoked"
   | "license.reactivated"
+  | "license.recovery_requested"
   | "license.activated"
   | "license.deactivated"
   | "subscription.created"

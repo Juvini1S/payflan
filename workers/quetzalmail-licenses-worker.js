@@ -729,6 +729,52 @@ async function handlePaymentsWebhook(request, env) {
           }
         }
       }
+    } else if (eventType === "license.recovery_requested") {
+      const targetEmail = String(data.customerEmail || "")
+        .trim()
+        .toLowerCase();
+      if (targetEmail) {
+        const d1Rows = await env.DB.prepare(
+          `SELECT license_key, plan, seat_limit, expires_at, order_id
+           FROM licenses
+           WHERE LOWER(TRIM(customer_email)) = ?
+             AND status = 'active'
+           ORDER BY id DESC
+           LIMIT 50`,
+        )
+          .bind(targetEmail)
+          .all();
+
+        const byKey = new Map();
+        for (const item of Array.isArray(data.licenses) ? data.licenses : []) {
+          if (item && item.licenseKey) {
+            byKey.set(String(item.licenseKey).trim().toUpperCase(), {
+              productName: item.productName || BRAND.name,
+              licenseKey: String(item.licenseKey).trim(),
+              orderNumber: item.orderNumber || "",
+              seatLimit: item.seatLimit ?? null,
+              expiresAt: item.expiresAt ?? null,
+            });
+          }
+        }
+        for (const row of d1Rows.results || []) {
+          const k = String(row.license_key || "").trim().toUpperCase();
+          if (k && !byKey.has(k)) {
+            byKey.set(k, {
+              productName: `${BRAND.name} ${String(row.plan || "pro").toUpperCase()}`,
+              licenseKey: String(row.license_key).trim(),
+              orderNumber: row.order_id || "",
+              seatLimit: row.seat_limit ?? null,
+              expiresAt: row.expires_at ?? null,
+            });
+          }
+        }
+
+        const merged = Array.from(byKey.values());
+        if (merged.length > 0) {
+          await sendRecoveryEmail(env, { to: targetEmail, licenses: merged });
+        }
+      }
     }
   } catch (err) {
     await env.DB.prepare(`DELETE FROM webhook_events WHERE event_id = ?`)
@@ -1688,6 +1734,60 @@ async function sendLicenseEmail(
       subject: `Tu licencia de ${BRAND.name} ${planName}`,
       html: htmlBody,
       text: `Tu licencia de ${BRAND.name} ${planName} (${cycleText}, ${seatsText}) está activa:\n\n${licenseKey}\n\nVigencia: ${validityText}\nActívala en Settings -> Licenses.\nSoporte: ${BRAND.supportEmail}`,
+    }),
+  });
+  return { ok: res.ok, status: res.status };
+}
+
+async function sendRecoveryEmail(env, { to, licenses }) {
+  if (!env.RESEND_API_KEY || !to || !licenses || licenses.length === 0) {
+    return { ok: false, skipped: true };
+  }
+  const fromAddress = env.LICENSE_FROM_EMAIL || BRAND.defaultFromEmail;
+  const rowsHtml = licenses
+    .map(
+      (lic) => `
+      <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:14px;margin:12px 0;">
+        <p style="margin:0 0 4px;font-size:13px;font-weight:700;color:#0f172a;">
+          ${escapeHtml(lic.productName || BRAND.name)}${lic.orderNumber ? ` <span style="color:#64748b;font-weight:400;">(${escapeHtml(lic.orderNumber)})</span>` : ""}
+        </p>
+        <p style="margin:0 0 6px;font-family:monospace;font-size:15px;font-weight:700;color:#134e4a;word-break:break-all;">
+          ${escapeHtml(lic.licenseKey)}
+        </p>
+        <p style="margin:0;font-size:12px;color:#475569;">
+          Cuentas: ${lic.seatLimit === null ? "Ilimitadas" : escapeHtml(String(lic.seatLimit))} ·
+          Vigencia: ${lic.expiresAt ? escapeHtml(String(lic.expiresAt).slice(0, 10)) : "Vitalicia"}
+        </p>
+      </div>`,
+    )
+    .join("");
+
+  const textLines = licenses.map(
+    (lic) =>
+      `- ${lic.productName || BRAND.name}: ${lic.licenseKey} (Cuentas: ${lic.seatLimit === null ? "Ilimitadas" : lic.seatLimit}, Vigencia: ${lic.expiresAt ? String(lic.expiresAt).slice(0, 10) : "Vitalicia"})`,
+  );
+
+  const htmlBody = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:580px;margin:0 auto;color:#0f172a;line-height:1.6;">
+      <h2 style="margin-bottom:6px;">Recuperación de licencias</h2>
+      <p style="color:#475569;margin-top:0;">Aquí tienes las licencias activas asociadas a <strong>${escapeHtml(to)}</strong>:</p>
+      ${rowsHtml}
+      <p style="font-size:12px;color:#64748b;margin-top:20px;">Soporte: ${escapeHtml(BRAND.supportEmail)}</p>
+    </div>
+  `.trim();
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: fromAddress,
+      to: [to],
+      subject: `Tus licencias activas (${licenses.length}) — ${BRAND.name}`,
+      html: htmlBody,
+      text: `Tus licencias activas asociadas a ${to}:\n\n${textLines.join("\n")}\n\nSoporte: ${BRAND.supportEmail}`,
     }),
   });
   return { ok: res.ok, status: res.status };
