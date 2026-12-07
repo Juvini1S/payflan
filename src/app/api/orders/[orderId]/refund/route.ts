@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { orders, stores } from "@/db/schema";
+import { orders, productLicenses, stores } from "@/db/schema";
 import type { GatewayMode, GatewayProviderId } from "@/gateways/types";
 import { requireSession } from "@/lib/auth";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
@@ -84,11 +84,23 @@ export async function POST(
       })
       .where(eq(orders.id, order.id));
 
+    const issuedLicense = await db.query.productLicenses.findFirst({
+      where: eq(productLicenses.orderId, order.id),
+    });
+    if (issuedLicense && nextStatus === "refunded") {
+      await db
+        .update(productLicenses)
+        .set({ status: "revoked", updatedAt: new Date().toISOString() })
+        .where(eq(productLicenses.id, issuedLicense.id));
+    }
+
     await dispatchStoreWebhooks(order.storeId, "order.refunded", {
       orderId: order.id,
       orderNumber: order.orderNumber,
       refundedCents: refundAmount,
       status: nextStatus,
+      licenseKey: issuedLicense?.licenseKey ?? null,
+      licenseKeyHash: issuedLicense?.licenseKeyHash ?? null,
     });
 
     return NextResponse.json({

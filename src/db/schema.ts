@@ -117,6 +117,8 @@ export const products = sqliteTable(
     licenseEnabled: integer("license_enabled", { mode: "boolean" })
       .notNull()
       .default(false),
+    licensePrefix: text("license_prefix").notNull().default("PAY"),
+    licenseFormat: text("license_format").notNull().default("key"), // key | ed25519_pro
     externalProductId: text("external_product_id"),
     licensePlan: text("license_plan"),
     licenseFeaturesJson: text("license_features_json").notNull().default("[]"),

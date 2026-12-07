@@ -16,6 +16,8 @@ const updateProductSchema = z.object({
   currency: z.string().length(3).optional(),
   deliveryContent: z.string().max(10000).optional(),
   licenseEnabled: z.boolean().optional(),
+  licensePrefix: z.string().min(1).max(8).optional(),
+  licenseFormat: z.enum(["key", "ed25519_pro"]).optional(),
   externalProductId: z.string().max(128).nullable().optional().or(z.literal("")),
   licensePlan: z.string().max(40).nullable().optional().or(z.literal("")),
   licenseFeatures: z.array(z.string()).optional(),
@@ -84,6 +86,12 @@ export async function PATCH(
           : {}),
         ...(body.licenseEnabled !== undefined
           ? { licenseEnabled: body.licenseEnabled }
+          : {}),
+        ...(body.licensePrefix !== undefined
+          ? { licensePrefix: body.licensePrefix.trim().toUpperCase() || "PAY" }
+          : {}),
+        ...(body.licenseFormat !== undefined
+          ? { licenseFormat: body.licenseFormat }
           : {}),
         ...(body.externalProductId !== undefined
           ? { externalProductId: body.externalProductId || null }

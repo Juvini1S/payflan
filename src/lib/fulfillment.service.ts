@@ -14,6 +14,11 @@ import {
 } from "@/db/schema";
 import { generateLicenseKey, sha256Hex } from "./crypto";
 import { sendOrderReceiptEmail } from "./email.service";
+import { getEnv } from "./env";
+import {
+  PLATFORM_PRO_FEATURES,
+  signPlatformLicense,
+} from "./platform-license";
 import { dispatchStoreWebhooks } from "./webhooks.service";
 
 export interface FulfillOrderInput {
@@ -151,7 +156,34 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     const seatLimit =
       baseLimit === null ? null : baseLimit + Math.max(0, order.extraSeats);
     const licenseId = crypto.randomUUID();
-    const licenseKey = generateLicenseKey("PAY");
+    const prefix =
+      (product.licensePrefix || "PAY")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 8) || "PAY";
+
+    let licenseKey = generateLicenseKey(prefix);
+
+    // Optional vendor autopilot: sign an Ed25519 Payments Pro token (`PAYLIC1...`)
+    if (product.licenseFormat === "ed25519_pro") {
+      const issuerPrivateKey = await getEnv("LICENSE_ISSUER_PRIVATE_KEY");
+      if (issuerPrivateKey) {
+        licenseKey = await signPlatformLicense(
+          {
+            key: generateLicenseKey("PRO"),
+            plan: "pro",
+            email: normalizedEmail,
+            features: [...PLATFORM_PRO_FEATURES],
+            maxStores: seatLimit,
+            issuedAt: now,
+            expiresAt: null,
+          },
+          issuerPrivateKey,
+        );
+      }
+    }
+
     const licenseKeyHash = await sha256Hex(licenseKey);
 
     await db.insert(productLicenses).values({
@@ -179,10 +211,16 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     await dispatchStoreWebhooks(order.storeId, "license.created", {
       licenseId,
       licenseKey,
+      licenseKeyHash,
+      licensePrefix: prefix,
       orderId: order.id,
+      orderNumber: order.orderNumber,
       productId: order.productId,
+      externalProductId: product.externalProductId ?? null,
+      licensePlan: product.licensePlan ?? null,
       seatLimit,
       customerEmail: normalizedEmail,
+      customerName: customer.name,
     });
   }
 
@@ -201,9 +239,16 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       currency: order.currency,
       gatewayProvider: order.gatewayProvider,
       customerEmail: normalizedEmail,
+      customerName: customer.name,
       productId: order.productId,
+      externalProductId: product?.externalProductId ?? null,
+      licensePlan: product?.licensePlan ?? null,
+      licensePrefix: product?.licensePrefix ?? "PAY",
+      seatLimit: issuedLicense?.seatLimit ?? null,
       variantId: order.variantId,
+      subscriptionId,
       licenseKey: issuedLicense?.licenseKey ?? null,
+      licenseKeyHash: issuedLicense?.licenseKeyHash ?? null,
     }),
     sendOrderReceiptEmail({
       toEmail: normalizedEmail,

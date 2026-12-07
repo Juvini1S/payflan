@@ -354,8 +354,9 @@ test("dLocal Go and NOWPayments verify HMAC-SHA256 and canonical HMAC-SHA512 web
   );
 });
 
-test("SHA-256 licenseKeyHash matches QuetzalMail 64-char hex format", async () => {
-  const key = "PAY-ABCD-EFGH-JKLM-2345";
+test("SHA-256 licenseKeyHash and custom QM prefix match QuetzalMail format", async () => {
+  const key = generateLicenseKey("QM");
+  assert.match(key, /^QM-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
   const hash = await sha256Hex(key);
   assert.equal(hash.length, 64);
   assert.match(hash, /^[0-9a-f]{64}$/);
