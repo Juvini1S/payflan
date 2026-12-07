@@ -68,7 +68,10 @@ export async function POST(
       description: body.description,
       priceCents: body.priceCents,
       currency: (body.currency ?? owned.product.currency).toUpperCase(),
-      billingInterval: body.billingInterval ?? owned.product.billingInterval,
+      billingInterval:
+        body.billingInterval === undefined
+          ? owned.product.billingInterval
+          : body.billingInterval,
       trialDays: 0,
       seatLimit: body.seatLimit ?? null,
       sortOrder: 0,

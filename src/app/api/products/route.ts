@@ -154,7 +154,10 @@ export async function POST(request: Request) {
         description: v.description,
         priceCents: v.priceCents,
         currency: (v.currency ?? currency).toUpperCase(),
-        billingInterval: v.billingInterval ?? body.billingInterval ?? null,
+        billingInterval:
+          v.billingInterval === undefined
+            ? (body.billingInterval ?? null)
+            : v.billingInterval,
         trialDays: v.trialDays,
         seatLimit: v.seatLimit ?? null,
         deliveryContent: v.deliveryContent ?? null,

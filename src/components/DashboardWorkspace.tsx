@@ -26,6 +26,7 @@ interface VariantItem {
   description: string;
   priceCents: number;
   currency: string;
+  billingInterval?: string | null;
 }
 
 interface FileItem {
@@ -245,6 +246,10 @@ export function DashboardWorkspace(props: {
   const [editExtraSeatLabel, setEditExtraSeatLabel] = useState("Cuentas extra");
   const [variantName, setVariantName] = useState("");
   const [variantPrice, setVariantPrice] = useState("149.00");
+  const [variantInterval, setVariantInterval] = useState<
+    "month" | "year" | "one_time"
+  >("month");
+  const [installingQuetzal, setInstallingQuetzal] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
 
   // Coupons form
@@ -496,6 +501,7 @@ export function DashboardWorkspace(props: {
         basePriceCents: priceCents,
         currency: prodCurrency,
         pricingModel: prodModel,
+        billingInterval: prodModel === "subscription" ? "month" : null,
         licenseEnabled: prodLicense,
         licensePrefix: prodLicensePrefix.trim().toUpperCase() || "PAY",
         licenseFormat: prodLicenseFormat,
@@ -601,6 +607,146 @@ export function DashboardWorkspace(props: {
     router.refresh();
   }
 
+  async function handleInstallQuetzalMailCatalog(currency: "USD" | "GTQ") {
+    setError("");
+    setFeedback("");
+    setInstallingQuetzal(true);
+    try {
+      const isGtq = currency === "GTQ";
+      const payloads = [
+        {
+          storeId: selectedStoreId,
+          name: "QuetzalMail Pro",
+          slug: "quetzalmail-pro",
+          category: "QuetzalMail",
+          description:
+            "Licencia QuetzalMail Pro: marca personalizada, reenvío de correos y de 2 a 8 cuentas expandibles.",
+          pricingModel: "subscription",
+          billingInterval: "month",
+          basePriceCents: isGtq ? 3900 : 500,
+          currency,
+          licenseEnabled: true,
+          licensePrefix: "QM",
+          licenseFormat: "key",
+          externalProductId: "ebafa58f-af9f-4b8a-a48d-6cfd44dd2053",
+          licensePlan: "pro",
+          licenseFeatures: [
+            "custom_branding",
+            "multi_account",
+            "email_forwarding",
+          ],
+          baseSeatLimit: 2,
+          allowExtraSeats: true,
+          maxExtraSeats: 6,
+          extraSeatPriceCents: isGtq ? 1170 : 150,
+          extraSeatLabel: "Cuentas extra",
+          variants: [
+            {
+              name: "Mensual",
+              description: "Renovación cada mes · 2 cuentas base",
+              priceCents: isGtq ? 3900 : 500,
+              currency,
+              billingInterval: "month",
+              seatLimit: 2,
+            },
+            {
+              name: "Anual (2 meses gratis)",
+              description: "Ahorra 2 meses · 2 cuentas base",
+              priceCents: isGtq ? 39000 : 5000,
+              currency,
+              billingInterval: "year",
+              seatLimit: 2,
+            },
+          ],
+        },
+        {
+          storeId: selectedStoreId,
+          name: "QuetzalMail Team",
+          slug: "quetzalmail-team",
+          category: "QuetzalMail",
+          description:
+            "Licencia QuetzalMail Team: cuentas ilimitadas, buzones compartidos y opción Vitalicia (Lifetime).",
+          pricingModel: "subscription",
+          billingInterval: "month",
+          basePriceCents: isGtq ? 19500 : 2500,
+          currency,
+          licenseEnabled: true,
+          licensePrefix: "QM",
+          licenseFormat: "key",
+          externalProductId: "6e42b54c-3221-4f8f-93a7-bab494f9e224",
+          licensePlan: "team",
+          licenseFeatures: [
+            "custom_branding",
+            "multi_account",
+            "email_forwarding",
+            "shared_mailboxes",
+          ],
+          baseSeatLimit: null,
+          allowExtraSeats: false,
+          maxExtraSeats: null,
+          extraSeatPriceCents: 0,
+          extraSeatLabel: "Cuentas extra",
+          variants: [
+            {
+              name: "Mensual",
+              description: "Cuentas ilimitadas · pago mensual",
+              priceCents: isGtq ? 19500 : 2500,
+              currency,
+              billingInterval: "month",
+              seatLimit: null,
+            },
+            {
+              name: "Anual (2 meses gratis)",
+              description: "Cuentas ilimitadas · ahorra 2 meses",
+              priceCents: isGtq ? 195000 : 25000,
+              currency,
+              billingInterval: "year",
+              seatLimit: null,
+            },
+            {
+              name: "Vitalicia (Lifetime)",
+              description: "Pago único de por vida · cuentas ilimitadas",
+              priceCents: isGtq ? 234000 : 30000,
+              currency,
+              billingInterval: null,
+              seatLimit: null,
+            },
+          ],
+        },
+      ];
+
+      const createdNames: string[] = [];
+      const skippedErrors: string[] = [];
+      for (const body of payloads) {
+        const res = await fetch("/api/products", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = (await res.json()) as { error?: string };
+        if (res.ok) {
+          createdNames.push(body.name);
+        } else {
+          skippedErrors.push(`${body.name}: ${data.error || "ya existe"}`);
+        }
+      }
+
+      if (createdNames.length > 0) {
+        setFeedback(
+          `Catálogo QuetzalMail creado en ${currency}: ${createdNames.join(" y ")} (con todas sus variantes y precios).`,
+        );
+      }
+      if (skippedErrors.length > 0) {
+        setError(
+          `Algunos productos ya existían (elimínalos primero si quieres regenerarlos): ${skippedErrors.join(" | ")}`,
+        );
+      }
+      router.refresh();
+    } finally {
+      setInstallingQuetzal(false);
+    }
+  }
+
   async function handleAddVariant(e: React.FormEvent) {
     e.preventDefault();
     if (!managingProduct) return;
@@ -613,6 +759,7 @@ export function DashboardWorkspace(props: {
         name: variantName,
         priceCents: Math.round(Number(variantPrice) * 100),
         currency: managingProduct.currency,
+        billingInterval: variantInterval === "one_time" ? null : variantInterval,
       }),
     });
     const data = (await res.json()) as { error?: string };
@@ -1344,20 +1491,34 @@ export function DashboardWorkspace(props: {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-lg font-bold">Nuevo producto</h2>
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      disabled={installingQuetzal}
+                      onClick={() =>
+                        void handleInstallQuetzalMailCatalog(
+                          prodCurrency === "GTQ" ? "GTQ" : "USD",
+                        )
+                      }
+                      className="rounded-lg bg-teal-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                    >
+                      {installingQuetzal
+                        ? "Instalando..."
+                        : `⚡ Auto-crear Pro + Team (${prodCurrency === "GTQ" ? "GTQ" : "USD"})`}
+                    </button>
                     <button
                       type="button"
                       onClick={() => applyQuetzalMailPreset("pro")}
                       className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
                     >
-                      + Plantilla QuetzalMail Pro
+                      + Plantilla Pro
                     </button>
                     <button
                       type="button"
                       onClick={() => applyQuetzalMailPreset("team")}
                       className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                     >
-                      + QuetzalMail Team
+                      + Plantilla Team
                     </button>
                     {props.isLicenseIssuer && (
                       <button
@@ -1887,28 +2048,45 @@ export function DashboardWorkspace(props: {
                   {/* Variants */}
                   <div className="space-y-3">
                     <h4 className="text-sm font-bold">Variantes / Planes</h4>
-                    <form onSubmit={handleAddVariant} className="flex gap-2">
-                      <input
-                        required
-                        value={variantName}
-                        onChange={(e) => setVariantName(e.target.value)}
-                        placeholder="Ej. Team (5 usuarios)"
-                        className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs"
-                      />
-                      <input
-                        required
-                        type="number"
-                        step="0.01"
-                        value={variantPrice}
-                        onChange={(e) => setVariantPrice(e.target.value)}
-                        className="w-24 rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
-                      />
-                      <button
-                        type="submit"
-                        className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
-                      >
-                        +
-                      </button>
+                    <form onSubmit={handleAddVariant} className="space-y-2">
+                      <div className="flex gap-2">
+                        <input
+                          required
+                          value={variantName}
+                          onChange={(e) => setVariantName(e.target.value)}
+                          placeholder="Ej. Anual (2 meses gratis)"
+                          className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        />
+                        <input
+                          required
+                          type="number"
+                          step="0.01"
+                          value={variantPrice}
+                          onChange={(e) => setVariantPrice(e.target.value)}
+                          className="w-24 rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <select
+                          value={variantInterval}
+                          onChange={(e) =>
+                            setVariantInterval(
+                              e.target.value as "month" | "year" | "one_time",
+                            )
+                          }
+                          className="flex-1 rounded-xl border border-slate-300 px-3 py-1.5 text-xs"
+                        >
+                          <option value="month">Ciclo: Mensual (33d gracia)</option>
+                          <option value="year">Ciclo: Anual (368d gracia)</option>
+                          <option value="one_time">Pago único / Vitalicia</option>
+                        </select>
+                        <button
+                          type="submit"
+                          className="rounded-xl bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white"
+                        >
+                          + Agregar
+                        </button>
+                      </div>
                     </form>
                     <div className="space-y-2">
                       {managingProduct.variants.map((v) => (

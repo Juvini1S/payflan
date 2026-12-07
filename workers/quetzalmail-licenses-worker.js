@@ -363,10 +363,10 @@ async function handlePaymentsWebhook(request, env) {
         : String(data.billingInterval || "").toLowerCase() === "year"
           ? "yearly"
           : "monthly";
-      const expiresAt = computeExpirationIso(
-        billingMode,
-        data.currentPeriodEnd || null,
-      );
+      const expiresAt =
+        data.expiresAt && Number.isFinite(Date.parse(data.expiresAt))
+          ? new Date(Date.parse(data.expiresAt)).toISOString()
+          : computeExpirationIso(billingMode, data.currentPeriodEnd || null);
       const productId = PRODUCT_IDS[plan];
 
       // Preserve the exact QM-... key issued by Payments so buyer & Worker match 1:1
@@ -480,6 +480,52 @@ async function handlePaymentsWebhook(request, env) {
           { label: "Estado", value: data.status || "refunded" },
         ],
       });
+    } else if (eventType === "subscription.renewed") {
+      const subId = data.subscriptionId || data.gatewaySubscriptionId;
+      let lic = null;
+      if (data.licenseKey) {
+        lic = await env.DB.prepare(
+          `SELECT * FROM licenses WHERE UPPER(TRIM(license_key)) = UPPER(?)`,
+        )
+          .bind(String(data.licenseKey).trim())
+          .first();
+      }
+      if (!lic && subId) {
+        lic = await env.DB.prepare(
+          `SELECT * FROM licenses WHERE subscription_id = ? ORDER BY created_at DESC LIMIT 1`,
+        )
+          .bind(String(subId))
+          .first();
+      }
+
+      if (lic && lic.billing_mode !== "lifetime") {
+        const mode =
+          String(data.billingInterval || "").toLowerCase() === "year" ||
+          lic.billing_mode === "yearly"
+            ? "yearly"
+            : "monthly";
+        const nextExp =
+          data.expiresAt && Number.isFinite(Date.parse(data.expiresAt))
+            ? new Date(Date.parse(data.expiresAt)).toISOString()
+            : computeExpirationIso(mode, lic.expires_at);
+
+        await env.DB.prepare(
+          `UPDATE licenses SET status = 'active', expires_at = ? WHERE id = ?`,
+        )
+          .bind(nextExp, lic.id)
+          .run();
+
+        await notifyAdmin(env, {
+          emoji: "🔄",
+          title: "Renovación confirmada (Payments)",
+          lines: [
+            { label: "Plan", value: `${BRAND.name} ${String(lic.plan || "pro").toUpperCase()}` },
+            { label: "Cliente", value: lic.customer_email || data.customerEmail || "Sin correo" },
+            { label: "Licencia", value: lic.license_key },
+            { label: "Nueva vigencia", value: nextExp.slice(0, 10) },
+          ],
+        });
+      }
     } else if (eventType === "subscription.cancelled") {
       const subId = data.subscriptionId || data.gatewaySubscriptionId;
       let revokedImmediately = false;
@@ -1420,21 +1466,16 @@ if (getTok()) {
 // 4. UTILITIES, TELEGRAM ALERTS, D1 BACKUP & OPTIONAL EMAIL
 // ============================================================================
 
-function computeExpirationIso(billingMode, periodEndIso = null) {
+function computeExpirationIso(billingMode, baseOrPeriodEndIso = null) {
   if (billingMode === "lifetime") return null;
-  if (periodEndIso && Number.isFinite(Date.parse(periodEndIso))) {
-    // Add 3 days grace period after billing cycle end
-    const d = new Date(Date.parse(periodEndIso));
-    d.setUTCDate(d.getUTCDate() + 3);
-    return d.toISOString();
+  const nowMs = Date.now();
+  const days = billingMode === "yearly" ? 368 : 33;
+  if (baseOrPeriodEndIso && Number.isFinite(Date.parse(baseOrPeriodEndIso))) {
+    const parsedMs = Date.parse(baseOrPeriodEndIso);
+    const startMs = parsedMs > nowMs ? parsedMs : nowMs;
+    return new Date(startMs + days * 24 * 60 * 60 * 1000).toISOString();
   }
-  const d = new Date();
-  if (billingMode === "yearly") {
-    d.setUTCDate(d.getUTCDate() + 370);
-  } else {
-    d.setUTCDate(d.getUTCDate() + 33);
-  }
-  return d.toISOString();
+  return new Date(nowMs + days * 24 * 60 * 60 * 1000).toISOString();
 }
 
 function generateLicenseKey(plan) {

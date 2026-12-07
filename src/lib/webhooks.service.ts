@@ -17,6 +17,7 @@ export type OutboundWebhookEvent =
   | "license.activated"
   | "license.deactivated"
   | "subscription.created"
+  | "subscription.renewed"
   | "subscription.cancelled";
 
 export async function dispatchStoreWebhooks(

@@ -45,6 +45,7 @@ export function CheckoutForm(props: {
     description: string;
     priceCents: number;
     currency: string;
+    billingInterval?: string | null;
   }>;
   gateways: Array<{ provider: string; displayName: string; mode: string }>;
   paypalClientId?: string;
@@ -88,12 +89,19 @@ export function CheckoutForm(props: {
   const selectedVariant = props.variants.find((v) => v.id === variantId);
   const activeCurrency =
     preview?.currency ?? selectedVariant?.currency ?? props.product.currency;
+  const activeBillingInterval = selectedVariant
+    ? (selectedVariant.billingInterval ?? null)
+    : props.product.billingInterval;
   const activeUnitCents =
     props.product.pricingModel === "pwyw"
       ? Math.round(Number(customAmount || 0) * 100)
       : (selectedVariant?.priceCents ?? props.product.basePriceCents);
+  const activeExtraSeatUnitCents =
+    props.product.billingInterval !== "year" && activeBillingInterval === "year"
+      ? props.product.extraSeatPriceCents * 10
+      : props.product.extraSeatPriceCents;
   const extraSeatsTotalCents = props.product.allowExtraSeats
-    ? extraSeats * props.product.extraSeatPriceCents
+    ? extraSeats * activeExtraSeatUnitCents
     : 0;
   const fallbackSubtotal = activeUnitCents + extraSeatsTotalCents;
   const subtotalCents = preview ? preview.subtotalCents : fallbackSubtotal;
@@ -116,8 +124,8 @@ export function CheckoutForm(props: {
   }
 
   const billingSuffix =
-    props.product.pricingModel === "subscription"
-      ? props.product.billingInterval === "year"
+    props.product.pricingModel === "subscription" && activeBillingInterval
+      ? activeBillingInterval === "year"
         ? "/año"
         : "/mes"
       : "";
@@ -680,7 +688,7 @@ export function CheckoutForm(props: {
                     <span>
                       {props.product.extraSeatLabel || "Cuentas extra"}
                       <span className="ml-1.5 text-xs text-slate-400">
-                        ({formatMoney(props.product.extraSeatPriceCents, activeCurrency)} c/u)
+                        ({formatMoney(activeExtraSeatUnitCents, activeCurrency)} c/u)
                       </span>
                     </span>
                     <span className="font-medium text-slate-900">

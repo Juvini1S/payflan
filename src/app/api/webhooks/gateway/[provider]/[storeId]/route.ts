@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { orders, subscriptions } from "@/db/schema";
 import type { GatewayProviderId } from "@/gateways/types";
-import { fulfillPaidOrder } from "@/lib/fulfillment.service";
+import { fulfillPaidOrder, renewSubscription } from "@/lib/fulfillment.service";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
 import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
 
@@ -46,11 +46,26 @@ export async function POST(
         });
         targetOrderId = orderBySession?.id;
       }
+
       if (targetOrderId) {
-        await fulfillPaidOrder({
+        const fulfilled = await fulfillPaidOrder({
           orderId: targetOrderId,
           gatewayPaymentId: event.gatewayPaymentId,
           gatewaySubscriptionId: event.gatewaySubscriptionId,
+        });
+        // If initial order was already paid and this is a recurring charge, renew subscription!
+        if (fulfilled.alreadyFulfilled && event.gatewaySubscriptionId) {
+          await renewSubscription({
+            storeId,
+            gatewaySubscriptionId: event.gatewaySubscriptionId,
+            gatewayPaymentId: event.gatewayPaymentId,
+          });
+        }
+      } else if (event.gatewaySubscriptionId) {
+        await renewSubscription({
+          storeId,
+          gatewaySubscriptionId: event.gatewaySubscriptionId,
+          gatewayPaymentId: event.gatewayPaymentId,
         });
       }
     } else if (event.type === "payment.failed" && event.orderId) {
@@ -107,6 +122,7 @@ export async function POST(
         await dispatchStoreWebhooks(storeId, "subscription.cancelled", {
           subscriptionId: sub.id,
           gatewaySubscriptionId: sub.gatewaySubscriptionId,
+          currentPeriodEnd: sub.currentPeriodEnd,
         });
       }
     }

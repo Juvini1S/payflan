@@ -28,6 +28,21 @@ export interface FulfillOrderInput {
 }
 
 /**
+ * Computes license expiration with 3-day billing grace period
+ * (33 days for monthly, 368 days for yearly), extending from baseIso if still in the future.
+ */
+export function computeSubscriptionGraceExpiry(
+  interval: "month" | "year",
+  baseIso?: string | null,
+): string {
+  const nowMs = Date.now();
+  const baseMs = baseIso ? Date.parse(baseIso) : NaN;
+  const startMs = Number.isFinite(baseMs) && baseMs > nowMs ? baseMs : nowMs;
+  const days = interval === "year" ? 368 : 33;
+  return new Date(startMs + days * 24 * 60 * 60 * 1000).toISOString();
+}
+
+/**
  * Idempotently fulfills a paid order:
  * - Marks order as `paid`
  * - Upserts customer record
@@ -112,13 +127,21 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       })
     : null;
 
-  // Create subscription if recurring
+  // Create subscription if recurring (a variant with billingInterval === null is one-time / lifetime)
   let subscriptionId: string | null = null;
   let currentPeriodEnd: string | null = null;
-  const resolvedInterval =
-    variant?.billingInterval ?? product?.billingInterval ?? null;
-  if (product?.pricingModel === "subscription" && input.gatewaySubscriptionId) {
-    subscriptionId = crypto.randomUUID();
+  let licenseExpiresAt: string | null = null;
+  const resolvedInterval = (
+    variant ? variant.billingInterval : product?.billingInterval
+  ) as "month" | "year" | null;
+  const effectivePricingModel =
+    product?.pricingModel === "subscription" && resolvedInterval !== null
+      ? "subscription"
+      : product?.pricingModel === "subscription"
+        ? "one_time"
+        : (product?.pricingModel ?? "one_time");
+
+  if (effectivePricingModel === "subscription") {
     const interval = resolvedInterval ?? "month";
     const periodEnd = new Date();
     if (interval === "year") {
@@ -127,32 +150,39 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       periodEnd.setMonth(periodEnd.getMonth() + 1);
     }
     currentPeriodEnd = periodEnd.toISOString();
-    await db.insert(subscriptions).values({
-      id: subscriptionId,
-      storeId: order.storeId,
-      customerId: customer.id,
-      productId: order.productId,
-      variantId: order.variantId,
-      orderId: order.id,
-      gatewayProvider: order.gatewayProvider,
-      gatewayMode: order.gatewayMode,
-      gatewaySubscriptionId: input.gatewaySubscriptionId,
-      status: "active",
-      currentPeriodStart: now,
-      currentPeriodEnd,
-      cancelAtPeriodEnd: false,
-      createdAt: now,
-      updatedAt: now,
-    });
+    licenseExpiresAt = computeSubscriptionGraceExpiry(interval, null);
 
-    await dispatchStoreWebhooks(order.storeId, "subscription.created", {
-      subscriptionId,
-      orderId: order.id,
-      customerEmail: normalizedEmail,
-      productId: order.productId,
-      billingInterval: interval,
-      currentPeriodEnd,
-    });
+    if (input.gatewaySubscriptionId) {
+      subscriptionId = crypto.randomUUID();
+      await db.insert(subscriptions).values({
+        id: subscriptionId,
+        storeId: order.storeId,
+        customerId: customer.id,
+        productId: order.productId,
+        variantId: order.variantId,
+        orderId: order.id,
+        gatewayProvider: order.gatewayProvider,
+        gatewayMode: order.gatewayMode,
+        gatewaySubscriptionId: input.gatewaySubscriptionId,
+        status: "active",
+        currentPeriodStart: now,
+        currentPeriodEnd,
+        cancelAtPeriodEnd: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      await dispatchStoreWebhooks(order.storeId, "subscription.created", {
+        subscriptionId,
+        gatewaySubscriptionId: input.gatewaySubscriptionId,
+        orderId: order.id,
+        customerEmail: normalizedEmail,
+        productId: order.productId,
+        billingInterval: interval,
+        currentPeriodEnd,
+        expiresAt: licenseExpiresAt,
+      });
+    }
   }
 
   // Generate product license key if enabled
@@ -204,7 +234,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       licenseKeyHash,
       status: "active",
       seatLimit,
-      expiresAt: null,
+      expiresAt: licenseExpiresAt,
       createdAt: now,
       updatedAt: now,
     });
@@ -225,6 +255,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       externalProductId: product.externalProductId ?? null,
       licensePlan: product.licensePlan ?? null,
       seatLimit,
+      expiresAt: licenseExpiresAt,
       customerEmail: normalizedEmail,
       customerName: customer.name,
     });
@@ -252,9 +283,10 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       licensePrefix: product?.licensePrefix ?? "PAY",
       seatLimit: issuedLicense?.seatLimit ?? null,
       variantId: order.variantId,
-      pricingModel: product?.pricingModel ?? "one_time",
+      pricingModel: effectivePricingModel,
       billingInterval: resolvedInterval,
       currentPeriodEnd,
+      expiresAt: licenseExpiresAt,
       subscriptionId,
       licenseKey: issuedLicense?.licenseKey ?? null,
       licenseKeyHash: issuedLicense?.licenseKeyHash ?? null,
@@ -279,5 +311,104 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     order: updatedOrder ?? order,
     license: issuedLicense,
     alreadyFulfilled: false,
+  };
+}
+
+/**
+ * Extends an active/expired subscription and its linked license upon recurring renewal payment.
+ * Adds the 3-day billing grace period (33d monthly / 368d yearly) and notifies store webhooks.
+ */
+export async function renewSubscription(input: {
+  storeId: string;
+  gatewaySubscriptionId: string;
+  gatewayPaymentId?: string;
+}) {
+  const db = await getDb();
+  const sub = await db.query.subscriptions.findFirst({
+    where: and(
+      eq(subscriptions.storeId, input.storeId),
+      eq(subscriptions.gatewaySubscriptionId, input.gatewaySubscriptionId),
+    ),
+  });
+  if (!sub) return { renewed: false as const };
+
+  const [product, variant, customer, lic] = await Promise.all([
+    db.query.products.findFirst({ where: eq(products.id, sub.productId) }),
+    sub.variantId
+      ? db.query.productVariants.findFirst({
+          where: eq(productVariants.id, sub.variantId),
+        })
+      : Promise.resolve(null),
+    db.query.customers.findFirst({ where: eq(customers.id, sub.customerId) }),
+    db.query.productLicenses.findFirst({
+      where: eq(productLicenses.subscriptionId, sub.id),
+    }),
+  ]);
+
+  const interval: "month" | "year" =
+    (variant ? variant.billingInterval : product?.billingInterval) === "year"
+      ? "year"
+      : "month";
+
+  const now = new Date().toISOString();
+  const basePeriodEndMs = sub.currentPeriodEnd
+    ? Date.parse(sub.currentPeriodEnd)
+    : NaN;
+  const periodAnchor = new Date(
+    Number.isFinite(basePeriodEndMs) && basePeriodEndMs > Date.now()
+      ? basePeriodEndMs
+      : Date.now(),
+  );
+  if (interval === "year") {
+    periodAnchor.setFullYear(periodAnchor.getFullYear() + 1);
+  } else {
+    periodAnchor.setMonth(periodAnchor.getMonth() + 1);
+  }
+  const nextPeriodEnd = periodAnchor.toISOString();
+  const nextExpiresAt = computeSubscriptionGraceExpiry(
+    interval,
+    lic?.expiresAt ?? sub.currentPeriodEnd,
+  );
+
+  await db
+    .update(subscriptions)
+    .set({
+      status: "active",
+      currentPeriodStart: now,
+      currentPeriodEnd: nextPeriodEnd,
+      updatedAt: now,
+    })
+    .where(eq(subscriptions.id, sub.id));
+
+  if (lic) {
+    await db
+      .update(productLicenses)
+      .set({
+        status: "active",
+        expiresAt: nextExpiresAt,
+        updatedAt: now,
+      })
+      .where(eq(productLicenses.id, lic.id));
+  }
+
+  await dispatchStoreWebhooks(sub.storeId, "subscription.renewed", {
+    subscriptionId: sub.id,
+    gatewaySubscriptionId: sub.gatewaySubscriptionId,
+    gatewayPaymentId: input.gatewayPaymentId ?? null,
+    orderId: sub.orderId,
+    productId: sub.productId,
+    externalProductId: product?.externalProductId ?? null,
+    licensePlan: product?.licensePlan ?? null,
+    licenseKey: lic?.licenseKey ?? null,
+    billingInterval: interval,
+    currentPeriodEnd: nextPeriodEnd,
+    expiresAt: nextExpiresAt,
+    customerEmail: customer?.email ?? null,
+  });
+
+  return {
+    renewed: true as const,
+    subscriptionId: sub.id,
+    expiresAt: nextExpiresAt,
   };
 }

@@ -71,14 +71,26 @@ export async function POST(request: Request) {
       );
     }
 
+    const effectiveBillingInterval = (
+      variant ? variant.billingInterval : product.billingInterval
+    ) as "month" | "year" | null;
+    const effectivePricingModel =
+      product.pricingModel === "subscription" && effectiveBillingInterval === null
+        ? "one_time"
+        : (product.pricingModel as "one_time" | "subscription" | "pwyw");
+    const effectiveExtraSeatPriceCents =
+      product.billingInterval !== "year" && effectiveBillingInterval === "year"
+        ? product.extraSeatPriceCents * 10
+        : product.extraSeatPriceCents;
+
     const pricing = calculateCheckoutPrice({
-      pricingModel: product.pricingModel as "one_time" | "subscription" | "pwyw",
+      pricingModel: effectivePricingModel,
       basePriceCents: variant?.priceCents ?? product.basePriceCents,
       minPriceCents: product.minPriceCents,
       customAmountCents: body.customAmountCents,
       currency: variant?.currency ?? product.currency,
       extraSeats: body.extraSeats,
-      extraSeatPriceCents: product.extraSeatPriceCents,
+      extraSeatPriceCents: effectiveExtraSeatPriceCents,
       allowExtraSeats: product.allowExtraSeats,
       coupon: coupon
         ? {

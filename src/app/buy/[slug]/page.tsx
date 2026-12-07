@@ -161,6 +161,7 @@ export default async function BuyProductPage(props: {
             description: v.description,
             priceCents: v.priceCents,
             currency: v.currency,
+            billingInterval: v.billingInterval,
           }))}
           gateways={uniqueGateways.map((g) => ({
             provider: g.provider,
