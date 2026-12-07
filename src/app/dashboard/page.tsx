@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   apiKeys,
@@ -66,7 +66,10 @@ export default async function DashboardPage(props: {
   ] = await Promise.all([
     activeStore
       ? db.query.products.findMany({
-          where: eq(products.storeId, activeStore.id),
+          where: and(
+            eq(products.storeId, activeStore.id),
+            ne(products.status, "archived"),
+          ),
           orderBy: [desc(products.createdAt)],
         })
       : Promise.resolve([]),

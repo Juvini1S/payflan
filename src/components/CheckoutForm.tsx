@@ -35,6 +35,7 @@ export function CheckoutForm(props: {
     minPriceCents: number;
     currency: string;
     allowExtraSeats: boolean;
+    maxExtraSeats: number | null;
     extraSeatPriceCents: number;
     extraSeatLabel: string;
   };
@@ -99,11 +100,15 @@ export function CheckoutForm(props: {
   const discountCents = preview ? preview.discountCents : 0;
   const totalCents = preview ? preview.totalCents : fallbackSubtotal;
   const baseSeats = props.product.baseSeatLimit;
+  const maxExtraCap =
+    props.product.maxExtraSeats !== null && props.product.maxExtraSeats >= 0
+      ? props.product.maxExtraSeats
+      : 100;
   const totalSeatsIncluded =
     baseSeats !== null ? baseSeats + (props.product.allowExtraSeats ? extraSeats : 0) : null;
 
   function updateExtraSeats(delta: number) {
-    const next = Math.max(0, Math.min(100, extraSeats + delta));
+    const next = Math.max(0, Math.min(maxExtraCap, extraSeats + delta));
     setExtraSeats(next);
     if (appliedCoupon) {
       void refreshPreview(appliedCoupon, variantId, next);
@@ -699,7 +704,7 @@ export function CheckoutForm(props: {
                       <button
                         type="button"
                         aria-label="Agregar cuenta extra"
-                        disabled={extraSeats >= 100}
+                        disabled={extraSeats >= maxExtraCap}
                         onClick={() => updateExtraSeats(1)}
                         className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-base font-bold text-slate-700 transition hover:bg-slate-200 disabled:opacity-40"
                       >
@@ -708,7 +713,11 @@ export function CheckoutForm(props: {
                     </div>
                     {totalSeatsIncluded !== null && (
                       <span className="text-xs font-medium text-teal-700">
-                        Total: {totalSeatsIncluded} cuentas
+                        Total: {totalSeatsIncluded}
+                        {props.product.maxExtraSeats !== null && baseSeats !== null
+                          ? ` / ${baseSeats + props.product.maxExtraSeats}`
+                          : ""}{" "}
+                        cuentas
                       </span>
                     )}
                   </div>

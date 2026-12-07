@@ -126,6 +126,7 @@ export const products = sqliteTable(
     allowExtraSeats: integer("allow_extra_seats", { mode: "boolean" })
       .notNull()
       .default(false),
+    maxExtraSeats: integer("max_extra_seats"),
     extraSeatPriceCents: integer("extra_seat_price_cents").notNull().default(0),
     extraSeatLabel: text("extra_seat_label").notNull().default("Extra seat"),
     redirectUrl: text("redirect_url"),

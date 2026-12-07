@@ -54,6 +54,19 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      product.allowExtraSeats &&
+      product.maxExtraSeats !== null &&
+      body.extraSeats > product.maxExtraSeats
+    ) {
+      return NextResponse.json(
+        {
+          error: `Este producto permite máximo ${product.maxExtraSeats} cuentas/asientos extra.`,
+        },
+        { status: 400 },
+      );
+    }
+
     const variant = body.variantId
       ? await db.query.productVariants.findFirst({
           where: and(

@@ -151,6 +151,7 @@ export default async function BuyProductPage(props: {
             minPriceCents: product.minPriceCents,
             currency: product.currency,
             allowExtraSeats: product.allowExtraSeats,
+            maxExtraSeats: product.maxExtraSeats,
             extraSeatPriceCents: product.extraSeatPriceCents,
             extraSeatLabel: product.extraSeatLabel,
           }}

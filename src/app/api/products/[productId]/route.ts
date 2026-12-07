@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { products, stores } from "@/db/schema";
+import { orders, products, stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 
 const updateProductSchema = z.object({
@@ -23,6 +23,7 @@ const updateProductSchema = z.object({
   licenseFeatures: z.array(z.string()).optional(),
   baseSeatLimit: z.number().int().min(1).nullable().optional(),
   allowExtraSeats: z.boolean().optional(),
+  maxExtraSeats: z.number().int().min(1).max(1000).nullable().optional(),
   extraSeatPriceCents: z.number().int().min(0).optional(),
   extraSeatLabel: z.string().max(60).optional(),
   redirectUrl: z.string().url().nullable().optional().or(z.literal("")),
@@ -108,6 +109,9 @@ export async function PATCH(
         ...(body.allowExtraSeats !== undefined
           ? { allowExtraSeats: body.allowExtraSeats }
           : {}),
+        ...(body.maxExtraSeats !== undefined
+          ? { maxExtraSeats: body.maxExtraSeats }
+          : {}),
         ...(body.extraSeatPriceCents !== undefined
           ? { extraSeatPriceCents: body.extraSeatPriceCents }
           : {}),
@@ -146,9 +150,24 @@ export async function DELETE(
     return NextResponse.json({ error: "Product not found." }, { status: 404 });
   }
 
+  const existingOrder = await owned.db.query.orders.findFirst({
+    where: eq(orders.productId, productId),
+  });
+
+  if (!existingOrder) {
+    await owned.db.delete(products).where(eq(products.id, productId));
+    return NextResponse.json({ ok: true, status: "deleted" });
+  }
+
+  // Product has historical orders: archive it and free up its slug for reuse
+  const archivedSlug = `${owned.product.slug}-archived-${Date.now().toString(36)}`;
   await owned.db
     .update(products)
-    .set({ status: "archived", updatedAt: new Date().toISOString() })
+    .set({
+      status: "archived",
+      slug: archivedSlug,
+      updatedAt: new Date().toISOString(),
+    })
     .where(eq(products.id, productId));
 
   return NextResponse.json({ ok: true, status: "archived" });

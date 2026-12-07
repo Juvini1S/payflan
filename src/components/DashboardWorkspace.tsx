@@ -54,6 +54,7 @@ interface ProductItem {
   licensePlan: string | null;
   baseSeatLimit: number | null;
   allowExtraSeats: boolean;
+  maxExtraSeats: number | null;
   extraSeatPriceCents: number;
   extraSeatLabel: string;
   variants: VariantItem[];
@@ -219,6 +220,7 @@ export function DashboardWorkspace(props: {
   const [prodLicensePlan, setProdLicensePlan] = useState("");
   const [prodSeatLimit, setProdSeatLimit] = useState("");
   const [prodAllowExtraSeats, setProdAllowExtraSeats] = useState(false);
+  const [prodMaxExtraSeats, setProdMaxExtraSeats] = useState("");
   const [prodExtraSeatPrice, setProdExtraSeatPrice] = useState("1.50");
   const [prodExtraSeatLabel, setProdExtraSeatLabel] = useState("Cuentas extra");
 
@@ -238,6 +240,7 @@ export function DashboardWorkspace(props: {
   const [editLicensePlan, setEditLicensePlan] = useState("");
   const [editSeatLimit, setEditSeatLimit] = useState("");
   const [editAllowExtraSeats, setEditAllowExtraSeats] = useState(false);
+  const [editMaxExtraSeats, setEditMaxExtraSeats] = useState("");
   const [editExtraSeatPrice, setEditExtraSeatPrice] = useState("0.00");
   const [editExtraSeatLabel, setEditExtraSeatLabel] = useState("Cuentas extra");
   const [variantName, setVariantName] = useState("");
@@ -375,6 +378,11 @@ export function DashboardWorkspace(props: {
     setEditLicensePlan(p.licensePlan ?? "");
     setEditSeatLimit(p.baseSeatLimit !== null ? String(p.baseSeatLimit) : "");
     setEditAllowExtraSeats(Boolean(p.allowExtraSeats));
+    setEditMaxExtraSeats(
+      p.maxExtraSeats !== null && p.maxExtraSeats !== undefined
+        ? String(p.maxExtraSeats)
+        : "",
+    );
     setEditExtraSeatPrice(((p.extraSeatPriceCents || 0) / 100).toFixed(2));
     setEditExtraSeatLabel(p.extraSeatLabel || "Cuentas extra");
   }
@@ -397,6 +405,7 @@ export function DashboardWorkspace(props: {
       setProdExternalId("ebafa58f-af9f-4b8a-a48d-6cfd44dd2053");
       setProdSeatLimit("2");
       setProdAllowExtraSeats(true);
+      setProdMaxExtraSeats("6");
       setProdExtraSeatPrice(isGtq ? "11.70" : "1.50");
       setProdExtraSeatLabel("Cuentas extra");
     } else {
@@ -409,6 +418,7 @@ export function DashboardWorkspace(props: {
       setProdExternalId("6e42b54c-3221-4f8f-93a7-bab494f9e224");
       setProdSeatLimit("");
       setProdAllowExtraSeats(false);
+      setProdMaxExtraSeats("");
     }
   }
 
@@ -493,6 +503,10 @@ export function DashboardWorkspace(props: {
         licensePlan: prodLicensePlan.trim() || null,
         baseSeatLimit: prodSeatLimit ? Number(prodSeatLimit) : null,
         allowExtraSeats: prodAllowExtraSeats,
+        maxExtraSeats:
+          prodAllowExtraSeats && prodMaxExtraSeats.trim()
+            ? Number(prodMaxExtraSeats)
+            : null,
         extraSeatPriceCents: prodAllowExtraSeats
           ? Math.round(Number(prodExtraSeatPrice || 0) * 100)
           : 0,
@@ -539,6 +553,10 @@ export function DashboardWorkspace(props: {
         licensePlan: editLicensePlan.trim() || null,
         baseSeatLimit: editSeatLimit ? Number(editSeatLimit) : null,
         allowExtraSeats: editAllowExtraSeats,
+        maxExtraSeats:
+          editAllowExtraSeats && editMaxExtraSeats.trim()
+            ? Number(editMaxExtraSeats)
+            : null,
         extraSeatPriceCents: editAllowExtraSeats
           ? Math.round(Number(editExtraSeatPrice || 0) * 100)
           : 0,
@@ -551,6 +569,35 @@ export function DashboardWorkspace(props: {
       return;
     }
     setFeedback("Producto actualizado.");
+    router.refresh();
+  }
+
+  async function handleDeleteProduct(productId: string, productName: string) {
+    if (
+      !window.confirm(
+        `¿Seguro que deseas eliminar "${productName}"? Si tiene órdenes previas se archivará y liberará su slug.`,
+      )
+    ) {
+      return;
+    }
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/products/${productId}`, {
+      method: "DELETE",
+    });
+    const data = (await res.json()) as { error?: string; status?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudo eliminar el producto.");
+      return;
+    }
+    if (managingProductId === productId) {
+      setManagingProductId(null);
+    }
+    setFeedback(
+      data.status === "archived"
+        ? `Producto "${productName}" archivado (tenía órdenes) y su slug quedó libre.`
+        : `Producto "${productName}" eliminado.`,
+    );
     router.refresh();
   }
 
@@ -1538,7 +1585,7 @@ export function DashboardWorkspace(props: {
                         Permitir cuentas / asientos extra en Checkout (− / +)
                       </label>
                       {prodAllowExtraSeats && (
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-3 gap-2">
                           <div>
                             <label className="block text-[11px] text-slate-600">
                               Precio c/u ({prodCurrency})
@@ -1556,7 +1603,22 @@ export function DashboardWorkspace(props: {
                           </div>
                           <div>
                             <label className="block text-[11px] text-slate-600">
-                              Etiqueta en resumen
+                              Tope extra (∞)
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              value={prodMaxExtraSeats}
+                              onChange={(e) =>
+                                setProdMaxExtraSeats(e.target.value)
+                              }
+                              placeholder="Ej. 6"
+                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-slate-600">
+                              Etiqueta
                             </label>
                             <input
                               value={prodExtraSeatLabel}
@@ -1623,6 +1685,13 @@ export function DashboardWorkspace(props: {
                         >
                           Checkout →
                         </Link>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteProduct(p.id, p.name)}
+                          className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                        >
+                          Eliminar
+                        </button>
                       </div>
                     </div>
                   )))}
@@ -1734,7 +1803,7 @@ export function DashboardWorkspace(props: {
                         Permitir cuentas extra en Checkout (− / +)
                       </label>
                       {editAllowExtraSeats && (
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-3 gap-2">
                           <input
                             type="number"
                             step="0.01"
@@ -1743,7 +1812,17 @@ export function DashboardWorkspace(props: {
                             onChange={(e) =>
                               setEditExtraSeatPrice(e.target.value)
                             }
-                            placeholder="Precio extra c/u"
+                            placeholder="Precio c/u"
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                          <input
+                            type="number"
+                            min="1"
+                            value={editMaxExtraSeats}
+                            onChange={(e) =>
+                              setEditMaxExtraSeats(e.target.value)
+                            }
+                            placeholder="Tope extra (∞)"
                             className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                           />
                           <input

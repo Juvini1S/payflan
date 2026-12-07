@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { products, productVariants, stores } from "@/db/schema";
@@ -44,6 +44,7 @@ const createProductSchema = z.object({
   licenseFeatures: z.array(z.string()).default([]),
   baseSeatLimit: z.number().int().min(1).nullable().optional(),
   allowExtraSeats: z.boolean().default(false),
+  maxExtraSeats: z.number().int().min(1).max(1000).nullable().optional(),
   extraSeatPriceCents: z.number().int().min(0).default(0),
   extraSeatLabel: z.string().max(60).default("Extra seat"),
   redirectUrl: z.string().url().optional().or(z.literal("")),
@@ -70,7 +71,10 @@ export async function GET(request: Request) {
   }
 
   const rows = await db.query.products.findMany({
-    where: eq(products.storeId, activeStore.id),
+    where: and(
+      eq(products.storeId, activeStore.id),
+      ne(products.status, "archived"),
+    ),
     orderBy: [desc(products.createdAt)],
   });
   const allVariants = await db.query.productVariants.findMany({
@@ -131,6 +135,7 @@ export async function POST(request: Request) {
       licenseFeaturesJson: JSON.stringify(body.licenseFeatures ?? []),
       baseSeatLimit: body.baseSeatLimit ?? null,
       allowExtraSeats: body.allowExtraSeats,
+      maxExtraSeats: body.allowExtraSeats ? (body.maxExtraSeats ?? null) : null,
       extraSeatPriceCents: body.extraSeatPriceCents,
       extraSeatLabel: body.extraSeatLabel,
       redirectUrl: body.redirectUrl || null,
