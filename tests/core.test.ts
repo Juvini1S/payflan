@@ -39,6 +39,7 @@ import {
   isDisposableEmailDomain,
   validateEmailAuthenticity,
 } from "../src/lib/email-validation";
+import { encodeS3Key, signS3Request } from "../src/lib/s3-r2";
 
 test("AES-256-GCM encrypts and decrypts gateway secrets safely", async () => {
   const secret = "super-secret-master-key-32-chars-min";
@@ -435,4 +436,31 @@ test("Email authenticity rejects invalid formats and disposable domains", async 
     skipMxCheck: true,
   });
   assert.equal(ok.valid, true);
+});
+
+test("Cloudflare R2 SigV4 signer builds valid path-style URL and AWS4-HMAC-SHA256 header", async () => {
+  assert.equal(encodeS3Key("/logos/store 1/logo.png"), "logos/store%201/logo.png");
+  const signed = await signS3Request({
+    config: {
+      endpoint: "https://acct123.r2.cloudflarestorage.com",
+      region: "auto",
+      bucket: "payments-storage",
+      accessKeyId: "AKIAEXAMPLE",
+      secretAccessKey: "SECRETEXAMPLE",
+    },
+    method: "PUT",
+    key: "logos/store-1.png",
+    body: new TextEncoder().encode("png-bytes"),
+    contentType: "image/png",
+    now: new Date("2026-12-07T12:00:00.000Z"),
+  });
+  assert.equal(
+    signed.url,
+    "https://acct123.r2.cloudflarestorage.com/payments-storage/logos/store-1.png",
+  );
+  assert.match(
+    signed.headers.Authorization,
+    /^AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE\/20261207\/auto\/s3\/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/,
+  );
+  assert.equal(signed.headers["x-amz-date"], "20261207T120000Z");
 });

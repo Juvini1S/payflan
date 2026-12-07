@@ -68,5 +68,5 @@ Payments Core incluye todas las 14 pasarelas, productos digitales, suscripciones
 Para habilitar **Multi-tienda** y **Dominios personalizados**, activa tu token oficial **`PAYLIC1...`** (firmado criptográficamente con Ed25519) desde **Dashboard → Multi-tienda & Pro**.
 
 ### Modos de base de datos y archivos soportados
-* **Docker / VPS (por defecto):** SQLite en `/data/payments.db` (o Turso/LibSQL remoto) + almacenamiento local `/data/storage`.
-* **Cloudflare Workers (`wrangler.jsonc`):** **Cloudflare D1** (base de datos) + **Cloudflare R2** (archivos, logos y boletas).
+* **Docker / VPS:** SQLite en `/data/payments.db` (o Turso/LibSQL) + disco local `/data/storage` o **Cloudflare R2** (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`).
+* **Cloudflare Workers (`wrangler.jsonc`):** **Cloudflare D1** (base de datos) + **Cloudflare R2** (binding nativo `STORAGE`).

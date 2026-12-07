@@ -41,8 +41,21 @@ docker compose up -d --build
 
 Todo lo importante vive dentro del volumen `payments-data` montado en `/data`:
 - `/data/payments.db` — Base de datos SQLite (tiendas, productos, órdenes, licencias, pasarelas cifradas).
-- `/data/storage/` — Comprobantes de transferencias y archivos digitales.
+- `/data/storage/` — Comprobantes de transferencias, logos y archivos digitales (o **Cloudflare R2** si configuras `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` en `.env.docker`).
 - `/data/.secrets.env` — Secretos auto-generados si dejaste `AUTH_SECRET` o `ENCRYPTION_KEY` vacíos.
+
+### Usar Cloudflare R2 desde Docker (opcional)
+Si prefieres guardar logos, boletas y archivos digitales (hasta 50 MB) en **Cloudflare R2** en lugar del disco del VPS:
+1. Crea un bucket en **Cloudflare → R2** (ej. `payments-storage`).
+2. Ve a **R2 → Manage R2 API Tokens → Create API token** (permiso *Object Read & Write* sobre ese bucket).
+3. Agrega en tu `.env.docker`:
+   ```env
+   R2_ACCOUNT_ID=tu_account_id_de_cloudflare
+   R2_BUCKET=payments-storage
+   R2_ACCESS_KEY_ID=tu_access_key
+   R2_SECRET_ACCESS_KEY=tu_secret_key
+   ```
+4. Reinicia el contenedor y verifica en `GET /api/health` que responda `"storage": "cloudflare-r2-s3"`.
 
 ### Alertas nativas a Telegram
 Tienes dos formas de activar las alertas (ventas confirmadas, renovaciones, comprobantes bancarios pendientes y reembolsos):
