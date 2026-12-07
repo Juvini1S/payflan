@@ -7,8 +7,9 @@ Plataforma self-hosted de pasarelas de pago y comercio digital para **Guatemala,
 | Módulo | Qué incluye |
 | --- | --- |
 | **Pasarelas (14 activas, PCI-free)** | **Globales:** Stripe, PayPal Smart Buttons, Cripto (NOWPayments USDT/USDC/BTC). **Guatemala:** Recurrente (embebido sin salir de tu dominio), Transferencia Bancaria / Depósito / QR (BI, Banrural, BAC, G&T), Tilopay, Pagalo, QPayPro, CyberSource / VisaNet-NeoNet. **LatAm:** Mercado Pago, Conekta, Openpay (BBVA), PayU LatAm y dLocal Go. |
-| **Catálogo y Checkout** | Productos digitales, variantes, suscripciones, *pay-what-you-want*, asientos extra, cupones (% o monto fijo) y links `/buy/<slug>`. |
-| **Entregas y Licencias** | Emisión automática de llaves de licencia con límite de dispositivos y API pública (`/api/v1/licenses/{activate,validate,deactivate}`). |
+| **Catálogo y Checkout** | Productos digitales, variantes (mensual/anual/vitalicia), suscripciones con renovaciones y 3 días de gracia, *pay-what-you-want*, selector `− / +` de cuentas extra con tope, **multi-moneda en Checkout (USD / GTQ / etc.)**, cupones y links `/buy/<slug>`. |
+| **Entregas y Licencias** | Pestaña dedicada de **Licencias** (emitir manuales, editar asientos/vigencia, liberar instancia, revocar/reactivar), prefijos personalizables (`QM-PRO-...`) y API pública `/api/v1/licenses/{activate,validate,deactivate}`. |
+| **Alertas y Backups** | **Alertas nativas a Telegram** (por tienda o global) para ventas, renovaciones, transferencias y reembolsos + **Backup atómico automático de `payments.db` a Telegram** (`BACKUP_AUTO_ENABLED=true` o 1 clic en Dashboard). |
 | **Desarrolladores** | API pública `/api/v1/*` con API Keys con scopes y Webhooks salientes firmados con `HMAC-SHA256`. |
 | **Base de datos y archivos** | SQLite en `/data/payments.db` (auto-migrado), Turso/LibSQL remoto o Cloudflare D1 + almacenamiento en disco `/data/storage` o Cloudflare R2. |
 | **Pro (Licenciamiento Ed25519)** | **Multi-tienda** aislada y **dominios personalizados** con verificación DNS TXT y resolución por `Host`. |

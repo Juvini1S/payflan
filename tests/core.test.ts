@@ -29,6 +29,11 @@ import {
 import { verifyDlocalWebhookSignature } from "../src/gateways/dlocal";
 import { verifyNowPaymentsSignature } from "../src/gateways/crypto";
 import { listAllGateways, listImplementedGateways } from "../src/gateways/catalog";
+import {
+  convertAmountCents,
+  getAvailableCheckoutCurrencies,
+  parseCurrencyRates,
+} from "../src/lib/currency";
 
 test("AES-256-GCM encrypts and decrypts gateway secrets safely", async () => {
   const secret = "super-secret-master-key-32-chars-min";
@@ -390,4 +395,21 @@ test("Gateway registry exposes all 14 implemented adapters across Waves 1, 2, an
     "tilopay",
   ]);
   assert.equal(listAllGateways().length, 14);
+});
+
+test("Multi-currency conversion accurately converts USD <-> GTQ to the cent", () => {
+  const usdBaseRates = parseCurrencyRates('{"GTQ": 7.8}');
+  assert.deepEqual(
+    getAvailableCheckoutCurrencies("USD", "USD", usdBaseRates),
+    ["USD", "GTQ"],
+  );
+  assert.equal(convertAmountCents(500, "USD", "GTQ", "USD", usdBaseRates), 3900);
+  assert.equal(convertAmountCents(150, "USD", "GTQ", "USD", usdBaseRates), 1170);
+  assert.equal(convertAmountCents(30000, "USD", "GTQ", "USD", usdBaseRates), 234000);
+  assert.equal(convertAmountCents(3900, "GTQ", "USD", "USD", usdBaseRates), 500);
+
+  const gtqBaseRates = parseCurrencyRates(JSON.stringify({ USD: 1 / 7.8 }));
+  assert.equal(convertAmountCents(3900, "GTQ", "USD", "GTQ", gtqBaseRates), 500);
+  assert.equal(convertAmountCents(1170, "GTQ", "USD", "GTQ", gtqBaseRates), 150);
+  assert.equal(convertAmountCents(234000, "GTQ", "USD", "GTQ", gtqBaseRates), 30000);
 });

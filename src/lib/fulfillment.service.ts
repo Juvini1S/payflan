@@ -19,6 +19,8 @@ import {
   PLATFORM_PRO_FEATURES,
   signPlatformLicense,
 } from "./platform-license";
+import { formatMoney } from "./pricing";
+import { sendStoreTelegramAlert } from "./telegram.service";
 import { dispatchStoreWebhooks } from "./webhooks.service";
 
 export interface FulfillOrderInput {
@@ -305,6 +307,35 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       currency: order.currency,
       licenseKey: issuedLicense?.licenseKey ?? null,
     }),
+    sendStoreTelegramAlert(order.storeId, {
+      emoji: "💰",
+      title: "Nueva venta confirmada",
+      storeName: store?.name || "Payments",
+      lines: [
+        {
+          label: "Producto",
+          value: variant
+            ? `${product?.name || "Producto"} (${variant.name})`
+            : product?.name || "Producto",
+        },
+        { label: "Total", value: formatMoney(order.totalCents, order.currency) },
+        { label: "Pasarela", value: order.gatewayProvider },
+        { label: "Cliente", value: normalizedEmail },
+        { label: "Orden", value: order.orderNumber },
+        ...(issuedLicense
+          ? [
+              { label: "Licencia", value: issuedLicense.licenseKey },
+              {
+                label: "Asientos",
+                value:
+                  issuedLicense.seatLimit === null
+                    ? "Ilimitados"
+                    : String(issuedLicense.seatLimit),
+              },
+            ]
+          : []),
+      ],
+    }),
   ]);
 
   return {
@@ -391,20 +422,32 @@ export async function renewSubscription(input: {
       .where(eq(productLicenses.id, lic.id));
   }
 
-  await dispatchStoreWebhooks(sub.storeId, "subscription.renewed", {
-    subscriptionId: sub.id,
-    gatewaySubscriptionId: sub.gatewaySubscriptionId,
-    gatewayPaymentId: input.gatewayPaymentId ?? null,
-    orderId: sub.orderId,
-    productId: sub.productId,
-    externalProductId: product?.externalProductId ?? null,
-    licensePlan: product?.licensePlan ?? null,
-    licenseKey: lic?.licenseKey ?? null,
-    billingInterval: interval,
-    currentPeriodEnd: nextPeriodEnd,
-    expiresAt: nextExpiresAt,
-    customerEmail: customer?.email ?? null,
-  });
+  await Promise.allSettled([
+    dispatchStoreWebhooks(sub.storeId, "subscription.renewed", {
+      subscriptionId: sub.id,
+      gatewaySubscriptionId: sub.gatewaySubscriptionId,
+      gatewayPaymentId: input.gatewayPaymentId ?? null,
+      orderId: sub.orderId,
+      productId: sub.productId,
+      externalProductId: product?.externalProductId ?? null,
+      licensePlan: product?.licensePlan ?? null,
+      licenseKey: lic?.licenseKey ?? null,
+      billingInterval: interval,
+      currentPeriodEnd: nextPeriodEnd,
+      expiresAt: nextExpiresAt,
+      customerEmail: customer?.email ?? null,
+    }),
+    sendStoreTelegramAlert(sub.storeId, {
+      emoji: "🔄",
+      title: "Suscripción renovada",
+      lines: [
+        { label: "Producto", value: product?.name || sub.productId },
+        { label: "Cliente", value: customer?.email || "N/A" },
+        { label: "Licencia", value: lic?.licenseKey || "N/A" },
+        { label: "Nueva vigencia", value: nextExpiresAt.slice(0, 10) },
+      ],
+    }),
+  ]);
 
   return {
     renewed: true as const,

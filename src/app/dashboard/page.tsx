@@ -172,7 +172,22 @@ export default async function DashboardPage(props: {
       appUrl={appUrl}
       activeStoreId={activeStore?.id ?? ""}
       initialTab={search.tab}
-      stores={userStores}
+      stores={userStores.map((s) => ({
+        id: s.id,
+        slug: s.slug,
+        name: s.name,
+        description: s.description,
+        logoUrl: s.logoUrl,
+        primaryColor: s.primaryColor,
+        defaultCurrency: s.defaultCurrency,
+        supportEmail: s.supportEmail,
+        allowedRedirectDomainsJson: s.allowedRedirectDomainsJson,
+        currencyRatesJson: s.currencyRatesJson,
+        telegramChatId: s.telegramChatId,
+        telegramAlertsEnabled: s.telegramAlertsEnabled,
+        hasTelegramBotToken: Boolean(s.telegramBotTokenEncrypted),
+        isDefault: s.isDefault,
+      }))}
       initialProducts={storeProducts.map((p) => ({
         ...p,
         variants: storeVariants.filter((v) => v.productId === p.id),

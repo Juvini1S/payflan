@@ -37,13 +37,38 @@ docker compose -f docker-compose.image.yml pull && docker compose -f docker-comp
 docker compose up -d --build
 ```
 
-## 4. Persistencia y Backups
+## 4. Persistencia y Backups automáticos a Telegram
 
 Todo lo importante vive dentro del volumen `payments-data` montado en `/data`:
 - `/data/payments.db` — Base de datos SQLite (tiendas, productos, órdenes, licencias, pasarelas cifradas).
 - `/data/storage/` — Comprobantes de transferencias y archivos digitales.
 - `/data/.secrets.env` — Secretos auto-generados si dejaste `AUTH_SECRET` o `ENCRYPTION_KEY` vacíos.
 
-## 5. Reverse Proxy y Dominios Personalizados (Pro)
+### Alertas nativas a Telegram
+Tienes dos formas de activar las alertas (ventas confirmadas, renovaciones, comprobantes bancarios pendientes y reembolsos):
+1. **Por tienda (recomendado para Multi-tienda):** entra a **Dashboard → Tienda & Marca**, pega tu `Telegram Bot Token` (de `@BotFather`) y tu `Telegram Chat ID`, marca **Activar alertas**, guarda y prueba con **🔔 Probar alerta Telegram**. El token se cifra con AES-256-GCM en tu base de datos.
+2. **Global vía `.env.docker`:** agrega `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en tu `.env.docker` y reinicia el contenedor.
 
-Coloca Caddy, Nginx o Traefik frente al puerto `3000` pasando el encabezado `Host` original (`X-Forwarded-Host` / `Host`) para que el enrutador de dominios personalizados de Multi-tienda resuelva cada tienda automáticamente.
+### Backup automático de `payments.db` a Telegram
+Payments usa `SQLite VACUUM INTO` para generar una copia atómica consistente sin detener el servicio (compatible con modo WAL) y la sube directo a tu chat/canal de Telegram:
+- **Backup manual en 1 clic:** desde **Dashboard → Tienda & Marca → 🗄️ Enviar backup SQLite a Telegram**.
+- **Backup automático integrado (sin cron externo):** agrega en `.env.docker`:
+  ```env
+  TELEGRAM_BOT_TOKEN=123456:ABC-DEF...
+  TELEGRAM_CHAT_ID=-1001234567890
+  BACKUP_AUTO_ENABLED=true
+  BACKUP_INTERVAL_HOURS=24
+  ```
+- **Cron externo (opcional):** define `CRON_SECRET` en `.env.docker` y llama cuando quieras a:
+  ```bash
+  curl -X POST https://pagos.tudominio.com/api/admin/backup-db \
+    -H "Authorization: Bearer $CRON_SECRET"
+  ```
+
+## 5. Multi-moneda en Checkout (USD / GTQ / otras)
+
+En **Dashboard → Tienda & Marca → Multi-moneda en Checkout**, configura las tasas desde tu moneda base (o usa el botón **`⚡ Preset USD ↔ GTQ (7.80)`**). Al guardar, tus páginas `/buy/<slug>` mostrarán un selector de moneda en vivo que convierte el producto, variantes, cuentas extra y cupones al instante.
+
+## 6. Reverse Proxy y Dominios Personalizados (Pro)
+
+Coloca Caddy, Nginx o Traefik frente al puerto `3001` (o tu `HOST_PORT`) pasando el encabezado `Host` original (`X-Forwarded-Host` / `Host`) para que el enrutador de dominios personalizados de Multi-tienda resuelva cada tienda automáticamente.

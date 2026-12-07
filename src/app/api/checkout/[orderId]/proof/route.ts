@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { orders } from "@/db/schema";
+import { formatMoney } from "@/lib/pricing";
 import { getStorage } from "@/lib/storage";
+import { sendStoreTelegramAlert } from "@/lib/telegram.service";
 import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
 
 export async function POST(
@@ -66,12 +68,24 @@ export async function POST(
       })
       .where(eq(orders.id, order.id));
 
-    await dispatchStoreWebhooks(order.storeId, "order.awaiting_verification", {
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      reference,
-      hasProofFile: Boolean(proofFileKey),
-    });
+    await Promise.allSettled([
+      dispatchStoreWebhooks(order.storeId, "order.awaiting_verification", {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        reference,
+        hasProofFile: Boolean(proofFileKey),
+      }),
+      sendStoreTelegramAlert(order.storeId, {
+        emoji: "🏦",
+        title: "Transferencia pendiente de aprobación",
+        lines: [
+          { label: "Orden", value: order.orderNumber },
+          { label: "Cliente", value: order.customerEmail },
+          { label: "Monto", value: formatMoney(order.totalCents, order.currency) },
+          { label: "Boleta / Ref", value: reference || "Archivo adjunto" },
+        ],
+      }),
+    ]);
 
     return NextResponse.json({
       ok: true,

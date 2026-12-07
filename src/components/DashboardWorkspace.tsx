@@ -17,6 +17,10 @@ interface StoreItem {
   defaultCurrency: string;
   supportEmail: string | null;
   allowedRedirectDomainsJson: string;
+  currencyRatesJson: string;
+  telegramChatId: string | null;
+  telegramAlertsEnabled: boolean;
+  hasTelegramBotToken: boolean;
   isDefault: boolean;
 }
 
@@ -339,6 +343,27 @@ export function DashboardWorkspace(props: {
       return "";
     }
   });
+  const [storeCurrencyRatesText, setStoreCurrencyRatesText] = useState(() => {
+    try {
+      const parsed = JSON.parse(
+        activeStore?.currencyRatesJson || "{}",
+      ) as Record<string, number>;
+      return Object.entries(parsed)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(", ");
+    } catch {
+      return "";
+    }
+  });
+  const [storeTgEnabled, setStoreTgEnabled] = useState(
+    Boolean(activeStore?.telegramAlertsEnabled),
+  );
+  const [storeTgToken, setStoreTgToken] = useState("");
+  const [storeTgChatId, setStoreTgChatId] = useState(
+    activeStore?.telegramChatId ?? "",
+  );
+  const [testingTg, setTestingTg] = useState(false);
+  const [runningBackup, setRunningBackup] = useState(false);
 
   const activeGatewayMeta = props.gatewayCatalog.find(
     (g) => g.id === gwProvider,
@@ -960,6 +985,17 @@ export function DashboardWorkspace(props: {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    const currencyRates: Record<string, number> = {};
+    for (const part of storeCurrencyRatesText.split(",")) {
+      const [rawCode, rawRate] = part.split("=").map((s) => s.trim());
+      if (rawCode && rawRate) {
+        const code = rawCode.toUpperCase();
+        const rate = Number(rawRate);
+        if (/^[A-Z]{3}$/.test(code) && Number.isFinite(rate) && rate > 0) {
+          currencyRates[code] = rate;
+        }
+      }
+    }
     const res = await fetch(`/api/stores/${selectedStoreId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -972,6 +1008,10 @@ export function DashboardWorkspace(props: {
         defaultCurrency: storeCurrencyEdit,
         supportEmail: storeSupportEdit || null,
         allowedRedirectDomains,
+        currencyRates,
+        telegramAlertsEnabled: storeTgEnabled,
+        telegramChatId: storeTgChatId.trim() || null,
+        ...(storeTgToken.trim() ? { telegramBotToken: storeTgToken.trim() } : {}),
       }),
     });
     const data = (await res.json()) as { error?: string };
@@ -979,8 +1019,54 @@ export function DashboardWorkspace(props: {
       setError(data.error || "No se pudo guardar la configuración de la tienda.");
       return;
     }
+    setStoreTgToken("");
     setFeedback("Configuración de tienda actualizada.");
     router.refresh();
+  }
+
+  async function handleTestTelegram() {
+    setError("");
+    setFeedback("");
+    setTestingTg(true);
+    try {
+      const res = await fetch(`/api/stores/${selectedStoreId}/telegram/test`, {
+        method: "POST",
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || "No se pudo enviar la alerta de prueba.");
+        return;
+      }
+      setFeedback("¡Alerta de prueba enviada a tu Telegram!");
+    } finally {
+      setTestingTg(false);
+    }
+  }
+
+  async function handleRunDbBackup() {
+    setError("");
+    setFeedback("");
+    setRunningBackup(true);
+    try {
+      const res = await fetch("/api/admin/backup-db", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storeId: selectedStoreId }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        filename?: string;
+        sizeBytes?: number;
+      };
+      if (!res.ok) {
+        setError(data.error || "No se pudo generar el backup a Telegram.");
+        return;
+      }
+      const kb = data.sizeBytes ? ` (${(data.sizeBytes / 1024).toFixed(1)} KB)` : "";
+      setFeedback(`Backup enviado a Telegram: ${data.filename || "OK"}${kb}`);
+    } finally {
+      setRunningBackup(false);
+    }
   }
 
   async function handleSetDefaultStore(storeId: string) {
@@ -2916,6 +3002,117 @@ export function DashboardWorkspace(props: {
                 placeholder="app.dennis.gt, *.dennis.gt"
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-xs"
               />
+            </div>
+
+            {/* Multi-Currency Checkout Selector */}
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Multi-moneda en Checkout (opcional)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Define tasas desde tu moneda base ({storeCurrencyEdit}) para mostrar selector de moneda en el Checkout.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStoreCurrencyRatesText(
+                      storeCurrencyEdit === "GTQ"
+                        ? "USD=0.128205128"
+                        : "GTQ=7.8",
+                    );
+                  }}
+                  className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                >
+                  ⚡ Preset USD ↔ GTQ (7.80)
+                </button>
+              </div>
+              <input
+                value={storeCurrencyRatesText}
+                onChange={(e) => setStoreCurrencyRatesText(e.target.value)}
+                placeholder={
+                  storeCurrencyEdit === "GTQ"
+                    ? "USD=0.128205128"
+                    : "GTQ=7.8, MXN=17.2"
+                }
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 font-mono text-xs"
+              />
+              <p className="text-[11px] text-slate-500">
+                Formato: <code>CODIGO=tasa</code> separados por coma (ej. si tu moneda base es USD, pon <code>GTQ=7.8</code>; si es GTQ, pon <code>USD=0.128205128</code>). Déjalo vacío para cobrar solo en la moneda del producto.
+              </p>
+            </div>
+
+            {/* Native Telegram Alerts & DB Backup */}
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Alertas a Telegram y Backup SQLite
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Recibe alertas en tiempo real de ventas, renovaciones, transferencias y reembolsos. También puedes usar variables globales en <code>.env.docker</code>.
+                  </p>
+                </div>
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={storeTgEnabled}
+                    onChange={(e) => setStoreTgEnabled(e.target.checked)}
+                  />
+                  Activar alertas
+                </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">
+                    Telegram Bot Token (@BotFather)
+                  </label>
+                  <input
+                    type="password"
+                    value={storeTgToken}
+                    onChange={(e) => setStoreTgToken(e.target.value)}
+                    placeholder={
+                      activeStore?.hasTelegramBotToken
+                        ? "•••••••• (cifrado guardado — escribe para reemplazar)"
+                        : "123456:ABC-DEF..."
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">
+                    Telegram Chat ID
+                  </label>
+                  <input
+                    value={storeTgChatId}
+                    onChange={(e) => setStoreTgChatId(e.target.value)}
+                    placeholder="-1001234567890"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={testingTg}
+                  onClick={() => void handleTestTelegram()}
+                  className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+                >
+                  {testingTg ? "Enviando..." : "🔔 Probar alerta Telegram"}
+                </button>
+                <button
+                  type="button"
+                  disabled={runningBackup}
+                  onClick={() => void handleRunDbBackup()}
+                  className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                >
+                  {runningBackup
+                    ? "Respaldando..."
+                    : "🗄️ Enviar backup SQLite a Telegram"}
+                </button>
+              </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <button

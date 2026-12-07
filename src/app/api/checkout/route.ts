@@ -4,6 +4,11 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { coupons, orders, products, productVariants, stores } from "@/db/schema";
 import type { GatewayProviderId } from "@/gateways/types";
+import {
+  convertAmountCents,
+  getAvailableCheckoutCurrencies,
+  parseCurrencyRates,
+} from "@/lib/currency";
 import { getAppUrl } from "@/lib/env";
 import { fulfillPaidOrder } from "@/lib/fulfillment.service";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
@@ -19,6 +24,7 @@ const checkoutSchema = z.object({
   couponCode: z.string().max(40).optional(),
   customAmountCents: z.number().int().min(0).optional(),
   extraSeats: z.number().int().min(0).max(1000).default(0),
+  currency: z.string().length(3).optional(),
   returnUrl: z.string().optional(),
   customData: z.record(z.string(), z.string()).optional(),
 });
@@ -92,19 +98,55 @@ export async function POST(request: Request) {
       product.pricingModel === "subscription" && effectiveBillingInterval === null
         ? "one_time"
         : (product.pricingModel as "one_time" | "subscription" | "pwyw");
-    const effectiveExtraSeatPriceCents =
+    const storeRates = parseCurrencyRates(store.currencyRatesJson);
+    const sourceCurrency = (variant?.currency ?? product.currency).toUpperCase();
+    const allowedCurrencies = getAvailableCheckoutCurrencies(
+      sourceCurrency,
+      store.defaultCurrency,
+      storeRates,
+    );
+    const requestedCurrency = body.currency?.trim().toUpperCase();
+    const checkoutCurrency =
+      requestedCurrency && allowedCurrencies.includes(requestedCurrency)
+        ? requestedCurrency
+        : sourceCurrency;
+
+    const rawBasePriceCents = variant?.priceCents ?? product.basePriceCents;
+    const rawExtraSeatPriceCents =
       product.billingInterval !== "year" && effectiveBillingInterval === "year"
         ? product.extraSeatPriceCents * 10
         : product.extraSeatPriceCents;
 
+    const convertedBasePriceCents = convertAmountCents(
+      rawBasePriceCents,
+      sourceCurrency,
+      checkoutCurrency,
+      store.defaultCurrency,
+      storeRates,
+    );
+    const convertedMinPriceCents = convertAmountCents(
+      product.minPriceCents,
+      product.currency,
+      checkoutCurrency,
+      store.defaultCurrency,
+      storeRates,
+    );
+    const convertedExtraSeatPriceCents = convertAmountCents(
+      rawExtraSeatPriceCents,
+      product.currency,
+      checkoutCurrency,
+      store.defaultCurrency,
+      storeRates,
+    );
+
     const pricing = calculateCheckoutPrice({
       pricingModel: effectivePricingModel,
-      basePriceCents: variant?.priceCents ?? product.basePriceCents,
-      minPriceCents: product.minPriceCents,
+      basePriceCents: convertedBasePriceCents,
+      minPriceCents: convertedMinPriceCents,
       customAmountCents: body.customAmountCents,
-      currency: variant?.currency ?? product.currency,
+      currency: checkoutCurrency,
       extraSeats: body.extraSeats,
-      extraSeatPriceCents: effectiveExtraSeatPriceCents,
+      extraSeatPriceCents: convertedExtraSeatPriceCents,
       allowExtraSeats: product.allowExtraSeats,
       coupon: coupon
         ? {

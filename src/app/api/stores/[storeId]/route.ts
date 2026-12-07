@@ -4,6 +4,8 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { orders, stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { encryptWithSecret } from "@/lib/crypto";
+import { requireEnv } from "@/lib/env";
 
 const updateStoreSchema = z.object({
   name: z.string().min(2).max(100).optional(),
@@ -22,6 +24,10 @@ const updateStoreSchema = z.object({
   defaultCurrency: z.string().length(3).optional(),
   supportEmail: z.string().email().nullable().optional().or(z.literal("")),
   allowedRedirectDomains: z.array(z.string().max(253)).optional(),
+  currencyRates: z.record(z.string().length(3), z.number().positive()).optional(),
+  telegramBotToken: z.string().max(200).optional(),
+  telegramChatId: z.string().max(80).nullable().optional(),
+  telegramAlertsEnabled: z.boolean().optional(),
   isDefault: z.boolean().optional(),
 });
 
@@ -55,6 +61,27 @@ export async function PATCH(
         .where(eq(stores.ownerId, auth.user.id));
     }
 
+    let encryptedTelegramToken: string | undefined;
+    if (body.telegramBotToken && body.telegramBotToken.trim().length > 0) {
+      const encKey = await requireEnv("ENCRYPTION_KEY");
+      encryptedTelegramToken = await encryptWithSecret(
+        body.telegramBotToken.trim(),
+        encKey,
+      );
+    }
+
+    let cleanRatesJson: string | undefined;
+    if (body.currencyRates !== undefined) {
+      const cleanRates: Record<string, number> = {};
+      for (const [k, v] of Object.entries(body.currencyRates)) {
+        const code = k.trim().toUpperCase();
+        if (/^[A-Z]{3}$/.test(code) && Number.isFinite(v) && v > 0) {
+          cleanRates[code] = v;
+        }
+      }
+      cleanRatesJson = JSON.stringify(cleanRates);
+    }
+
     await db
       .update(stores)
       .set({
@@ -81,6 +108,18 @@ export async function PATCH(
                   .filter(Boolean),
               ),
             }
+          : {}),
+        ...(cleanRatesJson !== undefined
+          ? { currencyRatesJson: cleanRatesJson }
+          : {}),
+        ...(encryptedTelegramToken !== undefined
+          ? { telegramBotTokenEncrypted: encryptedTelegramToken }
+          : {}),
+        ...(body.telegramChatId !== undefined
+          ? { telegramChatId: body.telegramChatId?.trim() || null }
+          : {}),
+        ...(body.telegramAlertsEnabled !== undefined
+          ? { telegramAlertsEnabled: body.telegramAlertsEnabled }
           : {}),
         ...(body.isDefault !== undefined ? { isDefault: body.isDefault } : {}),
         updatedAt: now,

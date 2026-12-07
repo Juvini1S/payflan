@@ -3,6 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BankAccountInstruction } from "@/gateways/types";
+import {
+  convertAmountCents,
+  getAvailableCheckoutCurrencies,
+  type CurrencyRatesMap,
+} from "@/lib/currency";
 import { formatMoney } from "@/lib/pricing";
 import { PayPalSmartButton } from "./PayPalSmartButton";
 import { RecurrenteEmbeddedCheckout } from "./RecurrenteEmbeddedCheckout";
@@ -21,6 +26,8 @@ export function CheckoutForm(props: {
   storeId: string;
   storeName: string;
   storeColor: string;
+  storeBaseCurrency: string;
+  currencyRates: CurrencyRatesMap;
   product: {
     id: string;
     name: string;
@@ -57,6 +64,14 @@ export function CheckoutForm(props: {
   const [name, setName] = useState("");
   const [marketingOptIn, setMarketingOptIn] = useState(true);
   const [variantId, setVariantId] = useState(props.preselectedVariantId);
+  const availableCurrencies = getAvailableCheckoutCurrencies(
+    props.product.currency,
+    props.storeBaseCurrency,
+    props.currencyRates,
+  );
+  const [selectedCurrency, setSelectedCurrency] = useState(
+    props.product.currency.toUpperCase(),
+  );
   const [showCouponInput, setShowCouponInput] = useState(false);
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
@@ -87,19 +102,38 @@ export function CheckoutForm(props: {
   const [proofSubmitted, setProofSubmitted] = useState(false);
 
   const selectedVariant = props.variants.find((v) => v.id === variantId);
-  const activeCurrency =
-    preview?.currency ?? selectedVariant?.currency ?? props.product.currency;
+  const sourceCurrency = (
+    selectedVariant?.currency ?? props.product.currency
+  ).toUpperCase();
+  const activeCurrency = preview?.currency ?? selectedCurrency;
   const activeBillingInterval = selectedVariant
     ? (selectedVariant.billingInterval ?? null)
     : props.product.billingInterval;
-  const activeUnitCents =
+  const rawUnitCents =
     props.product.pricingModel === "pwyw"
       ? Math.round(Number(customAmount || 0) * 100)
       : (selectedVariant?.priceCents ?? props.product.basePriceCents);
-  const activeExtraSeatUnitCents =
+  const activeUnitCents =
+    props.product.pricingModel === "pwyw"
+      ? rawUnitCents
+      : convertAmountCents(
+          rawUnitCents,
+          sourceCurrency,
+          selectedCurrency,
+          props.storeBaseCurrency,
+          props.currencyRates,
+        );
+  const rawExtraSeatUnitCents =
     props.product.billingInterval !== "year" && activeBillingInterval === "year"
       ? props.product.extraSeatPriceCents * 10
       : props.product.extraSeatPriceCents;
+  const activeExtraSeatUnitCents = convertAmountCents(
+    rawExtraSeatUnitCents,
+    props.product.currency,
+    selectedCurrency,
+    props.storeBaseCurrency,
+    props.currencyRates,
+  );
   const extraSeatsTotalCents = props.product.allowExtraSeats
     ? extraSeats * activeExtraSeatUnitCents
     : 0;
@@ -130,7 +164,12 @@ export function CheckoutForm(props: {
         : "/mes"
       : "";
 
-  async function refreshPreview(nextCoupon?: string, nextVariantId?: string, nextSeats?: number) {
+  async function refreshPreview(
+    nextCoupon?: string,
+    nextVariantId?: string,
+    nextSeats?: number,
+    nextCurrency?: string,
+  ) {
     const code = (nextCoupon ?? appliedCoupon ?? "").trim();
     if (!code) {
       setPreview(null);
@@ -150,6 +189,7 @@ export function CheckoutForm(props: {
           variantId: (nextVariantId ?? variantId) || undefined,
           couponCode: code,
           extraSeats: nextSeats ?? extraSeats,
+          currency: nextCurrency ?? selectedCurrency,
           customAmountCents:
             props.product.pricingModel === "pwyw"
               ? Math.round(Number(customAmount || 0) * 100)
@@ -203,6 +243,7 @@ export function CheckoutForm(props: {
         customerName: name.trim() || undefined,
         couponCode: appliedCoupon || undefined,
         extraSeats,
+        currency: selectedCurrency,
         customAmountCents:
           props.product.pricingModel === "pwyw"
             ? Math.round(Number(customAmount || 0) * 100)
@@ -336,15 +377,40 @@ export function CheckoutForm(props: {
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
             {props.product.name}
           </h1>
-          <div className="text-right">
-            <span className="text-3xl font-extrabold text-slate-950">
-              {formatMoney(activeUnitCents, activeCurrency)}
-            </span>
-            {billingSuffix && (
-              <span className="ml-1 text-sm font-medium text-slate-500">
-                {billingSuffix}
-              </span>
+          <div className="flex flex-wrap items-center gap-3">
+            {availableCurrencies.length > 1 && (
+              <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-xs font-semibold">
+                {availableCurrencies.map((cur) => (
+                  <button
+                    key={cur}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCurrency(cur);
+                      if (appliedCoupon) {
+                        void refreshPreview(appliedCoupon, variantId, extraSeats, cur);
+                      }
+                    }}
+                    className={`rounded-lg px-2.5 py-1 transition ${
+                      selectedCurrency === cur
+                        ? "bg-teal-700 text-white"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {cur}
+                  </button>
+                ))}
+              </div>
             )}
+            <div className="text-right">
+              <span className="text-3xl font-extrabold text-slate-950">
+                {formatMoney(activeUnitCents, activeCurrency)}
+              </span>
+              {billingSuffix && (
+                <span className="ml-1 text-sm font-medium text-slate-500">
+                  {billingSuffix}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -450,7 +516,16 @@ export function CheckoutForm(props: {
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-slate-900">{v.name}</span>
                     <span className="font-bold text-slate-900">
-                      {formatMoney(v.priceCents, v.currency)}
+                      {formatMoney(
+                        convertAmountCents(
+                          v.priceCents,
+                          v.currency,
+                          selectedCurrency,
+                          props.storeBaseCurrency,
+                          props.currencyRates,
+                        ),
+                        selectedCurrency,
+                      )}
                     </span>
                   </div>
                   {v.description && (

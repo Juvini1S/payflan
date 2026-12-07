@@ -6,6 +6,8 @@ import { orders, productLicenses, stores } from "@/db/schema";
 import type { GatewayMode, GatewayProviderId } from "@/gateways/types";
 import { requireSession } from "@/lib/auth";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
+import { formatMoney } from "@/lib/pricing";
+import { sendStoreTelegramAlert } from "@/lib/telegram.service";
 import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
 
 const refundSchema = z.object({
@@ -94,14 +96,30 @@ export async function POST(
         .where(eq(productLicenses.id, issuedLicense.id));
     }
 
-    await dispatchStoreWebhooks(order.storeId, "order.refunded", {
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      refundedCents: refundAmount,
-      status: nextStatus,
-      licenseKey: issuedLicense?.licenseKey ?? null,
-      licenseKeyHash: issuedLicense?.licenseKeyHash ?? null,
-    });
+    await Promise.allSettled([
+      dispatchStoreWebhooks(order.storeId, "order.refunded", {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        refundedCents: refundAmount,
+        status: nextStatus,
+        licenseKey: issuedLicense?.licenseKey ?? null,
+        licenseKeyHash: issuedLicense?.licenseKeyHash ?? null,
+      }),
+      sendStoreTelegramAlert(order.storeId, {
+        emoji: "🔴",
+        title: "Orden reembolsada",
+        storeName: store.name,
+        lines: [
+          { label: "Orden", value: order.orderNumber },
+          { label: "Cliente", value: order.customerEmail },
+          { label: "Monto devuelto", value: formatMoney(refundAmount, order.currency) },
+          { label: "Estado", value: nextStatus },
+          ...(issuedLicense
+            ? [{ label: "Licencia", value: `${issuedLicense.licenseKey} (revocada)` }]
+            : []),
+        ],
+      }),
+    ]);
 
     return NextResponse.json({
       ok: true,

@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { gatewayConfigs, products, productVariants, stores } from "@/db/schema";
 import { decryptWithSecret } from "@/lib/crypto";
+import { parseCurrencyRates } from "@/lib/currency";
 import { getEnv } from "@/lib/env";
 import { resolveStoreForRequest } from "@/lib/store-resolver";
 import { CheckoutForm } from "@/components/CheckoutForm";
@@ -134,6 +135,8 @@ export default async function BuyProductPage(props: {
           storeId={store.id}
           storeName={store.name}
           storeColor={store.primaryColor || "#0f766e"}
+          storeBaseCurrency={store.defaultCurrency}
+          currencyRates={parseCurrencyRates(store.currencyRatesJson)}
           product={{
             id: product.id,
             name: product.name,

@@ -34,6 +34,12 @@ export const stores = sqliteTable(
     allowedRedirectDomainsJson: text("allowed_redirect_domains_json")
       .notNull()
       .default("[]"),
+    currencyRatesJson: text("currency_rates_json").notNull().default("{}"),
+    telegramBotTokenEncrypted: text("telegram_bot_token_encrypted"),
+    telegramChatId: text("telegram_chat_id"),
+    telegramAlertsEnabled: integer("telegram_alerts_enabled", { mode: "boolean" })
+      .notNull()
+      .default(false),
     isDefault: integer("is_default", { mode: "boolean" })
       .notNull()
       .default(false),
