@@ -1346,7 +1346,10 @@ export function DashboardWorkspace(props: {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-4">
-            <Link href="/" className="text-lg font-bold text-teal-700">
+            <Link
+              href={`/dashboard?store=${encodeURIComponent(selectedStoreId)}`}
+              className="text-lg font-bold text-teal-700"
+            >
               Payments
             </Link>
             <select
