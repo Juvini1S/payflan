@@ -49,15 +49,13 @@ export async function POST(request: Request) {
       );
     }
 
-    // Verify domain authenticity via Cloudflare DoH MX check + disposable blocklist
-    const skipMx =
-      String((await getEnv("SKIP_EMAIL_MX_CHECK")) || "").toLowerCase() === "true";
+    // Basic email format + disposable domain check (MX validation is not enforced on signup)
     const emailCheck = await validateEmailAuthenticity(email, {
-      skipMxCheck: skipMx,
+      skipMxCheck: true,
     });
     if (!emailCheck.valid) {
       return NextResponse.json(
-        { error: emailCheck.reason || "Dominio de correo no válido." },
+        { error: emailCheck.reason || "Correo electrónico no válido." },
         { status: 400 },
       );
     }
