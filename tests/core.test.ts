@@ -40,6 +40,7 @@ import {
   validateEmailAuthenticity,
 } from "../src/lib/email-validation";
 import { encodeS3Key, signS3Request } from "../src/lib/s3-r2";
+import { buildCsv, escapeCsvCell } from "../src/lib/csv";
 
 test("AES-256-GCM encrypts and decrypts gateway secrets safely", async () => {
   const secret = "super-secret-master-key-32-chars-min";
@@ -463,4 +464,24 @@ test("Cloudflare R2 SigV4 signer builds valid path-style URL and AWS4-HMAC-SHA25
     /^AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE\/20261207\/auto\/s3\/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/,
   );
   assert.equal(signed.headers["x-amz-date"], "20261207T120000Z");
+});
+
+test("CSV serializer adds UTF-8 BOM, escapes quotes/commas, and blocks formula injection", () => {
+  assert.equal(escapeCsvCell('Hola, "Mundo"'), '"Hola, ""Mundo"""');
+  assert.equal(escapeCsvCell("=CMD|' /C calc'!A0"), "'=CMD|' /C calc'!A0");
+  assert.equal(escapeCsvCell("+SUM(A1:A2)"), "'+SUM(A1:A2)");
+  assert.equal(escapeCsvCell("@evil"), "'@evil");
+  assert.equal(escapeCsvCell(-42), "-42");
+  assert.equal(escapeCsvCell(null), "");
+
+  const csv = buildCsv(
+    ["order", "customer", "amount"],
+    [
+      ["ORD-1", "María José", "99.00"],
+      ["ORD-2", "=HYPERLINK(\"https://evil.test\")", "15.50"],
+    ],
+  );
+  assert.ok(csv.startsWith("\uFEFForder,customer,amount\r\n"));
+  assert.ok(csv.includes("ORD-1,María José,99.00\r\n"));
+  assert.ok(csv.includes('ORD-2,"\'=HYPERLINK(""https://evil.test"")",15.50\r\n'));
 });

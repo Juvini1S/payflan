@@ -115,3 +115,98 @@ export async function dispatchStoreWebhooks(
     }),
   );
 }
+
+export interface RetryWebhookDeliveryResult {
+  ok: boolean;
+  statusCode: number | null;
+  responseBody: string;
+  attemptCount: number;
+  deliveredAt: string | null;
+}
+
+export async function retryWebhookDelivery(
+  deliveryId: string,
+  storeId: string,
+): Promise<RetryWebhookDeliveryResult> {
+  const db = await getDb();
+  const delivery = await db.query.webhookDeliveries.findFirst({
+    where: and(
+      eq(webhookDeliveries.id, deliveryId),
+      eq(webhookDeliveries.storeId, storeId),
+    ),
+  });
+  if (!delivery) {
+    throw new Error("Entrega de webhook no encontrada.");
+  }
+
+  const endpoint = await db.query.webhookEndpoints.findFirst({
+    where: and(
+      eq(webhookEndpoints.id, delivery.endpointId),
+      eq(webhookEndpoints.storeId, storeId),
+    ),
+  });
+  if (!endpoint) {
+    throw new Error("El endpoint de webhook ya no existe.");
+  }
+
+  const encSecret = await requireEnv("ENCRYPTION_KEY");
+  const signingSecret = await decryptWithSecret(
+    endpoint.secretEncrypted,
+    encSecret,
+  );
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = await hmacSha256Hex(
+    `${timestamp}.${delivery.payloadJson}`,
+    signingSecret,
+  );
+
+  let statusCode: number | null = null;
+  let responseBody = "";
+  let deliveredAt: string | null = null;
+  let ok = false;
+
+  try {
+    const res = await fetch(endpoint.url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Payments-Event": delivery.eventType,
+        "X-Payments-Delivery": delivery.id,
+        "X-Payments-Signature": `t=${timestamp},v1=${signature}`,
+      },
+      body: delivery.payloadJson,
+      signal: AbortSignal.timeout(10_000),
+    });
+    statusCode = res.status;
+    responseBody = (await res.text()).slice(0, 1000);
+    ok = res.ok;
+    if (res.ok) {
+      deliveredAt = new Date().toISOString();
+    }
+  } catch (err) {
+    responseBody =
+      err instanceof Error ? err.message : "Webhook redelivery failed";
+  }
+
+  const nextAttemptCount = (delivery.attemptCount ?? 1) + 1;
+  await db
+    .update(webhookDeliveries)
+    .set({
+      statusCode,
+      responseBody,
+      attemptCount: nextAttemptCount,
+      deliveredAt,
+      nextRetryAt: deliveredAt
+        ? null
+        : new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+    })
+    .where(eq(webhookDeliveries.id, delivery.id));
+
+  return {
+    ok,
+    statusCode,
+    responseBody,
+    attemptCount: nextAttemptCount,
+    deliveredAt,
+  };
+}

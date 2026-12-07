@@ -112,6 +112,8 @@ interface DeliveryItem {
   id: string;
   eventType: string;
   statusCode: number | null;
+  responseBody?: string | null;
+  attemptCount: number;
   deliveredAt: string | null;
   createdAt: string;
 }
@@ -205,6 +207,9 @@ export function DashboardWorkspace(props: {
 
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
+  const [retryingDeliveryId, setRetryingDeliveryId] = useState<string | null>(
+    null,
+  );
 
   // Create Product form
   const [prodName, setProdName] = useState("");
@@ -1055,6 +1060,43 @@ export function DashboardWorkspace(props: {
     router.refresh();
   }
 
+  async function handleRetryWebhookDelivery(deliveryId: string) {
+    setError("");
+    setFeedback("");
+    setRetryingDeliveryId(deliveryId);
+    try {
+      const res = await fetch(
+        `/api/webhooks/deliveries/${encodeURIComponent(deliveryId)}/retry`,
+        { method: "POST" },
+      );
+      const data = (await res.json()) as {
+        ok?: boolean;
+        statusCode?: number | null;
+        attemptCount?: number;
+        responseBody?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(data.error || "No se pudo reenviar el webhook.");
+        return;
+      }
+      if (data.ok) {
+        setFeedback(
+          `Webhook reenviado correctamente (HTTP ${data.statusCode ?? 200}, intento #${data.attemptCount ?? "?"}).`,
+        );
+      } else {
+        setError(
+          `El endpoint respondió HTTP ${data.statusCode ?? "ERR"} en el intento #${data.attemptCount ?? "?"}${data.responseBody ? `: ${data.responseBody.slice(0, 140)}` : ""}`,
+        );
+      }
+      router.refresh();
+    } catch {
+      setError("Error de red al reenviar el webhook.");
+    } finally {
+      setRetryingDeliveryId(null);
+    }
+  }
+
   async function handleSaveStoreSettings(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -1629,7 +1671,17 @@ export function DashboardWorkspace(props: {
 
             {dashPrefs.ordersTable && (
             <section className="rounded-2xl border border-slate-200 bg-white p-6">
-              <h2 className="text-lg font-bold">Órdenes recientes</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-bold">Órdenes recientes</h2>
+                {selectedStoreId && (
+                  <a
+                    href={`/api/orders/export?storeId=${encodeURIComponent(selectedStoreId)}`}
+                    className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    ⬇ Exportar CSV
+                  </a>
+                )}
+              </div>
               {props.initialOrders.length === 0 ? (
                 <p className="mt-3 text-sm text-slate-500">
                   Aún no hay órdenes. Configura una pasarela y crea tu primer producto.
@@ -2486,6 +2538,14 @@ export function DashboardWorkspace(props: {
                       <option value="active">Activas</option>
                       <option value="revoked">Revocadas</option>
                     </select>
+                    {selectedStoreId && (
+                      <a
+                        href={`/api/licenses/export?storeId=${encodeURIComponent(selectedStoreId)}`}
+                        className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        ⬇ Exportar CSV
+                      </a>
+                    )}
                   </div>
                 </div>
 
@@ -3012,21 +3072,41 @@ export function DashboardWorkspace(props: {
                     Entregas recientes
                   </p>
                   <div className="mt-2 space-y-1.5 text-xs">
-                    {props.initialDeliveries.slice(0, 6).map((d) => (
+                    {props.initialDeliveries.slice(0, 10).map((d) => (
                       <div
                         key={d.id}
-                        className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                        title={d.responseBody ? d.responseBody.slice(0, 300) : undefined}
                       >
-                        <span className="font-mono">{d.eventType}</span>
-                        <span
-                          className={
-                            d.deliveredAt
-                              ? "font-semibold text-emerald-700"
-                              : "font-semibold text-red-600"
-                          }
-                        >
-                          HTTP {d.statusCode ?? "ERR"}
-                        </span>
+                        <div className="min-w-0">
+                          <span className="font-mono font-semibold text-slate-800">
+                            {d.eventType}
+                          </span>
+                          <span className="ml-2 text-[11px] text-slate-500">
+                            Intento #{d.attemptCount ?? 1}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={
+                              d.deliveredAt
+                                ? "font-semibold text-emerald-700"
+                                : "font-semibold text-red-600"
+                            }
+                          >
+                            HTTP {d.statusCode ?? "ERR"}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={retryingDeliveryId === d.id}
+                            onClick={() => handleRetryWebhookDelivery(d.id)}
+                            className="rounded-lg border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                          >
+                            {retryingDeliveryId === d.id
+                              ? "Enviando..."
+                              : "↻ Reenviar"}
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
