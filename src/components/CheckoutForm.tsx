@@ -368,9 +368,12 @@ export function CheckoutForm(props: {
                   {props.storeName}
                 </span>
                 <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase backdrop-blur-xs">
-                  {props.product.pricingModel === "subscription"
-                    ? "Suscripción"
-                    : "Entrega inmediata"}
+                  {props.product.pricingModel === "subscription" &&
+                  activeBillingInterval
+                    ? activeBillingInterval === "year"
+                      ? "Suscripción anual"
+                      : "Suscripción mensual"
+                    : "Pago único · Entrega inmediata"}
                 </span>
               </div>
               <div>

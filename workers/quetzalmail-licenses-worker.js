@@ -1598,7 +1598,37 @@ async function notifyAdmin(env, { emoji, title, lines }) {
       (l) => `<b>${escapeHtml(l.label)}:</b> ${escapeHtml(String(l.value ?? "—"))}`,
     ),
   ].join("\n");
-  return sendTelegramAlert(env, tgText);
+
+  const tasks = [sendTelegramAlert(env, tgText)];
+
+  if (env.RESEND_API_KEY && env.ADMIN_ALERT_EMAIL) {
+    const fromAddress = env.LICENSE_FROM_EMAIL || BRAND.defaultFromEmail;
+    const textBody = [
+      `[${BRAND.name}] ${title}`,
+      "",
+      ...safeLines.map((l) => `${l.label}: ${String(l.value ?? "—")}`),
+    ].join("\n");
+
+    tasks.push(
+      fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: fromAddress,
+          to: [env.ADMIN_ALERT_EMAIL],
+          subject: `${emoji || "🔔"} [${BRAND.name}] ${title}`,
+          text: textBody,
+        }),
+      })
+        .then((res) => ({ ok: res.ok, status: res.status }))
+        .catch((err) => ({ ok: false, error: err.message })),
+    );
+  }
+
+  return Promise.allSettled(tasks);
 }
 
 async function sendLicenseEmail(env, { to, licenseKey, plan, seatLimit }) {

@@ -27,7 +27,9 @@ function escapeHtml(input: string): string {
 export async function sendOrderReceiptEmail(
   input: SendOrderReceiptInput,
 ): Promise<void> {
-  const provider = (await getEnv("EMAIL_PROVIDER")) || "console";
+  const apiKey = await getEnv("RESEND_API_KEY");
+  const configuredProvider = (await getEnv("EMAIL_PROVIDER"))?.trim().toLowerCase();
+  const provider = configuredProvider || (apiKey ? "resend" : "console");
   const from = (await getEnv("EMAIL_FROM")) || "no-reply@example.com";
   const appUrl = await getAppUrl();
   const orderUrl = `${appUrl}/order/${input.orderId}`;
@@ -64,7 +66,6 @@ export async function sendOrderReceiptEmail(
   `.trim();
 
   if (provider === "resend") {
-    const apiKey = await getEnv("RESEND_API_KEY");
     if (!apiKey) {
       console.warn("[Payments Email] EMAIL_PROVIDER=resend but RESEND_API_KEY is missing.");
       return;
@@ -109,7 +110,9 @@ export async function sendLicenseRecoveryEmail(input: {
   toEmail: string;
   licenses: RecoveryLicenseItem[];
 }): Promise<void> {
-  const provider = (await getEnv("EMAIL_PROVIDER")) || "console";
+  const apiKey = await getEnv("RESEND_API_KEY");
+  const configuredProvider = (await getEnv("EMAIL_PROVIDER"))?.trim().toLowerCase();
+  const provider = configuredProvider || (apiKey ? "resend" : "console");
   const from = (await getEnv("EMAIL_FROM")) || "no-reply@example.com";
   const appUrl = await getAppUrl();
 
@@ -148,7 +151,6 @@ export async function sendLicenseRecoveryEmail(input: {
   `.trim();
 
   if (provider === "resend") {
-    const apiKey = await getEnv("RESEND_API_KEY");
     if (!apiKey) {
       console.warn(
         "[Payments Email] EMAIL_PROVIDER=resend but RESEND_API_KEY is missing.",
