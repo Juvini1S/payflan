@@ -207,15 +207,38 @@ html.dark .from-emerald-50\/70,
 html.dark .from-emerald-50\/80,
 html.dark .from-emerald-50,
 html.dark .from-teal-50,
+html.dark .from-teal-50\/60,
+html.dark .from-teal-50\/70,
+html.dark .from-teal-50\/80,
 html.dark .from-zinc-50 {
-  --tw-gradient-from: rgba(16, 185, 129, 0.13) !important;
+  --tw-gradient-from: rgba(16, 185, 129, 0.14) !important;
+}
+
+html.dark .from-sky-50,
+html.dark .from-sky-50\/70,
+html.dark .from-sky-50\/80,
+html.dark .from-sky-50\/90 {
+  --tw-gradient-from: rgba(14, 165, 233, 0.14) !important;
 }
 
 html.dark .via-\[\#fafafa\],
 html.dark .via-\[\#f8fafc\],
 html.dark .via-slate-50,
-html.dark .via-white {
+html.dark .via-white,
+html.dark .via-white\/90 {
   --tw-gradient-via: #18181b !important;
+}
+
+html.dark .via-teal-50,
+html.dark .via-teal-50\/60,
+html.dark .via-teal-50\/70,
+html.dark .via-teal-50\/80,
+html.dark .via-emerald-50,
+html.dark .via-emerald-50\/60,
+html.dark .via-emerald-50\/70,
+html.dark .via-sky-50,
+html.dark .via-sky-50\/60 {
+  --tw-gradient-via: rgba(24, 34, 34, 0.92) !important;
 }
 
 html.dark .to-zinc-50,
@@ -223,6 +246,7 @@ html.dark .to-white,
 html.dark .to-emerald-50\/50,
 html.dark .to-emerald-50\/60,
 html.dark .to-emerald-50\/70,
+html.dark .to-emerald-50\/80,
 html.dark .to-sky-50\/50,
 html.dark .to-sky-50\/55,
 html.dark .to-sky-50\/65,
@@ -379,6 +403,12 @@ html.dark .border-red-200,
 html.dark .ring-rose-200\/80 {
   border-color: rgba(251, 113, 133, 0.32) !important;
   --tw-ring-color: rgba(251, 113, 133, 0.32) !important;
+}
+
+html.dark .border-sky-200,
+html.dark .border-sky-200\/80,
+html.dark .border-sky-200\/70 {
+  border-color: rgba(56, 189, 248, 0.32) !important;
 }
 
 html.dark .border-amber-300,
