@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { GatewayMetadata } from "@/gateways/types";
@@ -209,6 +209,12 @@ export function DashboardWorkspace(props: {
 
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => setFeedback(""), 6000);
+    return () => clearTimeout(timer);
+  }, [feedback]);
   const [retryingDeliveryId, setRetryingDeliveryId] = useState<string | null>(
     null,
   );
@@ -1520,8 +1526,11 @@ export function DashboardWorkspace(props: {
 
   function selectTab(nextTab: DashboardTab) {
     setTab(nextTab);
+    setFeedback("");
+    setError("");
     setMobileNavOpen(false);
     setQuickAddOpen(false);
+    setStoreMenuOpen(false);
     if (typeof window !== "undefined") {
       window.history.replaceState(
         null,

@@ -109,11 +109,27 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
     const productId = crypto.randomUUID();
     const currency = body.currency.toUpperCase();
+    const normalizedSlug = body.slug.toLowerCase();
+
+    const existingSlug = await db.query.products.findFirst({
+      where: and(
+        eq(products.storeId, store.id),
+        eq(products.slug, normalizedSlug),
+      ),
+    });
+    if (existingSlug) {
+      return NextResponse.json(
+        {
+          error: `Ya existe un producto con el slug "${normalizedSlug}" en esta tienda. Usa otro slug o edita el producto existente.`,
+        },
+        { status: 409 },
+      );
+    }
 
     await db.insert(products).values({
       id: productId,
       storeId: store.id,
-      slug: body.slug.toLowerCase(),
+      slug: normalizedSlug,
       name: body.name.trim(),
       description: body.description,
       coverUrl: body.coverUrl || null,
@@ -173,7 +189,17 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ product: created }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not create product.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const rawMessage =
+      error instanceof Error ? error.message : "No se pudo crear el producto.";
+    if (/UNIQUE constraint|uniq_product_store_slug/i.test(rawMessage)) {
+      return NextResponse.json(
+        { error: "Ya existe un producto con ese slug en esta tienda." },
+        { status: 409 },
+      );
+    }
+    const safeMessage = rawMessage.startsWith("Failed query:")
+      ? "No se pudo crear el producto. Revisa que el slug no esté duplicado."
+      : rawMessage;
+    return NextResponse.json({ error: safeMessage }, { status: 400 });
   }
 }
