@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { listAllGateways } from "@/gateways/catalog";
+import { desc, eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { gatewayConfigs, products, stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { resolveCustomDomainStore } from "@/lib/store-resolver";
 import { loadStorefrontData } from "@/lib/storefront.service";
 import { StorefrontView } from "@/components/StorefrontView";
-import { PaymentsLanding } from "@/components/PaymentsLanding";
+import { InstanceHub, type HubStoreItem } from "@/components/InstanceHub";
 
 export const dynamic = "force-dynamic";
 
@@ -22,12 +24,12 @@ export async function generateMetadata(): Promise<Metadata> {
       };
     }
   } catch {
-    // Fall back to default platform metadata
+    // Fall back to default metadata
   }
   return {
-    title: "Payments — Pasarela de pagos y comercio digital self-hosted",
+    title: "Payments — Centro de tiendas y portal de pagos",
     description:
-      "Conecta tus pasarelas de pago, vende software, licencias y suscripciones directo desde tu servidor sin comisiones intermedias.",
+      "Explora nuestras tiendas digitales o consulta tus compras, licencias y descargas en el Portal de Clientes.",
   };
 }
 
@@ -57,7 +59,55 @@ export default async function HomePage() {
   }
 
   const auth = await requireSession().catch(() => null);
-  const gateways = listAllGateways();
+  let hubStores: HubStoreItem[] = [];
 
-  return <PaymentsLanding isLoggedIn={Boolean(auth)} gateways={gateways} />;
+  try {
+    const db = await getDb();
+    const [allStores, publishedProducts, activeGateways] = await Promise.all([
+      db.query.stores.findMany({
+        where: eq(stores.status, "active"),
+        orderBy: [desc(stores.isDefault), desc(stores.createdAt)],
+      }),
+      db.query.products.findMany({
+        where: eq(products.status, "published"),
+      }),
+      db.query.gatewayConfigs.findMany({
+        where: eq(gatewayConfigs.enabled, true),
+      }),
+    ]);
+
+    const productCountByStore = new Map<string, number>();
+    for (const p of publishedProducts) {
+      productCountByStore.set(
+        p.storeId,
+        (productCountByStore.get(p.storeId) ?? 0) + 1,
+      );
+    }
+
+    const gatewaysByStore = new Map<string, Set<string>>();
+    for (const g of activeGateways) {
+      let set = gatewaysByStore.get(g.storeId);
+      if (!set) {
+        set = new Set<string>();
+        gatewaysByStore.set(g.storeId, set);
+      }
+      set.add(g.displayName);
+    }
+
+    hubStores = allStores.map((s) => ({
+      id: s.id,
+      slug: s.slug,
+      name: s.name,
+      description: s.description,
+      logoUrl: s.logoUrl,
+      primaryColor: s.primaryColor,
+      defaultCurrency: s.defaultCurrency,
+      productCount: productCountByStore.get(s.id) ?? 0,
+      gatewayNames: Array.from(gatewaysByStore.get(s.id) ?? []),
+    }));
+  } catch {
+    hubStores = [];
+  }
+
+  return <InstanceHub stores={hubStores} isLoggedIn={Boolean(auth)} />;
 }
