@@ -16,11 +16,30 @@ export interface HubStoreItem {
 
 export function InstanceHub(props: {
   stores: HubStoreItem[];
-  isLoggedIn: boolean;
+  hasAnyUser: boolean;
+  currentUser: {
+    name: string;
+    email: string;
+    logoUrl: string | null;
+  } | null;
 }) {
   const hasStores = props.stores.length > 0;
   const isSingleStore = props.stores.length === 1;
-  const authHref = props.isLoggedIn ? "/dashboard" : "/login";
+  const isLoggedIn = Boolean(props.currentUser);
+  const isFreshInstall = !props.hasAnyUser && !hasStores;
+  const authHref = isLoggedIn
+    ? "/dashboard"
+    : isFreshInstall
+      ? "/login?mode=register"
+      : "/login";
+  const userInitial = (
+    props.currentUser?.name ||
+    props.currentUser?.email ||
+    "A"
+  )
+    .trim()
+    .slice(0, 1)
+    .toUpperCase();
 
   return (
     <div className="flex min-h-screen flex-col bg-[#fafafa] text-slate-900">
@@ -39,12 +58,35 @@ export function InstanceHub(props: {
               Portal de Clientes
             </Link>
             <ThemeToggle variant="icon" />
-            <Link
-              href={authHref}
-              className="btn-primary rounded-lg px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm"
-            >
-              {props.isLoggedIn ? "Dashboard" : "Iniciar sesión"}
-            </Link>
+            {props.currentUser ? (
+              <Link
+                href="/dashboard"
+                title={`Ir al Dashboard (${props.currentUser.email})`}
+                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-3 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-teal-300 hover:bg-slate-50"
+              >
+                {props.currentUser.logoUrl ? (
+                  <img
+                    src={props.currentUser.logoUrl}
+                    alt={props.currentUser.name}
+                    className="h-7 w-7 rounded-full border border-slate-200/80 object-cover"
+                  />
+                ) : (
+                  <span className="btn-primary inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold">
+                    {userInitial}
+                  </span>
+                )}
+                <span className="hidden max-w-[110px] truncate sm:inline">
+                  {props.currentUser.name || "Mi cuenta"}
+                </span>
+              </Link>
+            ) : (
+              <Link
+                href={authHref}
+                className="btn-primary rounded-lg px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm"
+              >
+                {isFreshInstall ? "Registrarse" : "Iniciar sesión"}
+              </Link>
+            )}
           </nav>
         </div>
       </header>
@@ -77,7 +119,7 @@ export function InstanceHub(props: {
           {!hasStores && (
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <Link
-                href="/login"
+                href={isFreshInstall ? "/login?mode=register" : "/login"}
                 className="btn-primary inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition"
               >
                 <span>Crear mi primera tienda</span>
@@ -102,7 +144,7 @@ export function InstanceHub(props: {
                   ? "TIENDA DISPONIBLE"
                   : `TIENDAS DISPONIBLES (${props.stores.length})`}
               </p>
-              {props.isLoggedIn && (
+              {isLoggedIn && (
                 <Link
                   href="/dashboard"
                   className="text-xs font-semibold text-teal-700 hover:underline"
@@ -358,7 +400,11 @@ export function InstanceHub(props: {
               href={authHref}
               className="text-slate-400 hover:text-slate-700 hover:underline"
             >
-              {props.isLoggedIn ? "Dashboard" : "Acceso comercio"}
+              {isLoggedIn
+                ? "Dashboard"
+                : isFreshInstall
+                  ? "Registrarse"
+                  : "Acceso comercio"}
             </Link>
           </div>
         </div>

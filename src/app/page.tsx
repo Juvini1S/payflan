@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { gatewayConfigs, products, stores } from "@/db/schema";
+import { gatewayConfigs, products, stores, users } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { resolveCustomDomainStore } from "@/lib/store-resolver";
 import { loadStorefrontData } from "@/lib/storefront.service";
@@ -60,21 +60,26 @@ export default async function HomePage() {
 
   const auth = await requireSession().catch(() => null);
   let hubStores: HubStoreItem[] = [];
+  let hasAnyUser = false;
 
   try {
     const db = await getDb();
-    const [allStores, publishedProducts, activeGateways] = await Promise.all([
-      db.query.stores.findMany({
-        where: eq(stores.status, "active"),
-        orderBy: [desc(stores.isDefault), desc(stores.createdAt)],
-      }),
-      db.query.products.findMany({
-        where: eq(products.status, "published"),
-      }),
-      db.query.gatewayConfigs.findMany({
-        where: eq(gatewayConfigs.enabled, true),
-      }),
-    ]);
+    const [firstUser, allStores, publishedProducts, activeGateways] =
+      await Promise.all([
+        db.query.users.findFirst({ columns: { id: true } }),
+        db.query.stores.findMany({
+          where: eq(stores.status, "active"),
+          orderBy: [desc(stores.isDefault), desc(stores.createdAt)],
+        }),
+        db.query.products.findMany({
+          where: eq(products.status, "published"),
+        }),
+        db.query.gatewayConfigs.findMany({
+          where: eq(gatewayConfigs.enabled, true),
+        }),
+      ]);
+
+    hasAnyUser = Boolean(firstUser);
 
     const productCountByStore = new Map<string, number>();
     for (const p of publishedProducts) {
@@ -109,5 +114,23 @@ export default async function HomePage() {
     hubStores = [];
   }
 
-  return <InstanceHub stores={hubStores} isLoggedIn={Boolean(auth)} />;
+  const ownedStoreLogo = auth
+    ? hubStores[0]?.logoUrl ?? null
+    : null;
+
+  return (
+    <InstanceHub
+      stores={hubStores}
+      hasAnyUser={hasAnyUser}
+      currentUser={
+        auth
+          ? {
+              name: auth.user.name,
+              email: auth.user.email,
+              logoUrl: ownedStoreLogo,
+            }
+          : null
+      }
+    />
+  );
 }

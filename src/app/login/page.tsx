@@ -6,16 +6,32 @@ import { LoginForm } from "@/components/LoginForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage() {
+export default async function LoginPage(props: {
+  searchParams: Promise<{ mode?: string }>;
+}) {
   const auth = await requireSession();
   if (auth) {
     redirect("/dashboard");
   }
 
+  const search = await props.searchParams;
   const db = await getDb();
   const hasAnyUser = Boolean(await db.query.users.findFirst());
   const allowPublicSignup =
     String((await getEnv("ALLOW_PUBLIC_SIGNUP")) || "").toLowerCase() === "true";
 
-  return <LoginForm allowRegistration={!hasAnyUser || allowPublicSignup} />;
+  const isFirstSetup = !hasAnyUser;
+  const allowRegistration = isFirstSetup || allowPublicSignup;
+  const initialMode: "login" | "register" =
+    isFirstSetup || (allowRegistration && search.mode === "register")
+      ? "register"
+      : "login";
+
+  return (
+    <LoginForm
+      allowRegistration={allowRegistration}
+      isFirstSetup={isFirstSetup}
+      initialMode={initialMode}
+    />
+  );
 }

@@ -7,10 +7,17 @@ import { ThemeToggle } from "./ThemeToggle";
 import { CustomSelect } from "./CustomSelect";
 import { BrandLogo } from "./BrandLogo";
 
-export function LoginForm(props: { allowRegistration?: boolean }) {
+export function LoginForm(props: {
+  allowRegistration?: boolean;
+  isFirstSetup?: boolean;
+  initialMode?: "login" | "register";
+}) {
   const allowRegistration = props.allowRegistration ?? true;
+  const isFirstSetup = props.isFirstSetup ?? false;
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot">(
+    props.initialMode ?? (isFirstSetup ? "register" : "login"),
+  );
   const [name, setName] = useState("");
   const [storeName, setStoreName] = useState("");
   const [currency, setCurrency] = useState("GTQ");
@@ -77,115 +84,77 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
 
   return (
     <div className="grid min-h-screen bg-[#fafafa] lg:grid-cols-12">
-      {/* LEFT SHOWCASE PANEL (Desktop) */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#18181b] p-10 text-zinc-100 lg:col-span-5 lg:flex xl:p-14">
-        {/* Ambient jade glow + subtle architectural grid */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(600px circle at 15% 18%, rgba(16, 185, 129, 0.22), transparent 60%), radial-gradient(500px circle at 88% 85%, rgba(5, 150, 105, 0.14), transparent 60%)",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.06]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)",
-            backgroundSize: "36px 36px",
-          }}
-        />
-
+      {/* LEFT SHOWCASE PANEL (Desktop — adapts seamlessly to Light & Dark mode) */}
+      <aside className="landing-hero-surface relative hidden flex-col justify-between overflow-hidden border-r border-slate-200/80 p-10 text-slate-900 lg:col-span-5 lg:flex xl:p-14">
         {/* Top Brand */}
         <div className="relative z-10 flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-800/90 text-emerald-400 ring-1 ring-emerald-400/30">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 2L3 7l9 5 9-5-9-5z" />
-                <path d="M3 17l9 5 9-5" />
-                <path d="M3 12l9 5 9-5" />
-              </svg>
-            </span>
-            <span className="text-lg font-extrabold tracking-tight text-white">
-              Payments
-            </span>
+          <Link href="/">
+            <BrandLogo size="md" />
           </Link>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-white/90 px-3 py-1 text-[11px] font-semibold text-emerald-800 shadow-2xs">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             Self-hosted · PCI-free
           </span>
         </div>
 
         {/* Center Pitch & Highlights */}
         <div className="relative z-10 my-auto py-10">
-          <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-white xl:text-[34px]">
+          <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-slate-950 xl:text-[34px]">
             Cobra directo con tu propia infraestructura.
           </h2>
-          <p className="mt-3.5 max-w-md text-sm leading-6 text-zinc-400">
+          <p className="mt-3.5 max-w-md text-sm leading-6 text-slate-600">
             Administra tus productos digitales, licencias, suscripciones y
             pasarelas desde un solo panel, sin comisiones intermedias.
           </p>
 
           <div className="mt-8 space-y-4">
-            <div className="card-pro-glass group flex cursor-default items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xs">
-              <span className="relative z-10 mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/20 transition group-hover:scale-110 group-hover:bg-emerald-500/25">
+            <div className="card-interactive group flex cursor-default items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)] backdrop-blur-xs">
+              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-teal-700 ring-1 ring-emerald-200/80 transition group-hover:scale-110">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="2" y="5" width="20" height="14" rx="2" />
                   <line x1="2" y1="10" x2="22" y2="10" />
                 </svg>
               </span>
-              <div className="relative z-10">
-                <p className="text-sm font-semibold text-white transition group-hover:text-emerald-200">
+              <div>
+                <p className="text-sm font-bold text-slate-950 transition group-hover:text-teal-700">
                   14 pasarelas locales y globales
                 </p>
-                <p className="mt-0.5 text-xs leading-5 text-zinc-400 transition group-hover:text-zinc-300">
+                <p className="mt-0.5 text-xs leading-5 text-slate-600">
                   Recurrente GT, PayPal, Stripe, Mercado Pago, transferencias
                   bancarias y conversión GTQ / USD automática.
                 </p>
               </div>
             </div>
 
-            <div className="card-pro-glass group flex cursor-default items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xs">
-              <span className="relative z-10 mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/20 transition group-hover:scale-110 group-hover:bg-emerald-500/25">
+            <div className="card-interactive group flex cursor-default items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)] backdrop-blur-xs">
+              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-teal-700 ring-1 ring-emerald-200/80 transition group-hover:scale-110">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
                 </svg>
               </span>
-              <div className="relative z-10">
-                <p className="text-sm font-semibold text-white transition group-hover:text-emerald-200">
+              <div>
+                <p className="text-sm font-bold text-slate-950 transition group-hover:text-teal-700">
                   Licencias, descargas y webhooks HMAC
                 </p>
-                <p className="mt-0.5 text-xs leading-5 text-zinc-400 transition group-hover:text-zinc-300">
+                <p className="mt-0.5 text-xs leading-5 text-slate-600">
                   Emisión inmediata tras cada pago, portal de clientes y alertas
                   nativas a Telegram.
                 </p>
               </div>
             </div>
 
-            <div className="card-pro-glass group flex cursor-default items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xs">
-              <span className="relative z-10 mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/20 transition group-hover:scale-110 group-hover:bg-emerald-500/25">
+            <div className="card-interactive group flex cursor-default items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-[0_2px_10px_rgba(15,23,42,0.04)] backdrop-blur-xs">
+              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-teal-700 ring-1 ring-emerald-200/80 transition group-hover:scale-110">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                   <path d="m9 12 2 2 4-4" />
                 </svg>
               </span>
-              <div className="relative z-10">
-                <p className="text-sm font-semibold text-white transition group-hover:text-emerald-200">
+              <div>
+                <p className="text-sm font-bold text-slate-950 transition group-hover:text-teal-700">
                   Seguridad blindada de fábrica
                 </p>
-                <p className="mt-0.5 text-xs leading-5 text-zinc-400 transition group-hover:text-zinc-300">
+                <p className="mt-0.5 text-xs leading-5 text-slate-600">
                   Credenciales cifradas AES-256-GCM, protección CSRF, rate limit
                   y verificación estricta de firmas.
                 </p>
@@ -195,7 +164,7 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
         </div>
 
         {/* Bottom Trust Strip */}
-        <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-5 text-[11px] text-zinc-500">
+        <div className="relative z-10 flex items-center justify-between border-t border-slate-200/80 pt-5 text-[11px] font-medium text-slate-500">
           <span>AES-256-GCM · HttpOnly JWT · CSRF</span>
           <span>Docker &amp; Cloudflare</span>
         </div>
@@ -256,7 +225,7 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
               </p>
             </div>
 
-            {allowRegistration && mode !== "forgot" && (
+            {allowRegistration && !isFirstSetup && mode !== "forgot" && (
               <div className="mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
                 <button
                   type="button"
