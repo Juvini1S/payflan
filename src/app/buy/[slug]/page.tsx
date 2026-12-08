@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { and, eq } from "drizzle-orm";
@@ -11,6 +12,33 @@ import { CheckoutForm } from "@/components/CheckoutForm";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(props: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  try {
+    const { slug } = await props.params;
+    const db = await getDb();
+    const product = await db.query.products.findFirst({
+      where: and(
+        eq(products.slug, slug.toLowerCase()),
+        eq(products.status, "published"),
+      ),
+    });
+    if (!product) return { title: "Producto no encontrado" };
+    const store = await db.query.stores.findFirst({
+      where: eq(stores.id, product.storeId),
+    });
+    return {
+      title: store ? `${product.name} — ${store.name}` : product.name,
+      description:
+        product.description ||
+        `Compra ${product.name} con entrega inmediata y pago seguro PCI-free.`,
+    };
+  } catch {
+    return { title: "Checkout seguro" };
+  }
+}
 
 export default async function BuyProductPage(props: {
   params: Promise<{ slug: string }>;

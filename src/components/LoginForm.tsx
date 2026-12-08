@@ -214,7 +214,7 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
               className="hidden items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900 lg:inline-flex"
             >
               <span>←</span>
-              <span>Volver a la tienda</span>
+              <span>Volver al inicio</span>
             </Link>
           </div>
           <div className="flex items-center gap-2.5">

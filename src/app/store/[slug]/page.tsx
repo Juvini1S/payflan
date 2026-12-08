@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -7,6 +8,23 @@ import { loadStorefrontData } from "@/lib/storefront.service";
 import { StorefrontView } from "@/components/StorefrontView";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(props: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await props.params;
+  const db = await getDb();
+  const store = await db.query.stores.findFirst({
+    where: eq(stores.slug, slug.toLowerCase()),
+  });
+  if (!store) return { title: "Tienda no encontrada" };
+  return {
+    title: `${store.name} — Tienda oficial`,
+    description:
+      store.description ||
+      `Tienda oficial de ${store.name} con entrega digital inmediata.`,
+  };
+}
 
 export default async function StoreBySlugPage(props: {
   params: Promise<{ slug: string }>;

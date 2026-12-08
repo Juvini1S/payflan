@@ -1,8 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { listAllGateways } from "@/gateways/catalog";
 import { requireSession } from "@/lib/auth";
-import { resolveStoreForRequest } from "@/lib/store-resolver";
+import { resolveCustomDomainStore } from "@/lib/store-resolver";
 import { loadStorefrontData } from "@/lib/storefront.service";
 import { StorefrontView } from "@/components/StorefrontView";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -16,20 +17,41 @@ const REGION_LABEL: Record<string, string> = {
   global: "Global",
 };
 
+export async function generateMetadata(): Promise<Metadata> {
+  try {
+    const reqHeaders = await headers();
+    const customStore = await resolveCustomDomainStore(reqHeaders.get("host"));
+    if (customStore) {
+      return {
+        title: `${customStore.name} — Tienda oficial`,
+        description:
+          customStore.description ||
+          `Tienda oficial de ${customStore.name} con entrega digital inmediata.`,
+      };
+    }
+  } catch {
+    // Fall back to default platform metadata
+  }
+  return {
+    title: "Payments — Pasarela de pagos y comercio digital self-hosted",
+    description:
+      "Conecta tus pasarelas de pago, vende software, licencias y suscripciones directo desde tu servidor sin comisiones intermedias.",
+  };
+}
+
 export default async function HomePage() {
   const reqHeaders = await headers();
-  let resolvedStore = null;
+  let customDomainStore = null;
   try {
-    resolvedStore = await resolveStoreForRequest({
-      host: reqHeaders.get("host"),
-    });
+    customDomainStore = await resolveCustomDomainStore(reqHeaders.get("host"));
   } catch {
-    resolvedStore = null;
+    customDomainStore = null;
   }
 
-  if (resolvedStore) {
+  // If accessed through a verified store custom domain, render that store's Storefront directly
+  if (customDomainStore) {
     const [data, auth] = await Promise.all([
-      loadStorefrontData(resolvedStore),
+      loadStorefrontData(customDomainStore),
       requireSession().catch(() => null),
     ]);
     return (
@@ -37,12 +59,12 @@ export default async function HomePage() {
         store={data.store}
         products={data.products}
         enabledGatewayNames={data.enabledGatewayNames}
-        isOwner={Boolean(auth && auth.user.id === resolvedStore.ownerId)}
+        isOwner={Boolean(auth && auth.user.id === customDomainStore.ownerId)}
       />
     );
   }
 
-  // Fresh install presentation page (shown before the first store is created)
+  const auth = await requireSession().catch(() => null);
   const gateways = listAllGateways();
   const activeGateways = gateways.filter((g) => g.implemented);
 
@@ -63,10 +85,10 @@ export default async function HomePage() {
             </Link>
             <ThemeToggle variant="icon" />
             <Link
-              href="/login"
+              href={auth ? "/dashboard" : "/login"}
               className="btn-primary rounded-lg px-4 py-2 text-xs font-semibold transition sm:text-sm"
             >
-              Configurar tienda
+              {auth ? "Ir al Dashboard" : "Iniciar sesión"}
             </Link>
           </nav>
         </div>
@@ -86,24 +108,24 @@ export default async function HomePage() {
             </h1>
 
             <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
-              Vende software, licencias, descargas y suscripciones directo desde
-              tu servidor. En cuanto crees tu cuenta, esta portada se convierte
-              automáticamente en tu <strong>tienda pública</strong> con tu marca.
+              Conecta tus pasarelas locales e internacionales, publica tus tiendas
+              y productos digitales, y entrega licencias, descargas y suscripciones
+              en automático desde tu propio servidor.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
-                href="/login"
+                href={auth ? "/dashboard" : "/login"}
                 className="btn-primary inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold transition"
               >
-                <span>Crear mi primera tienda</span>
+                <span>{auth ? "Abrir mi Dashboard" : "Comenzar ahora"}</span>
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
                 href="/portal"
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
               >
-                Ver Portal de Clientes
+                Consultar una compra
               </Link>
             </div>
           </div>
@@ -114,7 +136,7 @@ export default async function HomePage() {
               <p className="text-2xl font-extrabold tracking-tight text-slate-950 tabular-nums">
                 {activeGateways.length} pasarelas
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs leading-5 text-slate-500">
                 Guatemala, LatAm y globales listas para conectar con tus propias llaves.
               </p>
             </div>
@@ -122,24 +144,24 @@ export default async function HomePage() {
               <p className="text-2xl font-extrabold tracking-tight text-slate-950 tabular-nums">
                 0% comisión extra
               </p>
-              <p className="mt-1 text-xs text-slate-500">
-                El dinero entra directo a tu pasarela; solo pagas la tarifa estándar de tu banco o procesador.
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                El dinero entra directo a tu cuenta; solo pagas la tarifa estándar de tu pasarela.
               </p>
             </div>
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               <p className="text-2xl font-extrabold tracking-tight text-slate-950">
                 AES-256 + Ed25519
               </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Secretos cifrados en reposo, webhooks HMAC firmados y protección CSRF + rate limiting.
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                Credenciales cifradas en reposo, webhooks HMAC firmados y protección CSRF + rate limit.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Core Pillars */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-14 sm:px-6">
+        {/* Core Pillars */}
         <section>
           <p className="text-xs font-bold uppercase tracking-wider text-teal-700">
             Todo incluido en una sola instancia
@@ -188,11 +210,59 @@ export default async function HomePage() {
                 </svg>
               </span>
               <h3 className="mt-4 text-base font-bold text-slate-900">
-                Docker, SQLite y Cloudflare R2
+                Multi-tienda y dominios propios
               </h3>
               <p className="mt-1.5 text-sm leading-6 text-slate-600">
-                Despliega en un VPS con un solo comando, con respaldos
-                automáticos a Telegram y almacenamiento local o en R2.
+                Cada tienda tiene su propio storefront público, branding, logo,
+                pasarelas y enlace directo de pago listo para compartir.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* How It Works */}
+        <section className="mt-16 rounded-3xl border border-slate-200/80 bg-white p-7 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-10">
+          <p className="text-xs font-bold uppercase tracking-wider text-teal-700">
+            Flujo en 3 pasos
+          </p>
+          <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-950">
+            De instalación a tu primera venta en minutos
+          </h2>
+          <div className="mt-6 grid gap-6 md:grid-cols-3">
+            <div className="space-y-2">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-50 text-xs font-extrabold text-emerald-700 ring-1 ring-emerald-200/80">
+                1
+              </span>
+              <h3 className="text-sm font-bold text-slate-900">
+                Conecta tu pasarela
+              </h3>
+              <p className="text-xs leading-5 text-slate-600">
+                Agrega tus llaves de Recurrente GT, PayPal, Stripe, Mercado Pago
+                o tus cuentas bancarias locales cifradas con AES-256-GCM.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-50 text-xs font-extrabold text-emerald-700 ring-1 ring-emerald-200/80">
+                2
+              </span>
+              <h3 className="text-sm font-bold text-slate-900">
+                Publica tus productos y planes
+              </h3>
+              <p className="text-xs leading-5 text-slate-600">
+                Configura variantes, archivos descargables o generación automática
+                de llaves de licencia con límites de asientos.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-50 text-xs font-extrabold text-emerald-700 ring-1 ring-emerald-200/80">
+                3
+              </span>
+              <h3 className="text-sm font-bold text-slate-900">
+                Comparte tu enlace y cobra directo
+              </h3>
+              <p className="text-xs leading-5 text-slate-600">
+                Tus clientes pagan en segundos, reciben su licencia y recibo al
+                instante y tú recibes alertas en Telegram y webhooks HMAC.
               </p>
             </div>
           </div>
@@ -210,7 +280,7 @@ export default async function HomePage() {
               </h2>
             </div>
             <Link
-              href="/login"
+              href={auth ? "/dashboard?tab=gateways" : "/login"}
               className="text-sm font-semibold text-teal-700 hover:underline"
             >
               Conectar mis pasarelas →
@@ -247,8 +317,11 @@ export default async function HomePage() {
             <span>Self-hosted PCI-free commerce</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <Link href="/login" className="hover:text-slate-800 hover:underline">
-              Iniciar sesión
+            <Link
+              href={auth ? "/dashboard" : "/login"}
+              className="hover:text-slate-800 hover:underline"
+            >
+              {auth ? "Dashboard" : "Iniciar sesión"}
             </Link>
             <Link href="/portal" className="hover:text-slate-800 hover:underline">
               Portal de Clientes

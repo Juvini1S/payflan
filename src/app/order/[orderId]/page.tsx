@@ -79,7 +79,7 @@ export default async function OrderStatusPage(props: {
   ]);
 
   const isStoreOwner = Boolean(auth && store && store.ownerId === auth.user.id);
-  const storeHref = store && !store.isDefault ? `/store/${store.slug}` : "/";
+  const storeHref = store ? `/store/${store.slug}` : "/";
   const portalHref = `/portal?email=${encodeURIComponent(order.customerEmail)}&order=${encodeURIComponent(order.orderNumber)}`;
 
   return (

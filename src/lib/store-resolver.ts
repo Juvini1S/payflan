@@ -11,6 +11,36 @@ export function normalizeHostname(rawHost: string | null | undefined): string {
 }
 
 /**
+ * Resolves a store ONLY when the incoming Host matches a verified Pro custom domain.
+ * Returns null on the primary platform domain so `/` can display the Payments landing page.
+ */
+export async function resolveCustomDomainStore(
+  rawHost: string | null | undefined,
+) {
+  const hostname = normalizeHostname(rawHost);
+  if (!hostname || hostname === "localhost" || hostname === "127.0.0.1") {
+    return null;
+  }
+
+  const domainsEnabled = await hasPlatformProFeature("custom_domains");
+  if (!domainsEnabled) return null;
+
+  const db = await getDb();
+  const domain = await db.query.storeDomains.findFirst({
+    where: and(
+      eq(storeDomains.hostname, hostname),
+      isNotNull(storeDomains.verifiedAt),
+    ),
+  });
+  if (!domain) return null;
+
+  const matchedStore = await db.query.stores.findFirst({
+    where: eq(stores.id, domain.storeId),
+  });
+  return matchedStore ?? null;
+}
+
+/**
  * Resolves the active store for an incoming storefront/checkout request:
  * 1. If Pro `custom_domains` is active and Host matches a verified custom domain -> that store.
  * 2. If an explicit `storeSlug` is provided -> that store.
@@ -20,26 +50,10 @@ export async function resolveStoreForRequest(options: {
   host?: string | null;
   storeSlug?: string | null;
 }) {
-  const db = await getDb();
-  const hostname = normalizeHostname(options.host);
+  const customDomainStore = await resolveCustomDomainStore(options.host);
+  if (customDomainStore) return customDomainStore;
 
-  if (hostname && hostname !== "localhost" && hostname !== "127.0.0.1") {
-    const domainsEnabled = await hasPlatformProFeature("custom_domains");
-    if (domainsEnabled) {
-      const domain = await db.query.storeDomains.findFirst({
-        where: and(
-          eq(storeDomains.hostname, hostname),
-          isNotNull(storeDomains.verifiedAt),
-        ),
-      });
-      if (domain) {
-        const matchedStore = await db.query.stores.findFirst({
-          where: eq(stores.id, domain.storeId),
-        });
-        if (matchedStore) return matchedStore;
-      }
-    }
-  }
+  const db = await getDb();
 
   if (options.storeSlug) {
     const bySlug = await db.query.stores.findFirst({
