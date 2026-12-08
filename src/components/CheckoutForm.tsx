@@ -22,6 +22,15 @@ interface PreviewPricing {
   couponApplied: boolean;
 }
 
+const PAYPAL_SUPPORTED_CURRENCIES = new Set([
+  "USD",
+  "EUR",
+  "MXN",
+  "CAD",
+  "GBP",
+  "BRL",
+]);
+
 export function CheckoutForm(props: {
   storeId: string;
   storeName: string;
@@ -856,7 +865,35 @@ export function CheckoutForm(props: {
                 <>
                   {/* PayPal Official Smart Buttons (PCI SAQ-A iframe: PayPal + Debit/Credit + Pay Later) */}
                   {paypalGateway &&
-                    (props.paypalClientId ? (
+                    (!PAYPAL_SUPPORTED_CURRENCIES.has(activeCurrency) ? (
+                      availableCurrencies.includes("USD") ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCurrency("USD");
+                            if (appliedCoupon) {
+                              void refreshPreview(
+                                appliedCoupon,
+                                variantId,
+                                extraSeats,
+                                "USD",
+                              );
+                            }
+                          }}
+                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FFC439] px-4 py-3 text-sm font-bold text-[#003087] shadow-xs transition hover:bg-[#f5ba2e]"
+                        >
+                          <span>Pagar con PayPal</span>
+                          <span className="rounded bg-[#003087]/10 px-1.5 py-0.5 text-[11px] font-semibold">
+                            Cambiar a USD
+                          </span>
+                        </button>
+                      ) : (
+                        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-center text-xs text-slate-500">
+                          PayPal requiere cobrar en USD/EUR/MXN (activa USD en{" "}
+                          <strong>Monedas aceptadas</strong> de tu tienda).
+                        </p>
+                      )
+                    ) : props.paypalClientId ? (
                       <div className="space-y-1">
                         <PayPalSmartButton
                           clientId={props.paypalClientId}
