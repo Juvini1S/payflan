@@ -509,8 +509,8 @@ export function CheckoutForm(props: {
                   }}
                   className={`rounded-xl border p-4 text-left transition ${
                     variantId === v.id
-                      ? "border-teal-700 bg-teal-50/50 ring-1 ring-teal-700"
-                      : "border-slate-200 bg-white hover:border-slate-200"
+                      ? "border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500/40"
+                      : "border-slate-200 bg-white hover:border-emerald-300"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -780,7 +780,7 @@ export function CheckoutForm(props: {
                         aria-label="Restar cuenta extra"
                         disabled={extraSeats <= 0}
                         onClick={() => updateExtraSeats(-1)}
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-base font-bold text-slate-700 transition hover:bg-slate-200 disabled:opacity-40"
+                        className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-base font-bold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-40"
                       >
                         −
                       </button>
@@ -792,7 +792,7 @@ export function CheckoutForm(props: {
                         aria-label="Agregar cuenta extra"
                         disabled={extraSeats >= maxExtraCap}
                         onClick={() => updateExtraSeats(1)}
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-base font-bold text-slate-700 transition hover:bg-slate-200 disabled:opacity-40"
+                        className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-base font-bold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-40"
                       >
                         +
                       </button>
@@ -901,10 +901,10 @@ export function CheckoutForm(props: {
                       : isMp
                         ? "bg-[#009EE3] text-white hover:bg-[#0089c7]"
                         : isRecurrente
-                          ? "bg-slate-900 text-white hover:bg-slate-800"
+                          ? "btn-primary"
                           : isBank
                             ? "border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
-                            : "btn-primary transition text-white";
+                            : "btn-primary";
 
                     const label = isStripe
                       ? "Pagar con Tarjeta · Apple Pay · Google Pay (Stripe)"
