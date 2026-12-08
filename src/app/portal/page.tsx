@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   orders,
@@ -14,6 +14,12 @@ import { BrandLogo } from "@/components/BrandLogo";
 
 export const dynamic = "force-dynamic";
 
+const VERIFIED_PORTAL_STATUSES = [
+  "paid",
+  "refunded",
+  "partially_refunded",
+] as const;
+
 export default async function CustomerPortalPage(props: {
   searchParams: Promise<{ email?: string; order?: string }>;
 }) {
@@ -24,6 +30,7 @@ export default async function CustomerPortalPage(props: {
   let matchedOrders: Array<typeof orders.$inferSelect> = [];
   let matchedLicenses: Array<typeof productLicenses.$inferSelect> = [];
   let matchedSubscriptions: Array<typeof subscriptions.$inferSelect> = [];
+  let lookupNotice = "";
 
   if (email && orderNumber) {
     const db = await getDb();
@@ -31,22 +38,47 @@ export default async function CustomerPortalPage(props: {
       where: eq(orders.orderNumber, orderNumber),
     });
     if (order && order.customerEmail.toLowerCase() === email) {
-      matchedOrders = await db.query.orders.findMany({
-        where: eq(orders.customerEmail, email),
-        orderBy: [desc(orders.createdAt)],
-        limit: 20,
-      });
-      if (order.customerId) {
-        [matchedLicenses, matchedSubscriptions] = await Promise.all([
-          db.query.productLicenses.findMany({
-            where: eq(productLicenses.customerId, order.customerId),
-          }),
-          db.query.subscriptions.findMany({
-            where: eq(subscriptions.customerId, order.customerId),
-            orderBy: [desc(subscriptions.createdAt)],
-          }),
-        ]);
+      const isVerifiedPaidOrder = (
+        VERIFIED_PORTAL_STATUSES as readonly string[]
+      ).includes(order.status);
+
+      if (isVerifiedPaidOrder) {
+        matchedOrders = await db.query.orders.findMany({
+          where: and(
+            eq(orders.customerEmail, email),
+            eq(orders.storeId, order.storeId),
+            inArray(orders.status, [...VERIFIED_PORTAL_STATUSES]),
+          ),
+          orderBy: [desc(orders.createdAt)],
+          limit: 20,
+        });
+        if (order.customerId) {
+          [matchedLicenses, matchedSubscriptions] = await Promise.all([
+            db.query.productLicenses.findMany({
+              where: and(
+                eq(productLicenses.customerId, order.customerId),
+                eq(productLicenses.storeId, order.storeId),
+              ),
+            }),
+            db.query.subscriptions.findMany({
+              where: and(
+                eq(subscriptions.customerId, order.customerId),
+                eq(subscriptions.storeId, order.storeId),
+              ),
+              orderBy: [desc(subscriptions.createdAt)],
+            }),
+          ]);
+        }
+      } else if (order.status === "awaiting_verification") {
+        // Only reveal this single unverified manual-transfer order; never list other orders/licenses
+        matchedOrders = [order];
+      } else {
+        lookupNotice =
+          "Esta orden aún no tiene un pago confirmado. Usa el número de una orden pagada para acceder a tu historial y licencias.";
       }
+    } else {
+      lookupNotice =
+        "No encontramos una orden confirmada que coincida con ese correo y número de orden.";
     }
   }
 
@@ -96,6 +128,12 @@ export default async function CustomerPortalPage(props: {
               Consultar mis compras
             </button>
           </form>
+
+          {lookupNotice && (
+            <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+              {lookupNotice}
+            </p>
+          )}
         </div>
 
         {matchedOrders.length > 0 && (
@@ -114,7 +152,15 @@ export default async function CustomerPortalPage(props: {
                   <span className="font-semibold text-slate-900 tabular-nums">
                     {formatMoney(o.totalCents, o.currency)}
                   </span>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      o.status === "paid"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : o.status === "awaiting_verification"
+                          ? "bg-sky-50 text-sky-700"
+                          : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
                     {o.status}
                   </span>
                 </Link>

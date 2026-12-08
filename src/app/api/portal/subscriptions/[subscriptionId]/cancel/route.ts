@@ -31,7 +31,7 @@ export async function POST(
       );
     }
 
-    // Verify customer ownership using email + valid order number
+    // Verify customer ownership using email + verified paid order in the same store
     const normalizedEmail = body.email.trim().toLowerCase();
     const customer = await db.query.customers.findFirst({
       where: and(
@@ -43,6 +43,8 @@ export async function POST(
       where: and(
         eq(orders.orderNumber, body.orderNumber.trim().toUpperCase()),
         eq(orders.customerEmail, normalizedEmail),
+        eq(orders.storeId, sub.storeId),
+        eq(orders.status, "paid"),
       ),
     });
     if (!customer || !order) {
