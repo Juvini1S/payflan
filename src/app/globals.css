@@ -429,3 +429,90 @@ html.dark .hover\:text-teal-900:hover {
 html.dark .ring-white {
   --tw-ring-color: #222226 !important;
 }
+
+/* =====================================================================
+   EDITORIAL LANDING TEXTURES (Light & Dark harmonized)
+   ===================================================================== */
+.landing-hero-surface {
+  background-color: #fbfcfa;
+  background-image:
+    radial-gradient(rgba(15, 23, 42, 0.07) 1.15px, transparent 1.15px),
+    radial-gradient(640px circle at 10% 12%, rgba(16, 185, 129, 0.16), transparent 58%),
+    radial-gradient(560px circle at 92% 14%, rgba(14, 165, 233, 0.14), transparent 55%),
+    radial-gradient(600px circle at 88% 88%, rgba(52, 211, 153, 0.16), transparent 58%),
+    radial-gradient(520px circle at 12% 86%, rgba(251, 191, 36, 0.12), transparent 55%);
+  background-size: 22px 22px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+}
+
+html.dark .landing-hero-surface {
+  background-color: #1c1c20;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.08) 1.15px, transparent 1.15px),
+    radial-gradient(640px circle at 12% 14%, rgba(16, 185, 129, 0.2), transparent 58%),
+    radial-gradient(540px circle at 90% 16%, rgba(14, 165, 233, 0.14), transparent 55%),
+    radial-gradient(580px circle at 86% 88%, rgba(4, 120, 87, 0.22), transparent 58%),
+    radial-gradient(480px circle at 14% 88%, rgba(245, 158, 11, 0.08), transparent 55%);
+  background-size: 22px 22px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+}
+
+.landing-stage-sky {
+  background-color: #eef6ff;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.07) 1.15px, transparent 1.15px);
+  background-size: 20px 20px;
+}
+
+.landing-stage-mint {
+  background-color: #ecfdf5;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.07) 1.15px, transparent 1.15px);
+  background-size: 20px 20px;
+}
+
+.landing-stage-amber {
+  background-color: #fffbeb;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.07) 1.15px, transparent 1.15px);
+  background-size: 20px 20px;
+}
+
+html.dark .landing-stage-sky {
+  background-color: #17202b;
+  background-image: radial-gradient(rgba(125, 211, 252, 0.14) 1.15px, transparent 1.15px);
+}
+
+html.dark .landing-stage-mint {
+  background-color: #13231e;
+  background-image: radial-gradient(rgba(52, 211, 153, 0.14) 1.15px, transparent 1.15px);
+}
+
+html.dark .landing-stage-amber {
+  background-color: #241f16;
+  background-image: radial-gradient(rgba(251, 191, 36, 0.14) 1.15px, transparent 1.15px);
+}
+
+.landing-cta-banner {
+  background-color: #065f46;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.12) 1.2px, transparent 1.2px),
+    radial-gradient(650px circle at 18% 20%, rgba(52, 211, 153, 0.35), transparent 60%),
+    radial-gradient(600px circle at 85% 85%, rgba(4, 120, 87, 0.6), transparent 60%);
+  background-size: 22px 22px, 100% 100%, 100% 100%;
+}
+
+html.dark .landing-cta-banner {
+  background-color: #064e3b;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.09) 1.2px, transparent 1.2px),
+    radial-gradient(650px circle at 18% 20%, rgba(16, 185, 129, 0.28), transparent 60%),
+    radial-gradient(600px circle at 85% 85%, rgba(6, 78, 59, 0.7), transparent 60%);
+  background-size: 22px 22px, 100% 100%, 100% 100%;
+}
+
+.landing-floating-nav {
+  background-color: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 36px -16px rgba(15, 23, 42, 0.2);
+}
+
+html.dark .landing-floating-nav {
+  background-color: rgba(34, 34, 38, 0.86);
+  box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55);
+}
