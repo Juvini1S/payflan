@@ -630,7 +630,7 @@ export function SalesChart(props: {
                   x2={x}
                   y1={padY}
                   y2={padY + innerH}
-                  stroke="#e2e8f0"
+                  className="stroke-slate-200 dark:stroke-slate-700/60"
                   strokeDasharray="4 4"
                   strokeWidth="1"
                 />
@@ -643,7 +643,7 @@ export function SalesChart(props: {
               x2={svgWidth - padX}
               y1={padY + innerH}
               y2={padY + innerH}
-              stroke="#e2e8f0"
+              className="stroke-slate-200 dark:stroke-slate-700/60"
               strokeWidth="1"
             />
 

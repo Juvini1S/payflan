@@ -8,6 +8,7 @@ import { parseCurrencyRates } from "@/lib/currency";
 import { getEnv } from "@/lib/env";
 import { resolveStoreForRequest } from "@/lib/store-resolver";
 import { CheckoutForm } from "@/components/CheckoutForm";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const dynamic = "force-dynamic";
 
@@ -125,10 +126,13 @@ export default async function BuyProductPage(props: {
               {store.name}
             </span>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-50 to-sky-50 px-3 py-1 text-xs font-semibold text-teal-800 ring-1 ring-teal-200/70">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Pago seguro PCI-free
-          </span>
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-50 to-sky-50 px-3 py-1 text-xs font-semibold text-teal-800 ring-1 ring-teal-200/70">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Pago seguro PCI-free
+            </span>
+            <ThemeToggle variant="icon" />
+          </div>
         </div>
       </header>
 

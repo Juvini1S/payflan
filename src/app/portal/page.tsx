@@ -9,6 +9,7 @@ import {
 import { formatMoney } from "@/lib/pricing";
 import { CancelSubscriptionButton } from "@/components/CancelSubscriptionButton";
 import { RecoverLicensesForm } from "@/components/RecoverLicensesForm";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,7 @@ export default async function CustomerPortalPage(props: {
             </span>
             <span>← Volver a la tienda</span>
           </Link>
+          <ThemeToggle variant="icon" />
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(15,23,42,0.05)]">

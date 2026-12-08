@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { formatMoney } from "@/lib/pricing";
+import { ThemeToggle } from "./ThemeToggle";
 
 export interface StorefrontStore {
   id: string;
@@ -122,6 +123,7 @@ export function StorefrontView(props: {
             >
               Admin
             </a>
+            <ThemeToggle variant="icon" />
           </nav>
         </div>
       </header>

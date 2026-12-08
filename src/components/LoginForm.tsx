@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function LoginForm(props: { allowRegistration?: boolean }) {
   const allowRegistration = props.allowRegistration ?? true;
@@ -86,12 +87,15 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
             </span>
             <span>Payments</span>
           </Link>
-          <Link
-            href="/"
-            className="text-xs font-medium text-slate-400 hover:text-slate-600"
-          >
-            ← Inicio
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="text-xs font-medium text-slate-400 hover:text-slate-600"
+            >
+              ← Inicio
+            </Link>
+            <ThemeToggle variant="icon" />
+          </div>
         </div>
         <h1 className="mt-5 text-2xl font-bold tracking-tight text-slate-900">
           {mode === "register"

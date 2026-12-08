@@ -7,6 +7,7 @@ import type { GatewayMetadata } from "@/gateways/types";
 import type { VerifiedLicenseResult } from "@/lib/platform-license";
 import { formatMoney } from "@/lib/pricing";
 import { SalesChart } from "./SalesChart";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface StoreItem {
   id: string;
@@ -1728,6 +1729,8 @@ export function DashboardWorkspace(props: {
           </Link>
         )}
 
+        <ThemeToggle variant="switch" />
+
         {/* Custom Store Switcher Popover (zero native OS select) */}
         <div className="relative rounded-xl border border-slate-200/90 bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           {storeMenuOpen && (
@@ -1950,12 +1953,14 @@ export function DashboardWorkspace(props: {
                   href={`/store/${activeStore.slug}`}
                   target="_blank"
                   title="Abrir tienda pública"
-                  className="hidden h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:border-sky-200 hover:bg-sky-50/50 hover:text-sky-800 sm:inline-flex"
+                  className="hidden h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:border-sky-200 hover:bg-sky-50/50 hover:text-sky-800 sm:inline-flex"
                 >
                   <span>Storefront</span>
                   <span>↗</span>
                 </Link>
               )}
+
+              <ThemeToggle variant="icon" />
 
               {/* Circular green-to-blue Quick Action "+" button */}
               <button
