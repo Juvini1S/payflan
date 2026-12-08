@@ -41,6 +41,7 @@ import {
 } from "../src/lib/email-validation";
 import { encodeS3Key, signS3Request } from "../src/lib/s3-r2";
 import { buildCsv, escapeCsvCell } from "../src/lib/csv";
+import { isLicenseDueForExpiryReminder } from "../src/lib/expiry-reminder";
 
 test("AES-256-GCM encrypts and decrypts gateway secrets safely", async () => {
   const secret = "super-secret-master-key-32-chars-min";
@@ -484,4 +485,77 @@ test("CSV serializer adds UTF-8 BOM, escapes quotes/commas, and blocks formula i
   assert.ok(csv.startsWith("\uFEFForder,customer,amount\r\n"));
   assert.ok(csv.includes("ORD-1,María José,99.00\r\n"));
   assert.ok(csv.includes('ORD-2,"\'=HYPERLINK(""https://evil.test"")",15.50\r\n'));
+});
+
+test("License expiry reminder window triggers once per cycle within 7 days and resets on renewal", () => {
+  const now = new Date("2026-12-07T12:00:00.000Z");
+
+  // Active & expiring in 5 days -> due
+  const due5d = isLicenseDueForExpiryReminder(
+    {
+      status: "active",
+      expiresAt: "2026-12-12T12:00:00.000Z",
+      expiryReminderSentFor: null,
+    },
+    now,
+    7,
+  );
+  assert.equal(due5d.due, true);
+  assert.equal(due5d.daysRemaining, 5);
+
+  // Already notified for the exact same expiresAt -> skipped
+  const alreadySent = isLicenseDueForExpiryReminder(
+    {
+      status: "active",
+      expiresAt: "2026-12-12T12:00:00.000Z",
+      expiryReminderSentFor: "2026-12-12T12:00:00.000Z",
+    },
+    now,
+    7,
+  );
+  assert.equal(alreadySent.due, false);
+
+  // Renewed to a new expiry date within window -> due again
+  const renewed = isLicenseDueForExpiryReminder(
+    {
+      status: "active",
+      expiresAt: "2026-12-10T12:00:00.000Z",
+      expiryReminderSentFor: "2026-11-10T12:00:00.000Z",
+    },
+    now,
+    7,
+  );
+  assert.equal(renewed.due, true);
+  assert.equal(renewed.daysRemaining, 3);
+
+  // Too far (> 7 days), already expired, revoked, or lifetime -> not due
+  assert.equal(
+    isLicenseDueForExpiryReminder(
+      { status: "active", expiresAt: "2026-12-25T12:00:00.000Z" },
+      now,
+      7,
+    ).due,
+    false,
+  );
+  assert.equal(
+    isLicenseDueForExpiryReminder(
+      { status: "active", expiresAt: "2026-12-01T12:00:00.000Z" },
+      now,
+      7,
+    ).due,
+    false,
+  );
+  assert.equal(
+    isLicenseDueForExpiryReminder(
+      { status: "revoked", expiresAt: "2026-12-10T12:00:00.000Z" },
+      now,
+      7,
+    ).due,
+    false,
+  );
+  assert.equal(
+    isLicenseDueForExpiryReminder({ status: "active", expiresAt: null }, now, 7)
+      .due,
+    false,
+  );
 });

@@ -385,6 +385,7 @@ export function DashboardWorkspace(props: {
   const [testingTg, setTestingTg] = useState(false);
   const [clearingTgToken, setClearingTgToken] = useState(false);
   const [runningBackup, setRunningBackup] = useState(false);
+  const [runningReminders, setRunningReminders] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
 
   // Dashboard Orders & Analytics customization preferences
@@ -1493,6 +1494,43 @@ export function DashboardWorkspace(props: {
     }
     setFeedback("Instancia liberada (el cliente ya puede activarla en otro servidor).");
     router.refresh();
+  }
+
+  async function handleRunExpiryReminders() {
+    setError("");
+    setFeedback("");
+    setRunningReminders(true);
+    try {
+      const res = await fetch("/api/admin/expiry-reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storeId: selectedStoreId, windowDays: 7 }),
+      });
+      const data = (await res.json()) as {
+        sent?: number;
+        checked?: number;
+        windowDays?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(data.error || "No se pudieron procesar los recordatorios.");
+        return;
+      }
+      if ((data.sent ?? 0) > 0) {
+        setFeedback(
+          `Se enviaron ${data.sent} recordatorio(s) de vencimiento (correo + Telegram) de ${data.checked ?? 0} licencia(s) revisadas.`,
+        );
+      } else {
+        setFeedback(
+          `Revisión lista (${data.checked ?? 0} licencia(s)): ninguna vence en los próximos ${data.windowDays ?? 7} días sin notificar.`,
+        );
+      }
+      router.refresh();
+    } catch {
+      setError("Error de red al revisar recordatorios de vencimiento.");
+    } finally {
+      setRunningReminders(false);
+    }
   }
 
   const filteredLicenses = props.initialLicenses.filter((lic) => {
@@ -3116,12 +3154,25 @@ export function DashboardWorkspace(props: {
                       <option value="revoked">Revocadas</option>
                     </select>
                     {selectedStoreId && (
-                      <a
-                        href={`/api/licenses/export?storeId=${encodeURIComponent(selectedStoreId)}`}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        ⬇ Exportar CSV
-                      </a>
+                      <>
+                        <button
+                          type="button"
+                          disabled={runningReminders}
+                          onClick={() => void handleRunExpiryReminders()}
+                          title="Revisar y enviar correo + Telegram a licencias que vencen en los próximos 7 días"
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-900 disabled:opacity-60"
+                        >
+                          {runningReminders
+                            ? "Revisando..."
+                            : "⏳ Recordatorios (7d)"}
+                        </button>
+                        <a
+                          href={`/api/licenses/export?storeId=${encodeURIComponent(selectedStoreId)}`}
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:bg-slate-50"
+                        >
+                          ⬇ Exportar CSV
+                        </a>
+                      </>
                     )}
                   </div>
                 </div>
@@ -3201,6 +3252,21 @@ export function DashboardWorkspace(props: {
                                   {lic.licensePlan}
                                 </span>
                               )}
+                              {(() => {
+                                if (lic.status !== "active" || !lic.expiresAt) return null;
+                                const diffDays = Math.ceil(
+                                  (Date.parse(lic.expiresAt) - Date.now()) /
+                                    (24 * 60 * 60 * 1000),
+                                );
+                                if (!Number.isFinite(diffDays) || diffDays <= 0 || diffDays > 7) {
+                                  return null;
+                                }
+                                return (
+                                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-200/80">
+                                    ⏳ Vence en {diffDays}d
+                                  </span>
+                                );
+                              })()}
                               <span className="text-[11px] text-slate-400">
                                 {lic.orderNumber}
                               </span>

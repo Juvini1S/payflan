@@ -282,3 +282,90 @@ export async function sendPasswordResetEmail(input: {
 
   console.log(`[Payments Email] Password reset for ${input.toEmail} | ${input.resetUrl}`);
 }
+
+export interface SendLicenseExpiryReminderInput {
+  toEmail: string;
+  customerName?: string;
+  storeName: string;
+  supportEmail?: string | null;
+  productName: string;
+  licenseKey: string;
+  expiresAtFormatted: string;
+  daysRemaining: number;
+  renewUrl: string;
+}
+
+export async function sendLicenseExpiryReminderEmail(
+  input: SendLicenseExpiryReminderInput,
+): Promise<void> {
+  const apiKey = await getEnv("RESEND_API_KEY");
+  const configuredProvider = (await getEnv("EMAIL_PROVIDER"))?.trim().toLowerCase();
+  const provider = configuredProvider || (apiKey ? "resend" : "console");
+  const from = (await getEnv("EMAIL_FROM")) || "no-reply@example.com";
+  const appUrl = await getAppUrl();
+  const portalUrl = `${appUrl}/portal`;
+  const daysText =
+    input.daysRemaining === 1 ? "1 día" : `${input.daysRemaining} días`;
+  const isProToken = input.licenseKey.startsWith("PAYLIC1.");
+
+  const subject = `Tu licencia de ${input.productName} vence en ${daysText} — ${input.storeName}`;
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #0f172a; line-height: 1.6;">
+      <h2 style="margin-bottom: 6px;">Recordatorio de renovación ⏳</h2>
+      <p style="color: #475569; margin-top: 0;">
+        Hola${input.customerName ? ` <strong>${escapeHtml(input.customerName)}</strong>` : ""}, tu licencia de <strong>${escapeHtml(input.productName)}</strong> en <strong>${escapeHtml(input.storeName)}</strong> vence en <strong>${escapeHtml(daysText)}</strong> (${escapeHtml(input.expiresAtFormatted)}).
+      </p>
+      <div style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 12px; padding: 16px; margin: 20px 0;">
+        <p style="margin: 0 0 4px; font-size: 12px; text-transform: uppercase; color: #115e59; font-weight: 700;">Licencia</p>
+        <p style="margin: 0; font-family: monospace; font-size: ${isProToken ? "12px" : "16px"}; font-weight: 700; color: #134e4a; word-break: break-all;">${escapeHtml(input.licenseKey)}</p>
+        <p style="margin: 8px 0 0; font-size: 12px; color: #0f766e;">Fecha de vencimiento: <strong>${escapeHtml(input.expiresAtFormatted)}</strong></p>
+      </div>
+      <p style="color: #475569; font-size: 14px;">
+        Si tienes una suscripción activa con renovación automática, no necesitas hacer nada. Si adquiriste tu licencia mediante pago manual o deseas renovar anticipadamente, puedes hacerlo aquí:
+      </p>
+      <p style="margin: 22px 0;">
+        <a href="${escapeHtml(input.renewUrl)}" style="display: inline-block; background: #0d9488; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 10px; margin-right: 8px;">
+          Renovar licencia
+        </a>
+        <a href="${escapeHtml(portalUrl)}" style="display: inline-block; background: #f1f5f9; color: #0f172a; text-decoration: none; font-weight: 600; padding: 12px 18px; border-radius: 10px;">
+          Portal de Clientes
+        </a>
+      </p>
+      ${
+        input.supportEmail
+          ? `<p style="font-size: 12px; color: #64748b; margin-top: 24px;">¿Necesitas ayuda? Responde a ${escapeHtml(input.supportEmail)}</p>`
+          : ""
+      }
+    </div>
+  `.trim();
+
+  if (provider === "resend" && apiKey) {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.toEmail],
+        subject,
+        html,
+        ...(input.supportEmail ? { reply_to: input.supportEmail } : {}),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      console.error(
+        "[Payments Email] Resend expiry reminder error:",
+        res.status,
+        await res.text(),
+      );
+    }
+    return;
+  }
+
+  console.log(
+    `[Payments Email] Expiry reminder for ${input.toEmail} | ${input.productName} | ${input.licenseKey} | expires ${input.expiresAtFormatted}`,
+  );
+}

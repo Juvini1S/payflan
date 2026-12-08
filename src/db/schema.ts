@@ -360,6 +360,7 @@ export const productLicenses = sqliteTable(
     status: text("status").notNull().default("active"), // active | revoked | expired
     seatLimit: integer("seat_limit"),
     expiresAt: text("expires_at"),
+    expiryReminderSentFor: text("expiry_reminder_sent_for"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
