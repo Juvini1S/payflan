@@ -12,6 +12,7 @@ import {
 import { requireSession } from "@/lib/auth";
 import { formatMoney } from "@/lib/pricing";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { CopyLicenseButton } from "@/components/CopyLicenseButton";
 
 export const dynamic = "force-dynamic";
 
@@ -93,26 +94,58 @@ export default async function OrderStatusPage(props: {
           </p>
         )}
 
-        {order.status === "paid" && license && (
-          <div className="mt-6 rounded-2xl border border-teal-200/80 bg-gradient-to-br from-emerald-50/80 to-sky-50/70 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
-              Tu llave de licencia
-            </p>
-            <p className="mt-1.5 select-all break-all font-mono text-base font-bold text-slate-900">
-              {license.licenseKey}
-            </p>
-            <div className="mt-2 space-y-0.5 text-xs text-teal-800">
-              <p>
-                <strong>Activación:</strong> 1 instancia activa a la vez (puedes
-                desactivarla para moverla a otra instalación).
+        {order.status === "paid" && license && (() => {
+          const isProToken = license.licenseKey.startsWith("PAYLIC1.");
+          return (
+            <div className="mt-6 rounded-2xl border border-teal-200/80 bg-gradient-to-br from-emerald-50/80 to-sky-50/70 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
+                  {isProToken
+                    ? "Token Payments Pro (Ed25519)"
+                    : "Tu llave de licencia"}
+                </p>
+                <CopyLicenseButton
+                  value={license.licenseKey}
+                  label={isProToken ? "Copiar token" : "Copiar clave"}
+                />
+              </div>
+              <p
+                className={`mt-2 select-all break-all font-mono font-bold text-slate-900 ${
+                  isProToken ? "text-xs leading-relaxed" : "text-base"
+                }`}
+              >
+                {license.licenseKey}
               </p>
-              <p>
-                <strong>Asientos / cuentas incluidos:</strong>{" "}
-                {license.seatLimit === null ? "Ilimitados" : license.seatLimit}
-              </p>
+              {isProToken ? (
+                <div className="mt-2.5 space-y-1 text-xs text-teal-800">
+                  <p>
+                    <strong>Tiendas permitidas:</strong>{" "}
+                    {license.seatLimit === null ? "Ilimitadas" : license.seatLimit}
+                    {license.expiresAt
+                      ? ` · Vigencia hasta ${new Date(license.expiresAt).toLocaleDateString("es-GT")}`
+                      : " · Licencia vitalicia"}
+                  </p>
+                  <p>
+                    <strong>Cómo activar:</strong> En tu instancia self-hosted de
+                    Payments ve a <strong>Dashboard → Multi-tienda &amp; Pro</strong>,
+                    pega este token y haz clic en <strong>Activar Licencia Pro</strong>.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-2 space-y-0.5 text-xs text-teal-800">
+                  <p>
+                    <strong>Activación:</strong> 1 instancia activa a la vez (puedes
+                    desactivarla para moverla a otra instalación).
+                  </p>
+                  <p>
+                    <strong>Asientos / cuentas incluidos:</strong>{" "}
+                    {license.seatLimit === null ? "Ilimitados" : license.seatLimit}
+                  </p>
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {order.status === "paid" && files.length > 0 && (
           <div className="mt-5 space-y-2">

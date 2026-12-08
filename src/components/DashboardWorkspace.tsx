@@ -549,12 +549,20 @@ export function DashboardWorkspace(props: {
     setProdCategory("Payments");
     setProdName("Payments Pro (Self-Hosted)");
     setProdSlug("payments-pro");
+    setProdPrice("49.00");
+    setProdCurrency("USD");
+    setProdModel("one_time");
     setProdDescription(
-      "Licencia Payments Pro: Multi-tienda ilimitada y Dominios Personalizados con verificación DNS.",
+      "Desbloquea Multi-tienda ilimitada y Dominios Personalizados con verificación DNS TXT en tu propia instancia self-hosted de Payments. Entrega automática inmediata de token firmado Ed25519.",
+    );
+    setProdDeliveryContent(
+      "Pasos para activar tu licencia Payments Pro:\n1. Inicia sesión en tu instancia self-hosted de Payments.\n2. Ve a Dashboard → Multi-tienda & Pro.\n3. Pega tu token PAYLIC1... y haz clic en Activar Licencia Pro.\n\n¡Listo! Multi-tienda y Dominios Personalizados quedan habilitados al instante sin depender de servidores externos.",
     );
     setProdLicensePlan("pro");
     setProdExternalId("");
     setProdSeatLimit("");
+    setProdAllowExtraSeats(false);
+    setProdMaxExtraSeats("");
   }
 
   async function handleLogout() {
@@ -4011,7 +4019,7 @@ export function DashboardWorkspace(props: {
                     </span>
                   </div>
                   <p className="text-xs text-slate-500">
-                    Genera tokens firmados `PAYLIC1...` para entregar a tus clientes self-hosted.
+                    Genera tokens firmados `PAYLIC1...` manualmente, o vende en piloto automático creando un producto con la plantilla <strong>+ Payments Pro (Ed25519)</strong> en Productos.
                   </p>
                   <div className="grid grid-cols-3 gap-2">
                     <input

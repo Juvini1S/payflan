@@ -1,34 +1,67 @@
 # Payments
 
-Plataforma self-hosted de pasarelas de pago y comercio digital para **Guatemala, Latinoamérica y el mundo**: conecta **Stripe, PayPal, Recurrente, Transferencias Bancarias locales (GT)** y más, vende productos digitales, suscripciones y licencias de software desde un solo contenedor Docker o Cloudflare Workers.
+**Motor self-hosted de pasarelas de pago y comercio digital para Guatemala, Latinoamérica y el mundo.**  
+Cobra directo en tu propia cuenta — **sin comisiones por transacción ni intermediarios** — desde un solo contenedor Docker o en Cloudflare Workers.
 
-## Funcionalidades
-
-| Módulo | Qué incluye |
-| --- | --- |
-| **Pasarelas (14 activas, PCI-free)** | **Globales:** Stripe, PayPal Smart Buttons, Cripto (NOWPayments USDT/USDC/BTC). **Guatemala:** Recurrente (embebido sin salir de tu dominio), Transferencia Bancaria / Depósito / QR (BI, Banrural, BAC, G&T), Tilopay, Pagalo, QPayPro, CyberSource / VisaNet-NeoNet. **LatAm:** Mercado Pago, Conekta, Openpay (BBVA), PayU LatAm y dLocal Go. |
-| **Catálogo y Checkout** | Productos digitales, variantes (mensual/anual/vitalicia), suscripciones con renovaciones y 3 días de gracia, *pay-what-you-want*, selector `− / +` de cuentas extra con tope, **multi-moneda en Checkout (USD / GTQ / etc.)**, cupones y links `/buy/<slug>`. |
-| **Entregas y Licencias** | Pestaña dedicada de **Licencias** (emitir manuales, editar asientos/vigencia, liberar instancia, revocar/reactivar), prefijos personalizables (`QM-PRO-...`) y API pública `/api/v1/licenses/{activate,validate,deactivate}`. |
-| **Alertas y Backups** | **Alertas nativas a Telegram** (por tienda o global) para ventas, renovaciones, transferencias y reembolsos + **Backup atómico automático de `payments.db` a Telegram** (`BACKUP_AUTO_ENABLED=true` o 1 clic en Dashboard). |
-| **Desarrolladores** | API pública `/api/v1/*` con API Keys con scopes y Webhooks salientes firmados con `HMAC-SHA256`. |
-| **Base de datos y archivos** | SQLite en `/data/payments.db` (auto-migrado), Turso/LibSQL remoto o Cloudflare D1 + almacenamiento en disco `/data/storage` o Cloudflare R2. |
-| **Pro (Licenciamiento Ed25519)** | **Multi-tienda** aislada y **dominios personalizados** con verificación DNS TXT y resolución por `Host`. |
+[![Licencia](https://img.shields.io/badge/licencia-Apache%202.0%20%2B%20Pro-0d9488.svg)](LICENSE)
+[![Pasarelas](https://img.shields.io/badge/pasarelas-14%20PCI--free-0284c7.svg)](#pasarelas-soportadas)
+[![Deploy](https://img.shields.io/badge/deploy-Docker%20%7C%20Cloudflare%20Workers-10b981.svg)](#self-host-con-docker)
 
 ---
 
-## Self-host con Docker
+## ¿Por qué Payments?
 
-Corre como un solo contenedor en cualquier VPS, Coolify, Dokploy o Portainer, con SQLite y archivos locales persistidos en `/data`.
+- **100% tuyo, 0% comisión extra:** Tus compradores pagan directamente a tu cuenta de Stripe, PayPal, Recurrente, Mercado Pago o banco local.
+- **PCI-free por diseño:** Nunca toca ni almacena tarjetas en tu servidor (checkouts embebidos, Smart Buttons y flujos alojados oficiales).
+- **Todo en un solo binario / contenedor:** Storefront público, Checkout multi-moneda, Portal de Clientes, Emisor de Licencias de Software, Suscripciones, Cupones, Webhooks firmados, Alertas + Backups a Telegram y Modo Día / Modo Noche.
+
+---
+
+## Core (Gratis / Open-Source) vs Payments Pro
+
+| Funcionalidad | Payments Core (Apache-2.0) | Payments Pro |
+| --- | :---: | :---: |
+| **14 pasarelas activas** (Globales, Guatemala y LatAm) | ✅ | ✅ |
+| Productos digitales, archivos descargables y variantes (mensual/anual/vitalicia) | ✅ | ✅ |
+| Suscripciones con renovaciones automáticas y cancelación desde Portal | ✅ | ✅ |
+| Checkout multi-moneda (ej. USD ↔ GTQ), cupones y *pay-what-you-want* | ✅ | ✅ |
+| **Autoridad de licencias** (1 instancia activa, seats extra, `/api/v1/licenses/*`) | ✅ | ✅ |
+| Gráfica de ventas con comparativa de periodo + exportación a **CSV** | ✅ | ✅ |
+| API Keys con scopes + Webhooks `HMAC-SHA256` con botón **Reenviar** | ✅ | ✅ |
+| **Alertas nativas a Telegram** + **Backup automático SQLite → Telegram** | ✅ | ✅ |
+| Almacenamiento local o **Cloudflare R2** · Base SQLite, Turso o **Cloudflare D1** | ✅ | ✅ |
+| Interfaz moderna con **Modo Día / Modo Noche** | ✅ | ✅ |
+| **Multi-tienda ilimitada** (catálogo, marca, pasarelas y webhooks aislados) | 1 tienda | ✅ Ilimitadas |
+| **Dominios personalizados por tienda** (verificación DNS TXT + routing `Host`) | ❌ | ✅ Ilimitados |
+| Validación offline criptográfica **Ed25519** (sin telemetría ni servidores externos) | — | ✅ |
+
+> **¿Necesitas Multi-tienda o Dominios Personalizados?**  
+> 👉 [**Obtener licencia Payments Pro**](https://pagos.dennis.gt/buy/payments-pro) — entrega instantánea de tu token oficial `PAYLIC1...` firmado con Ed25519. Actívalo en segundos desde **Dashboard → Multi-tienda & Pro**.
+
+---
+
+## Pasarelas soportadas
+
+| Región | Pasarelas incluidas (PCI-free) |
+| --- | --- |
+| **Globales** | **Stripe** (Checkout + suscripciones), **PayPal** (Smart Buttons embebidos), **Cripto** (NOWPayments: USDT, USDC, BTC y +150 monedas) |
+| **Guatemala** | **Recurrente** (checkout embebido en tu dominio), **Transferencia Bancaria / Depósito / QR** (BI, Banrural, BAC, G&T con aprobación en 1 clic), **Tilopay**, **Pagalo**, **QPayPro**, **CyberSource / VisaNet-NeoNet** |
+| **Latinoamérica** | **Mercado Pago**, **Conekta**, **Openpay (BBVA)**, **PayU LatAm**, **dLocal Go** |
+
+---
+
+## Self-host con Docker (recomendado en VPS)
+
+Corre como un solo contenedor en cualquier VPS, Coolify, Dokploy o Portainer, con SQLite auto-migrado y archivos persistidos en `/data`.
 
 ```bash
 git clone https://github.com/Juvini1S/payments && cd payments
 cp .env.docker.example .env.docker
+# Edita APP_URL en .env.docker (AUTH_SECRET y ENCRYPTION_KEY se generan solos en /data/.secrets.env)
 docker compose -f docker-compose.image.yml up -d
 ```
 
-Edita `.env.docker` primero para definir tu `APP_URL` (si dejas `AUTH_SECRET` y `ENCRYPTION_KEY` vacíos, se generan y guardan solos en `/data/.secrets.env`). Si el paquete en GHCR sigue privado, haz `docker login ghcr.io -u Juvini1S` antes del `up -d`.
-
-Para actualizar más adelante:
+Para actualizar a la última versión:
 
 ```bash
 docker compose -f docker-compose.image.yml pull && docker compose -f docker-compose.image.yml up -d
@@ -36,9 +69,36 @@ docker compose -f docker-compose.image.yml pull && docker compose -f docker-comp
 
 ¿Prefieres compilar localmente desde el código fuente? Usa `docker compose up -d --build`.
 
-Guías completas:
-* [Self-hosting con Docker (SQLite / Turso + R2 opcional)](docs/deploy-docker.md)
-* [Despliegue serverless en Cloudflare Workers (D1 + R2)](docs/deploy-cloudflare.md)
+### Guías de despliegue completas
+- [Self-hosting con Docker (SQLite / Turso + Cloudflare R2 opcional)](docs/deploy-docker.md)
+- [Despliegue serverless en Cloudflare Workers (D1 + R2)](docs/deploy-cloudflare.md)
+
+---
+
+## API de Licencias de Software
+
+Cualquier app (desktop, SaaS self-hosted, plugins, CLI) puede validar licencias emitidas por Payments con 3 endpoints públicos (regla estricta de **1 instancia activa a la vez**, con soporte para desactivar y mover de servidor):
+
+```bash
+# 1. Activar licencia en una instancia
+curl -X POST https://tu-dominio.com/api/v1/licenses/activate \
+  -H "Content-Type: application/json" \
+  -d '{"licenseKey":"PAY-PRO-...","instanceId":"srv-01","instanceName":"Producción"}'
+
+# 2. Validar licencia activa
+curl -X POST https://tu-dominio.com/api/v1/licenses/validate \
+  -H "Content-Type: application/json" \
+  -d '{"licenseKey":"PAY-PRO-...","instanceId":"srv-01"}'
+
+# 3. Desactivar para moverla a otra instalación
+curl -X POST https://tu-dominio.com/api/v1/licenses/deactivate \
+  -H "Content-Type: application/json" \
+  -d '{"licenseKey":"PAY-PRO-...","instanceId":"srv-01"}'
+```
+
+### Webhooks salientes (`HMAC-SHA256`)
+
+Cada evento (`order.paid`, `order.refunded`, `subscription.renewed`, `subscription.cancelled`, `license.created`, `license.updated`, `license.revoked`, `license.reactivated`, etc.) se envía firmado en el header `X-Payments-Signature: t=<unix_ts>,v1=<hmac_sha256_hex>` calculado sobre `${timestamp}.${rawBody}`. Además puedes reenviar cualquier entrega fallida en 1 clic desde **Dashboard → API & Webhooks**.
 
 ---
 
@@ -51,24 +111,20 @@ npm install
 npm run dev
 ```
 
-Abre [http://localhost:3000](http://localhost:3000) (la base SQLite se crea y migra sola en `./data/payments.db`).
+Abre [http://localhost:3000](http://localhost:3000) — la base SQLite se crea y migra automáticamente en `./data/payments.db`.
 
-| Comando | Qué hace |
+| Comando | Descripción |
 | --- | --- |
-| `npm run dev` | Levanta en modo desarrollo (Node + SQLite) |
-| `npm test` | Corre pruebas unitarias |
-| `npm run typecheck` | Verificación estricta de TypeScript |
+| `npm run dev` | Servidor de desarrollo (Next.js + SQLite local) |
+| `npm test` | Suite de pruebas unitarias (criptografía, pasarelas, licencias, R2, CSV) |
+| `npm run typecheck` | Verificación estricta de TypeScript (`tsc --noEmit`) |
 | `npm run build:docker` | Compila el bundle `standalone` para Docker |
-| `npm run build:cf` | Compila para Cloudflare Workers |
+| `npm run build:cf` | Compila para Cloudflare Workers (`opennextjs-cloudflare`) |
 
 ---
 
-## Payments Pro (Multi-tienda y Dominios personalizados)
+## Seguridad y Licencia
 
-Payments Core incluye todas las 14 pasarelas, productos digitales, suscripciones, licencias, multi-moneda, alertas a Telegram y backups SQLite gratis para 1 tienda.
-
-Para habilitar **Multi-tienda** y **Dominios personalizados**, activa tu token oficial **`PAYLIC1...`** (firmado criptográficamente con Ed25519) desde **Dashboard → Multi-tienda & Pro**.
-
-### Modos de base de datos y archivos soportados
-* **Docker / VPS:** SQLite en `/data/payments.db` (o Turso/LibSQL) + disco local `/data/storage` o **Cloudflare R2** (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`).
-* **Cloudflare Workers (`wrangler.jsonc`):** **Cloudflare D1** (base de datos) + **Cloudflare R2** (binding nativo `STORAGE`).
+- **Cifrado en reposo:** Credenciales de pasarelas, tokens de Telegram y secretos de webhook cifrados con **AES-256-GCM**.
+- **Verificación Pro sin internet:** Tokens `PAYLIC1...` firmados con **Ed25519** verificados contra la clave pública embebida en el binario.
+- **Licencia:** El núcleo open-source de Payments se distribuye bajo **Apache License 2.0**; las funcionalidades **Pro** (Multi-tienda y Dominios personalizados) requieren una licencia comercial oficial. Consulta [LICENSE](LICENSE) para más detalles.

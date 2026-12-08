@@ -215,7 +215,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
             features: [...PLATFORM_PRO_FEATURES],
             maxStores: seatLimit,
             issuedAt: now,
-            expiresAt: null,
+            expiresAt: licenseExpiresAt,
           },
           issuerPrivateKey,
         );

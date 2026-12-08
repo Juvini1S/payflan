@@ -35,6 +35,7 @@ export async function sendOrderReceiptEmail(
   const orderUrl = `${appUrl}/order/${input.orderId}`;
   const amountLabel = formatMoney(input.totalCents, input.currency);
 
+  const isProToken = Boolean(input.licenseKey?.startsWith("PAYLIC1."));
   const subject = `Confirmación de compra ${input.orderNumber} — ${input.storeName}`;
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #0f172a; line-height: 1.6;">
@@ -47,13 +48,18 @@ export async function sendOrderReceiptEmail(
       ${
         input.licenseKey
           ? `<div style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 12px; padding: 16px; margin: 20px 0;">
-              <p style="margin: 0 0 4px; font-size: 12px; text-transform: uppercase; color: #115e59; font-weight: 700;">Tu llave de licencia</p>
-              <p style="margin: 0; font-family: monospace; font-size: 18px; font-weight: 700; color: #134e4a;">${escapeHtml(input.licenseKey)}</p>
+              <p style="margin: 0 0 6px; font-size: 12px; text-transform: uppercase; color: #115e59; font-weight: 700;">${isProToken ? "Tu token oficial Payments Pro (Ed25519)" : "Tu llave de licencia"}</p>
+              <p style="margin: 0; font-family: monospace; font-size: ${isProToken ? "12px" : "18px"}; font-weight: 700; color: #134e4a; word-break: break-all;">${escapeHtml(input.licenseKey)}</p>
+              ${
+                isProToken
+                  ? `<p style="margin: 12px 0 0; font-size: 12px; color: #0f766e;"><strong>Cómo activar:</strong> Abre tu instancia de Payments → <em>Dashboard → Multi-tienda &amp; Pro</em>, pega el token completo y haz clic en <strong>Activar Licencia Pro</strong>.</p>`
+                  : `<p style="margin: 10px 0 0; font-size: 12px; color: #0f766e;">Activación válida para 1 instancia activa a la vez (puedes desactivarla para moverla a otra instalación).</p>`
+              }
             </div>`
           : ""
       }
       <p>
-        <a href="${escapeHtml(orderUrl)}" style="display: inline-block; background: #0f766e; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 10px;">
+        <a href="${escapeHtml(orderUrl)}" style="display: inline-block; background: #0d9488; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 10px;">
           Ver mi orden y descargas
         </a>
       </p>
