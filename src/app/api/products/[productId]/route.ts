@@ -9,7 +9,15 @@ const updateProductSchema = z.object({
   name: z.string().min(2).max(120).optional(),
   category: z.string().max(60).optional(),
   description: z.string().max(4000).optional(),
-  coverUrl: z.string().url().nullable().optional().or(z.literal("")),
+  coverUrl: z
+    .string()
+    .refine(
+      (v) => v === "" || v.startsWith("/api/products/") || /^https?:\/\//i.test(v),
+      "Cover must be a valid http(s) URL or uploaded product cover path",
+    )
+    .nullable()
+    .optional()
+    .or(z.literal("")),
   status: z.enum(["draft", "published", "archived"]).optional(),
   basePriceCents: z.number().int().min(0).optional(),
   minPriceCents: z.number().int().min(0).optional(),

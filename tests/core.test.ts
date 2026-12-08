@@ -14,7 +14,11 @@ import {
   signPlatformLicense,
   verifySignedPlatformLicense,
 } from "../src/lib/platform-license";
-import { calculateCheckoutPrice, validateReturnUrl } from "../src/lib/pricing";
+import {
+  calculateCheckoutPrice,
+  formatMoney,
+  validateReturnUrl,
+} from "../src/lib/pricing";
 import { verifyStripeSignature } from "../src/gateways/stripe";
 import { manualBankGtGateway } from "../src/gateways/manual-bank-gt";
 import {
@@ -130,6 +134,9 @@ test("Checkout pricing calculates variants, extra seats, PWYW, and coupons accur
   assert.equal(result.discountCents, 3000);
   assert.equal(result.totalCents, 12000);
   assert.equal(result.couponApplied, true);
+  assert.equal(formatMoney(3900, "GTQ"), "GTQ 39.00");
+  assert.equal(formatMoney(234000, "GTQ"), "GTQ 2,340.00");
+  assert.equal(formatMoney(500, "USD"), "USD 5.00");
 
   assert.throws(() =>
     calculateCheckoutPrice({

@@ -144,14 +144,15 @@ export function validateReturnUrl(
 }
 
 export function formatMoney(cents: number, currency: string): string {
+  const code = (currency || "USD").trim().toUpperCase();
   const amount = cents / 100;
   try {
-    return new Intl.NumberFormat("es-GT", {
-      style: "currency",
-      currency: currency.toUpperCase(),
+    const formatted = new Intl.NumberFormat("en-US", {
       minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(amount);
+    return `${code} ${formatted}`;
   } catch {
-    return `${currency.toUpperCase()} ${amount.toFixed(2)}`;
+    return `${code} ${amount.toFixed(2)}`;
   }
 }

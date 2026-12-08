@@ -94,12 +94,23 @@ export async function discoverStoreWebhookPresets(
           "X-Payments-Store": storeId,
           "X-Payments-Signature": `t=${timestamp},v1=${signature}`,
         },
-        signal: AbortSignal.timeout(2_500),
+        signal: AbortSignal.timeout(4_000),
       });
 
-      if (!res.ok) return null;
+      if (!res.ok) {
+        console.warn(
+          `[Payments Presets] Discovery returned HTTP ${res.status} for ${endpoint.url}`,
+        );
+        return null;
+      }
       const json: unknown = await res.json().catch(() => null);
-      return parseWebhookPresetsPayload(json, endpoint.id);
+      const parsed = parseWebhookPresetsPayload(json, endpoint.id);
+      if (!parsed) {
+        console.warn(
+          `[Payments Presets] Invalid presets JSON payload from ${endpoint.url}`,
+        );
+      }
+      return parsed;
     }),
   );
 
@@ -110,9 +121,14 @@ export async function discoverStoreWebhookPresets(
     }
   }
 
-  presetCache.set(cacheKey, {
-    expiresAt: Date.now() + CACHE_TTL_MS,
-    providers,
-  });
+  // Only cache positive discoveries so updating a Worker secret takes effect immediately on refresh
+  if (providers.length > 0) {
+    presetCache.set(cacheKey, {
+      expiresAt: Date.now() + CACHE_TTL_MS,
+      providers,
+    });
+  } else {
+    presetCache.delete(cacheKey);
+  }
   return providers;
 }

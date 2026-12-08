@@ -25,7 +25,14 @@ const createProductSchema = z.object({
     .max(80)
     .regex(/^[a-z0-9-]+$/),
   description: z.string().max(4000).default(""),
-  coverUrl: z.string().url().optional().or(z.literal("")),
+  coverUrl: z
+    .string()
+    .refine(
+      (v) => v === "" || v.startsWith("/api/products/") || /^https?:\/\//i.test(v),
+      "Cover must be a valid http(s) URL or uploaded product cover path",
+    )
+    .optional()
+    .or(z.literal("")),
   category: z.string().max(60).default("general"),
   status: z.enum(["draft", "published", "archived"]).default("published"),
   pricingModel: z.enum(["one_time", "subscription", "pwyw"]).default("one_time"),

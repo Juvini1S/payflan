@@ -12,6 +12,7 @@ import type {
 } from "@/lib/webhook-presets";
 import { SalesChart } from "./SalesChart";
 import { ThemeToggle } from "./ThemeToggle";
+import { CustomSelect } from "./CustomSelect";
 
 interface StoreItem {
   id: string;
@@ -234,6 +235,9 @@ export function DashboardWorkspace(props: {
   const [prodCategory, setProdCategory] = useState("Software");
   const [prodDescription, setProdDescription] = useState("");
   const [prodCoverUrl, setProdCoverUrl] = useState("");
+  const [prodCoverFile, setProdCoverFile] = useState<File | null>(null);
+  const [prodCoverPreview, setProdCoverPreview] = useState("");
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [prodDeliveryContent, setProdDeliveryContent] = useState("");
   const [prodPrice, setProdPrice] = useState("99.00");
   const [prodCurrency, setProdCurrency] = useState(
@@ -654,15 +658,40 @@ export function DashboardWorkspace(props: {
         extraSeatLabel: prodExtraSeatLabel.trim() || "Cuentas extra",
       }),
     });
-    const data = (await res.json()) as { error?: string };
+    const data = (await res.json()) as {
+      error?: string;
+      product?: { id: string };
+    };
     if (!res.ok) {
       setError(data.error || "No se pudo crear el producto.");
       return;
     }
+
+    if (prodCoverFile && data.product?.id) {
+      const formData = new FormData();
+      formData.append("file", prodCoverFile);
+      const coverRes = await fetch(`/api/products/${data.product.id}/cover`, {
+        method: "POST",
+        body: formData,
+      });
+      if (!coverRes.ok) {
+        const errData = (await coverRes.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setError(
+          errData.error ||
+            "Producto creado, pero no se pudo subir la imagen de portada.",
+        );
+      }
+    }
+
     setProdName("");
     setProdSlug("");
     setProdDescription("");
     setProdCoverUrl("");
+    setProdCoverFile(null);
+    if (prodCoverPreview) URL.revokeObjectURL(prodCoverPreview);
+    setProdCoverPreview("");
     setProdDeliveryContent("");
     setProdLicensePrefix("PAY");
     setProdLicenseFormat("key");
@@ -671,6 +700,58 @@ export function DashboardWorkspace(props: {
     setProdSeatLimit("");
     setFeedback("Producto creado y publicado.");
     router.refresh();
+  }
+
+  async function handleUploadProductCover(
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = e.target.files?.[0];
+    if (!file || !managingProduct) return;
+    setError("");
+    setFeedback("");
+    setUploadingCover(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(`/api/products/${managingProduct.id}/cover`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await res.json()) as { error?: string; coverUrl?: string };
+      if (!res.ok || !data.coverUrl) {
+        setError(data.error || "No se pudo subir la portada.");
+        return;
+      }
+      setEditCoverUrl(data.coverUrl);
+      setFeedback("Imagen de portada actualizada.");
+      router.refresh();
+    } catch {
+      setError("Error de red al subir la portada.");
+    } finally {
+      setUploadingCover(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleRemoveProductCover() {
+    if (!managingProduct) return;
+    setError("");
+    setFeedback("");
+    setUploadingCover(true);
+    try {
+      const res = await fetch(`/api/products/${managingProduct.id}/cover`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setError("No se pudo quitar la portada.");
+        return;
+      }
+      setEditCoverUrl("");
+      setFeedback("Portada eliminada.");
+      router.refresh();
+    } finally {
+      setUploadingCover(false);
+    }
   }
 
   async function handleUpdateProduct(e: React.FormEvent) {
@@ -2412,17 +2493,56 @@ export function DashboardWorkspace(props: {
                     placeholder="Describe qué incluye tu producto..."
                   />
                 </div>
-                <div>
+                <div className="space-y-2">
                   <label className="block text-sm font-medium">
-                    URL de portada (opcional)
+                    Imagen de portada (opcional)
                   </label>
-                  <input
-                    type="url"
-                    value={prodCoverUrl}
-                    onChange={(e) => setProdCoverUrl(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
-                    placeholder="https://.../portada.jpg"
-                  />
+                  <div className="flex flex-wrap items-center gap-3">
+                    {prodCoverPreview || prodCoverUrl ? (
+                      <img
+                        src={prodCoverPreview || prodCoverUrl}
+                        alt="Vista previa portada"
+                        className="h-12 w-20 rounded-lg border border-slate-200 object-cover"
+                      />
+                    ) : null}
+                    <label className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-900">
+                      📤 Subir imagen (PNG, JPG, WEBP, SVG)
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] ?? null;
+                          if (prodCoverPreview) URL.revokeObjectURL(prodCoverPreview);
+                          setProdCoverFile(file);
+                          setProdCoverPreview(file ? URL.createObjectURL(file) : "");
+                          if (file) setProdCoverUrl("");
+                        }}
+                      />
+                    </label>
+                    {prodCoverFile && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (prodCoverPreview) URL.revokeObjectURL(prodCoverPreview);
+                          setProdCoverFile(null);
+                          setProdCoverPreview("");
+                        }}
+                        className="rounded-lg border border-rose-200/80 bg-rose-50/70 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100/90"
+                      >
+                        Quitar ({prodCoverFile.name})
+                      </button>
+                    )}
+                  </div>
+                  {!prodCoverFile && (
+                    <input
+                      type="url"
+                      value={prodCoverUrl}
+                      onChange={(e) => setProdCoverUrl(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+                      placeholder="O pega una URL externa: https://.../portada.png"
+                    />
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium">
@@ -2451,31 +2571,35 @@ export function DashboardWorkspace(props: {
                   </div>
                   <div>
                     <label className="block text-sm font-medium">Moneda</label>
-                    <select
-                      value={prodCurrency}
-                      onChange={(e) => setProdCurrency(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                    >
-                      <option value="GTQ">GTQ</option>
-                      <option value="USD">USD</option>
-                      <option value="MXN">MXN</option>
-                    </select>
+                    <div className="mt-1">
+                      <CustomSelect
+                        ariaLabel="Moneda"
+                        value={prodCurrency}
+                        onChange={setProdCurrency}
+                        options={[
+                          { value: "GTQ", label: "GTQ" },
+                          { value: "USD", label: "USD" },
+                          { value: "MXN", label: "MXN" },
+                        ]}
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="block text-sm font-medium">Modelo</label>
-                    <select
-                      value={prodModel}
-                      onChange={(e) =>
-                        setProdModel(
-                          e.target.value as "one_time" | "subscription" | "pwyw",
-                        )
-                      }
-                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                    >
-                      <option value="one_time">Pago único</option>
-                      <option value="subscription">Suscripción</option>
-                      <option value="pwyw">Paga lo que quieras</option>
-                    </select>
+                    <div className="mt-1">
+                      <CustomSelect
+                        ariaLabel="Modelo"
+                        value={prodModel}
+                        onChange={(v) =>
+                          setProdModel(v as "one_time" | "subscription" | "pwyw")
+                        }
+                        options={[
+                          { value: "one_time", label: "Pago único" },
+                          { value: "subscription", label: "Suscripción" },
+                          { value: "pwyw", label: "Paga lo que quieras" },
+                        ]}
+                      />
+                    </div>
                   </div>
                 </div>
                 <label className="flex items-center gap-2 text-sm">
@@ -2531,26 +2655,27 @@ export function DashboardWorkspace(props: {
                         <label className="block text-[11px] font-semibold text-slate-600">
                           Formato de emisión
                         </label>
-                        <select
-                          value={prodLicenseFormat}
-                          onChange={(e) =>
-                            setProdLicenseFormat(
-                              e.target.value as "key" | "ed25519_pro",
-                            )
-                          }
-                          className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                        >
-                          <option value="key">
-                            Llave estándar ({prodLicensePrefix || "PAY"}
-                            {prodLicensePlan
-                              ? `-${prodLicensePlan.toUpperCase()}`
-                              : ""}
-                            -XXXXXXXX-XXXX-XXXX-XXXXXXXX)
-                          </option>
-                          <option value="ed25519_pro">
-                            Token firmado Ed25519 (PAYLIC1... para Payments Pro)
-                          </option>
-                        </select>
+                        <div className="mt-1">
+                          <CustomSelect
+                            size="sm"
+                            ariaLabel="Formato de emisión"
+                            value={prodLicenseFormat}
+                            onChange={(v) =>
+                              setProdLicenseFormat(v as "key" | "ed25519_pro")
+                            }
+                            options={[
+                              {
+                                value: "key",
+                                label: `Llave estándar (${prodLicensePrefix || "PAY"}${prodLicensePlan ? `-${prodLicensePlan.toUpperCase()}` : ""}-XXXXXXXX-...)`,
+                              },
+                              {
+                                value: "ed25519_pro",
+                                label:
+                                  "Token firmado Ed25519 (PAYLIC1... para Payments Pro)",
+                              },
+                            ]}
+                          />
+                        </div>
                       </div>
                     )}
                     <div className="col-span-3">
@@ -2730,13 +2855,47 @@ export function DashboardWorkspace(props: {
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                       placeholder="Precio"
                     />
-                    <input
-                      type="url"
-                      value={editCoverUrl}
-                      onChange={(e) => setEditCoverUrl(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                      placeholder="URL de portada"
-                    />
+                    <div className="space-y-2 rounded-lg border border-slate-200/80 bg-slate-50/60 p-3">
+                      <p className="text-xs font-semibold text-slate-700">
+                        Portada del producto
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        {editCoverUrl && (
+                          <img
+                            src={editCoverUrl}
+                            alt={editName}
+                            className="h-10 w-16 rounded-md border border-slate-200 object-cover"
+                          />
+                        )}
+                        <label className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-300 hover:bg-teal-50/50">
+                          {uploadingCover ? "Subiendo..." : "📤 Subir PNG / JPG / WEBP"}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                            disabled={uploadingCover}
+                            onChange={(e) => void handleUploadProductCover(e)}
+                            className="hidden"
+                          />
+                        </label>
+                        {editCoverUrl && (
+                          <button
+                            type="button"
+                            disabled={uploadingCover}
+                            onClick={() => void handleRemoveProductCover()}
+                            className="rounded-lg border border-rose-200/80 bg-rose-50/70 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100/90"
+                          >
+                            Quitar
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        value={editCoverUrl}
+                        onChange={(e) => setEditCoverUrl(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+                        placeholder="O URL externa: https://.../portada.png"
+                      />
+                    </div>
                     <textarea
                       rows={3}
                       value={editDescription}
@@ -2897,19 +3056,22 @@ export function DashboardWorkspace(props: {
                         />
                       </div>
                       <div className="flex gap-2">
-                        <select
+                        <CustomSelect
+                          size="sm"
+                          ariaLabel="Ciclo de facturación"
+                          className="flex-1"
                           value={variantInterval}
-                          onChange={(e) =>
+                          onChange={(v) =>
                             setVariantInterval(
-                              e.target.value as "month" | "year" | "one_time",
+                              v as "month" | "year" | "one_time",
                             )
                           }
-                          className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
-                        >
-                          <option value="month">Ciclo: Mensual (33d gracia)</option>
-                          <option value="year">Ciclo: Anual (368d gracia)</option>
-                          <option value="one_time">Pago único / Vitalicia</option>
-                        </select>
+                          options={[
+                            { value: "month", label: "Ciclo: Mensual (33d gracia)" },
+                            { value: "year", label: "Ciclo: Anual (368d gracia)" },
+                            { value: "one_time", label: "Pago único / Vitalicia" },
+                          ]}
+                        />
                         <button
                           type="submit"
                           className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 px-4 py-1.5 text-xs font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
@@ -2964,21 +3126,19 @@ export function DashboardWorkspace(props: {
                   <label className="block text-xs font-semibold text-slate-700">
                     Producto
                   </label>
-                  <select
-                    value={manualLicProductId}
-                    onChange={(e) => setManualLicProductId(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  >
-                    {props.initialProducts.length === 0 ? (
-                      <option value="">Crea un producto primero</option>
-                    ) : (
-                      props.initialProducts.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.licensePrefix || "PAY"})
-                        </option>
-                      ))
-                    )}
-                  </select>
+                  <div className="mt-1">
+                    <CustomSelect
+                      ariaLabel="Producto"
+                      value={manualLicProductId}
+                      onChange={setManualLicProductId}
+                      disabled={props.initialProducts.length === 0}
+                      placeholder="Crea un producto primero"
+                      options={props.initialProducts.map((p) => ({
+                        value: p.id,
+                        label: `${p.name} (${p.licensePrefix || "PAY"})`,
+                      }))}
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
@@ -3076,19 +3236,20 @@ export function DashboardWorkspace(props: {
                       placeholder="Buscar clave, correo, orden..."
                       className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
                     />
-                    <select
+                    <CustomSelect
+                      size="sm"
+                      ariaLabel="Filtrar estado de licencias"
+                      className="w-32"
                       value={licStatusFilter}
-                      onChange={(e) =>
-                        setLicStatusFilter(
-                          e.target.value as "all" | "active" | "revoked",
-                        )
+                      onChange={(v) =>
+                        setLicStatusFilter(v as "all" | "active" | "revoked")
                       }
-                      className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs"
-                    >
-                      <option value="all">Todas</option>
-                      <option value="active">Activas</option>
-                      <option value="revoked">Revocadas</option>
-                    </select>
+                      options={[
+                        { value: "all", label: "Todas" },
+                        { value: "active", label: "Activas" },
+                        { value: "revoked", label: "Revocadas" },
+                      ]}
+                    />
                     {selectedStoreId && (
                       <>
                         <button
@@ -3328,16 +3489,17 @@ export function DashboardWorkspace(props: {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-sm font-medium">Tipo</label>
-                  <select
-                    value={couponType}
-                    onChange={(e) =>
-                      setCouponType(e.target.value as "percent" | "fixed")
-                    }
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  >
-                    <option value="percent">% Porcentaje</option>
-                    <option value="fixed">Monto fijo</option>
-                  </select>
+                  <div className="mt-1">
+                    <CustomSelect
+                      ariaLabel="Tipo de cupón"
+                      value={couponType}
+                      onChange={(v) => setCouponType(v as "percent" | "fixed")}
+                      options={[
+                        { value: "percent", label: "% Porcentaje" },
+                        { value: "fixed", label: "Monto fijo" },
+                      ]}
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-sm font-medium">
@@ -3417,35 +3579,33 @@ export function DashboardWorkspace(props: {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium">Proveedor</label>
-                  <select
-                    value={gwProvider}
-                    onChange={(e) => {
-                      setGwProvider(e.target.value);
-                      setGwCredentials({});
-                    }}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  >
-                    {props.gatewayCatalog
-                      .filter((g) => g.implemented)
-                      .map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.name}
-                        </option>
-                      ))}
-                  </select>
+                  <div className="mt-1">
+                    <CustomSelect
+                      ariaLabel="Proveedor de pasarela"
+                      value={gwProvider}
+                      onChange={(v) => {
+                        setGwProvider(v);
+                        setGwCredentials({});
+                      }}
+                      options={props.gatewayCatalog
+                        .filter((g) => g.implemented)
+                        .map((g) => ({ value: g.id, label: g.name }))}
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-sm font-medium">Modo</label>
-                  <select
-                    value={gwMode}
-                    onChange={(e) =>
-                      setGwMode(e.target.value as "sandbox" | "live")
-                    }
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  >
-                    <option value="sandbox">Sandbox / Pruebas</option>
-                    <option value="live">Producción (Live)</option>
-                  </select>
+                  <div className="mt-1">
+                    <CustomSelect
+                      ariaLabel="Modo de pasarela"
+                      value={gwMode}
+                      onChange={(v) => setGwMode(v as "sandbox" | "live")}
+                      options={[
+                        { value: "sandbox", label: "Sandbox / Pruebas" },
+                        { value: "live", label: "Producción (Live)" },
+                      ]}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -3731,17 +3891,20 @@ export function DashboardWorkspace(props: {
               </div>
               <div>
                 <label className="block text-sm font-medium">Moneda base</label>
-                <select
-                  value={storeCurrencyEdit}
-                  onChange={(e) => setStoreCurrencyEdit(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                >
-                  <option value="GTQ">GTQ (Quetzales)</option>
-                  <option value="USD">USD (Dólares)</option>
-                  <option value="MXN">MXN (Pesos MX)</option>
-                  <option value="EUR">EUR (Euros)</option>
-                  <option value="COP">COP (Pesos CO)</option>
-                </select>
+                <div className="mt-1">
+                  <CustomSelect
+                    ariaLabel="Moneda base"
+                    value={storeCurrencyEdit}
+                    onChange={setStoreCurrencyEdit}
+                    options={[
+                      { value: "GTQ", label: "GTQ (Quetzales)" },
+                      { value: "USD", label: "USD (Dólares)" },
+                      { value: "MXN", label: "MXN (Pesos MX)" },
+                      { value: "EUR", label: "EUR (Euros)" },
+                      { value: "COP", label: "COP (Pesos CO)" },
+                    ]}
+                  />
+                </div>
               </div>
             </div>
             <div>

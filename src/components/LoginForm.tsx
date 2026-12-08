@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ThemeToggle } from "./ThemeToggle";
+import { CustomSelect } from "./CustomSelect";
 
 export function LoginForm(props: { allowRegistration?: boolean }) {
   const allowRegistration = props.allowRegistration ?? true;
@@ -172,16 +173,19 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
                   <label className="block text-sm font-medium text-slate-700">
                     Moneda
                   </label>
-                  <select
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white px-3.5 py-2.5 text-sm"
-                  >
-                    <option value="GTQ">GTQ</option>
-                    <option value="USD">USD</option>
-                    <option value="MXN">MXN</option>
-                    <option value="EUR">EUR</option>
-                  </select>
+                  <div className="mt-1">
+                    <CustomSelect
+                      ariaLabel="Moneda"
+                      value={currency}
+                      onChange={setCurrency}
+                      options={[
+                        { value: "GTQ", label: "GTQ" },
+                        { value: "USD", label: "USD" },
+                        { value: "MXN", label: "MXN" },
+                        { value: "EUR", label: "EUR" },
+                      ]}
+                    />
+                  </div>
                 </div>
               </div>
             </>
