@@ -33,6 +33,7 @@ const updateStoreSchema = z.object({
   allowedRedirectDomains: z.array(z.string().max(253)).optional(),
   currencyRates: z.record(z.string().length(3), z.number().positive()).optional(),
   telegramBotToken: z.string().max(200).optional(),
+  clearTelegramBotToken: z.boolean().optional(),
   telegramChatId: z.string().max(80).nullable().optional(),
   telegramAlertsEnabled: z.boolean().optional(),
   isDefault: z.boolean().optional(),
@@ -68,8 +69,10 @@ export async function PATCH(
         .where(eq(stores.ownerId, auth.user.id));
     }
 
-    let encryptedTelegramToken: string | undefined;
-    if (body.telegramBotToken && body.telegramBotToken.trim().length > 0) {
+    let encryptedTelegramToken: string | null | undefined;
+    if (body.clearTelegramBotToken === true) {
+      encryptedTelegramToken = null;
+    } else if (body.telegramBotToken && body.telegramBotToken.trim().length > 0) {
       const encKey = await requireEnv("ENCRYPTION_KEY");
       encryptedTelegramToken = await encryptWithSecret(
         body.telegramBotToken.trim(),

@@ -377,6 +377,7 @@ export function DashboardWorkspace(props: {
     activeStore?.telegramChatId ?? "",
   );
   const [testingTg, setTestingTg] = useState(false);
+  const [clearingTgToken, setClearingTgToken] = useState(false);
   const [runningBackup, setRunningBackup] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
 
@@ -1175,6 +1176,32 @@ export function DashboardWorkspace(props: {
       setFeedback("¡Alerta de prueba enviada a tu Telegram!");
     } finally {
       setTestingTg(false);
+    }
+  }
+
+  async function handleClearTelegramToken() {
+    if (!window.confirm("¿Seguro que deseas borrar el Bot Token de Telegram guardado en esta tienda?")) {
+      return;
+    }
+    setError("");
+    setFeedback("");
+    setClearingTgToken(true);
+    try {
+      const res = await fetch(`/api/stores/${selectedStoreId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clearTelegramBotToken: true }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || "No se pudo borrar el token de Telegram.");
+        return;
+      }
+      setStoreTgToken("");
+      setFeedback("Token de Telegram borrado de esta tienda.");
+      router.refresh();
+    } finally {
+      setClearingTgToken(false);
     }
   }
 
@@ -3896,7 +3923,7 @@ export function DashboardWorkspace(props: {
                   type="button"
                   disabled={testingTg}
                   onClick={() => void handleTestTelegram()}
-                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+                  className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:bg-slate-50 disabled:opacity-60"
                 >
                   {testingTg ? "Enviando..." : "🔔 Probar alerta Telegram"}
                 </button>
@@ -3910,6 +3937,16 @@ export function DashboardWorkspace(props: {
                     ? "Respaldando..."
                     : "🗄️ Enviar backup SQLite a Telegram"}
                 </button>
+                {activeStore?.hasTelegramBotToken && (
+                  <button
+                    type="button"
+                    disabled={clearingTgToken}
+                    onClick={() => void handleClearTelegramToken()}
+                    className="rounded-lg border border-rose-200/80 bg-rose-50/70 px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100/90 disabled:opacity-60"
+                  >
+                    {clearingTgToken ? "Borrando..." : "Borrar token"}
+                  </button>
+                )}
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
