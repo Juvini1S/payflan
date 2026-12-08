@@ -2,8 +2,16 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { orders, productFiles, productLicenses, products } from "@/db/schema";
+import {
+  orders,
+  productFiles,
+  productLicenses,
+  products,
+  stores,
+} from "@/db/schema";
+import { requireSession } from "@/lib/auth";
 import { formatMoney } from "@/lib/pricing";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +25,9 @@ export default async function OrderStatusPage(props: {
   });
   if (!order) notFound();
 
-  const [product, license, files] = await Promise.all([
+  const [auth, store, product, license, files] = await Promise.all([
+    requireSession(),
+    db.query.stores.findFirst({ where: eq(stores.id, order.storeId) }),
     db.query.products.findFirst({ where: eq(products.id, order.productId) }),
     db.query.productLicenses.findFirst({
       where: eq(productLicenses.orderId, order.id),
@@ -27,34 +37,42 @@ export default async function OrderStatusPage(props: {
     }),
   ]);
 
+  const isStoreOwner = Boolean(auth && store && store.ownerId === auth.user.id);
+  const storeHref = store && !store.isDefault ? `/store/${store.slug}` : "/";
+  const portalHref = `/portal?email=${encodeURIComponent(order.customerEmail)}&order=${encodeURIComponent(order.orderNumber)}`;
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-50/55 via-[#f8fafc] to-sky-50/65 p-6">
       <div className="w-full max-w-lg rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
         <div className="flex items-center justify-between gap-2">
-          <p className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-600">
-            {order.orderNumber}
-          </p>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-              order.status === "paid"
-                ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80"
-                : order.status === "awaiting_verification"
-                  ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200/80"
-                  : "bg-slate-100 text-slate-600"
-            }`}
-          >
+          <div className="flex items-center gap-2">
+            <p className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-600">
+              {order.orderNumber}
+            </p>
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                 order.status === "paid"
-                  ? "bg-emerald-500"
+                  ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80"
                   : order.status === "awaiting_verification"
-                    ? "bg-sky-500"
-                    : "bg-slate-400"
+                    ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200/80"
+                    : "bg-slate-100 text-slate-600"
               }`}
-            />
-            {order.status}
-          </span>
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  order.status === "paid"
+                    ? "bg-emerald-500"
+                    : order.status === "awaiting_verification"
+                      ? "bg-sky-500"
+                      : "bg-slate-400"
+                }`}
+              />
+              {order.status}
+            </span>
+          </div>
+          <ThemeToggle variant="icon" />
         </div>
+
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
           {order.status === "paid"
             ? "¡Pago confirmado!"
@@ -68,6 +86,12 @@ export default async function OrderStatusPage(props: {
             {formatMoney(order.totalCents, order.currency)}
           </strong>
         </p>
+        {isStoreOwner && (
+          <p className="mt-1 text-xs text-slate-500">
+            Cliente: <span className="font-medium text-slate-700">{order.customerEmail}</span> · Pasarela:{" "}
+            <span className="capitalize">{order.gatewayProvider.replace(/_/g, " ")}</span>
+          </p>
+        )}
 
         {order.status === "paid" && license && (
           <div className="mt-6 rounded-2xl border border-teal-200/80 bg-gradient-to-br from-emerald-50/80 to-sky-50/70 p-4">
@@ -77,10 +101,16 @@ export default async function OrderStatusPage(props: {
             <p className="mt-1.5 select-all break-all font-mono text-base font-bold text-slate-900">
               {license.licenseKey}
             </p>
-            <p className="mt-1.5 text-xs text-teal-800">
-              Límite de dispositivos:{" "}
-              {license.seatLimit === null ? "Ilimitado" : license.seatLimit}
-            </p>
+            <div className="mt-2 space-y-0.5 text-xs text-teal-800">
+              <p>
+                <strong>Activación:</strong> 1 instancia activa a la vez (puedes
+                desactivarla para moverla a otra instalación).
+              </p>
+              <p>
+                <strong>Asientos / cuentas incluidos:</strong>{" "}
+                {license.seatLimit === null ? "Ilimitados" : license.seatLimit}
+              </p>
+            </div>
           </div>
         )}
 
@@ -110,19 +140,44 @@ export default async function OrderStatusPage(props: {
           </div>
         )}
 
-        <div className="mt-6 flex flex-wrap gap-3 text-sm">
-          <Link
-            href="/portal"
-            className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 px-4 py-2.5 font-semibold text-white shadow-xs transition hover:opacity-95"
-          >
-            Ir al Portal de Clientes
-          </Link>
-          <Link
-            href="/"
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            Inicio
-          </Link>
+        <div className="mt-6 flex flex-wrap gap-2.5 text-sm">
+          {isStoreOwner ? (
+            <>
+              <Link
+                href={`/dashboard?store=${encodeURIComponent(order.storeId)}`}
+                className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 px-4 py-2 font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
+              >
+                ← Volver al Dashboard
+              </Link>
+              <Link
+                href={portalHref}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 transition hover:bg-slate-50"
+              >
+                Ver en Portal
+              </Link>
+              <Link
+                href={storeHref}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-600 transition hover:bg-slate-50"
+              >
+                Tienda
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                href={portalHref}
+                className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 px-4 py-2 font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
+              >
+                Ir al Portal de Clientes
+              </Link>
+              <Link
+                href={storeHref}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 transition hover:bg-slate-50"
+              >
+                Volver a la tienda
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </div>

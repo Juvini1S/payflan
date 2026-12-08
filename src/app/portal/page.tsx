@@ -137,7 +137,7 @@ export default async function CustomerPortalPage(props: {
                     {lic.licenseKey}
                   </span>
                   <span className="text-xs font-medium text-teal-800">
-                    Asientos: {lic.seatLimit ?? "Ilimitados"} · {lic.status}
+                    1 instancia activa · Asientos: {lic.seatLimit ?? "Ilimitados"} · {lic.status}
                   </span>
                 </div>
               ))}

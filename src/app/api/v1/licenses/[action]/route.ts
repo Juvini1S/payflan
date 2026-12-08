@@ -318,28 +318,23 @@ export async function POST(
     const instanceId = body.instanceId || crypto.randomUUID();
     const existing = activeActivations.find((a) => a.instanceId === instanceId);
 
-    // For external-app plans (like QuetzalMail Pro/Team), seatLimit represents account seats
-    // while each license activates on 1 installation at a time (HTTP 409 if active elsewhere).
-    const maxInstallations = product?.externalProductId
-      ? 1
-      : license.seatLimit;
+    // Every license allows strictly 1 active instance/installation at a time
+    // (can be deactivated and reactivated on another server). `seatLimit` tracks
+    // included plan seats/accounts (e.g. mailbox accounts), not concurrent servers.
+    const maxInstallations = 1;
 
-    if (
-      !existing &&
-      maxInstallations !== null &&
-      activeActivations.length >= maxInstallations
-    ) {
+    if (!existing && activeActivations.length >= maxInstallations) {
       return NextResponse.json(
         {
           valid: false,
           state: "invalid",
-          status: "seat_limit_reached",
+          status: "instance_limit_reached",
           productId: resolvedProductId,
           seatLimit: license.seatLimit,
           seatsUsed: activeActivations.length,
-          error: product?.externalProductId
-            ? "This license is already active on another installation."
-            : `License seat limit reached (${maxInstallations}).`,
+          maxInstances: maxInstallations,
+          error:
+            "This license is already active on another instance. Deactivate it first to activate on a new installation.",
         },
         { status: 409 },
       );
