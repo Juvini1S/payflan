@@ -896,9 +896,13 @@ export function CheckoutForm(props: {
                     ) : props.paypalClientId ? (
                       <div className="space-y-1">
                         <PayPalSmartButton
+                          key={activeCurrency}
                           clientId={props.paypalClientId}
                           currency={activeCurrency}
                           disabled={busyProvider !== null}
+                          busy={busyProvider === "paypal"}
+                          isSandbox={paypalGateway.mode === "sandbox"}
+                          onBeforeOpen={() => validateBuyerEmail()}
                           onCreateOrder={async () => {
                             const created = await createOrderForProvider("paypal");
                             if (!created.orderId || !created.gatewaySessionId) {
@@ -911,6 +915,7 @@ export function CheckoutForm(props: {
                           }}
                           onCaptured={(url) => router.push(url)}
                           onError={(msg) => setError(msg)}
+                          onFallbackClick={() => void handleGatewayClick("paypal")}
                         />
                       </div>
                     ) : (

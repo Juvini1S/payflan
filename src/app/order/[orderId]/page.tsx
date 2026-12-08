@@ -10,7 +10,10 @@ import {
   stores,
 } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { fulfillPaidOrder } from "@/lib/fulfillment.service";
+import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
 import { formatMoney } from "@/lib/pricing";
+import type { GatewayMode } from "@/gateways/types";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CopyLicenseButton } from "@/components/CopyLicenseButton";
 
@@ -18,13 +21,50 @@ export const dynamic = "force-dynamic";
 
 export default async function OrderStatusPage(props: {
   params: Promise<{ orderId: string }>;
+  searchParams: Promise<{ status?: string; token?: string; PayerID?: string }>;
 }) {
   const { orderId } = await props.params;
+  const search = await props.searchParams;
   const db = await getDb();
-  const order = await db.query.orders.findFirst({
+  let order = await db.query.orders.findFirst({
     where: eq(orders.id, orderId),
   });
   if (!order) notFound();
+
+  // If the customer returned from a PayPal redirect checkout, capture & fulfill automatically
+  if (
+    order.status === "pending" &&
+    order.gatewayProvider === "paypal" &&
+    order.gatewaySessionId &&
+    search.token &&
+    search.token === order.gatewaySessionId
+  ) {
+    try {
+      const { adapter, context } = await loadStoreGatewayRuntime(
+        order.storeId,
+        "paypal",
+        order.gatewayMode as GatewayMode,
+      );
+      if (adapter.capturePayment) {
+        const captured = await adapter.capturePayment(
+          { gatewaySessionId: search.token, orderId: order.id },
+          context,
+        );
+        if (captured.paid) {
+          await fulfillPaidOrder({
+            orderId: order.id,
+            gatewayPaymentId: captured.gatewayPaymentId,
+          });
+          const refreshed = await db.query.orders.findFirst({
+            where: eq(orders.id, order.id),
+          });
+          if (refreshed) order = refreshed;
+        }
+      }
+    } catch {
+      // Leave order in current state if PayPal has not yet approved capture
+    }
+  }
 
   const [auth, store, product, license, files] = await Promise.all([
     requireSession(),
