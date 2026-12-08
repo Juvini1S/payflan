@@ -190,9 +190,12 @@ export function PaymentsLanding(props: {
       <section className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
         <div className="landing-hero-surface relative overflow-hidden rounded-[32px] border border-slate-200/80 px-6 py-16 text-center shadow-[0_14px_44px_-24px_rgba(15,23,42,0.14)] sm:px-12 sm:py-24 lg:py-28">
           {/* 4 Floating Corner Proof Cards (Desktop XL) */}
-          <div className="pointer-events-none hidden xl:block">
+          <div className="hidden xl:block">
             {/* Top-Left */}
-            <div className="absolute left-8 top-8 w-52 -rotate-3 rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 text-left shadow-[0_14px_30px_-14px_rgba(15,23,42,0.18)] backdrop-blur-xs">
+            <div
+              className="landing-float-a absolute left-8 top-8 z-20 w-52 cursor-default rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 text-left shadow-[0_14px_30px_-14px_rgba(15,23,42,0.18)] backdrop-blur-xs"
+              style={{ ["--card-rot" as string]: "-3deg" }}
+            >
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-xs font-extrabold text-emerald-700 ring-1 ring-emerald-200/80">
                   0%
@@ -210,7 +213,10 @@ export function PaymentsLanding(props: {
             </div>
 
             {/* Top-Right */}
-            <div className="absolute right-8 top-10 w-52 rotate-3 rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 text-left shadow-[0_14px_30px_-14px_rgba(15,23,42,0.18)] backdrop-blur-xs">
+            <div
+              className="landing-float-b absolute right-8 top-10 z-20 w-52 cursor-default rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 text-left shadow-[0_14px_30px_-14px_rgba(15,23,42,0.18)] backdrop-blur-xs"
+              style={{ ["--card-rot" as string]: "3deg", animationDelay: "0.7s" }}
+            >
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-sm font-bold text-teal-700 ring-1 ring-teal-200/80">
                   ✓
@@ -228,7 +234,10 @@ export function PaymentsLanding(props: {
             </div>
 
             {/* Bottom-Left */}
-            <div className="absolute bottom-8 left-10 w-52 -rotate-2 rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 text-left shadow-[0_14px_30px_-14px_rgba(15,23,42,0.18)] backdrop-blur-xs">
+            <div
+              className="landing-float-b absolute bottom-8 left-10 z-20 w-52 cursor-default rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 text-left shadow-[0_14px_30px_-14px_rgba(15,23,42,0.18)] backdrop-blur-xs"
+              style={{ ["--card-rot" as string]: "-2deg", animationDelay: "1.3s" }}
+            >
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-xs font-extrabold text-sky-700 ring-1 ring-sky-200/80">
                   {activeGateways.length}
@@ -246,7 +255,10 @@ export function PaymentsLanding(props: {
             </div>
 
             {/* Bottom-Right */}
-            <div className="absolute bottom-9 right-10 w-52 rotate-2 rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 text-left shadow-[0_14px_30px_-14px_rgba(15,23,42,0.18)] backdrop-blur-xs">
+            <div
+              className="landing-float-a absolute bottom-9 right-10 z-20 w-52 cursor-default rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 text-left shadow-[0_14px_30px_-14px_rgba(15,23,42,0.18)] backdrop-blur-xs"
+              style={{ ["--card-rot" as string]: "2deg", animationDelay: "0.4s" }}
+            >
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-xs font-bold text-amber-700 ring-1 ring-amber-200/80">
                   ★
@@ -331,7 +343,7 @@ export function PaymentsLanding(props: {
           ].map((item) => (
             <span
               key={item}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+              className="card-interactive inline-flex cursor-default items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               {item}
@@ -374,7 +386,10 @@ export function PaymentsLanding(props: {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {COMPARISON_ROWS.map((row) => (
-                <tr key={row.feature}>
+                <tr
+                  key={row.feature}
+                  className="transition hover:bg-slate-50/70"
+                >
                   <td className="px-6 py-4 font-semibold text-slate-800">
                     {row.feature}
                   </td>
@@ -431,7 +446,10 @@ export function PaymentsLanding(props: {
           <div className="landing-stage-sky relative mt-8 overflow-hidden rounded-[24px] border border-slate-200/70 px-4 py-10 sm:px-10 sm:py-12">
             <div className="relative mx-auto flex max-w-3xl flex-col items-center justify-center gap-6 lg:flex-row">
               {/* Left floating micro-card */}
-              <div className="hidden w-48 -rotate-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-md lg:block">
+              <div
+                className="landing-float-a hidden w-48 cursor-default rounded-2xl border border-slate-200/80 bg-white p-4 shadow-md lg:block"
+                style={{ ["--card-rot" as string]: "-3deg" }}
+              >
                 <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700">
                   NUEVA ORDEN
                 </p>
@@ -444,7 +462,7 @@ export function PaymentsLanding(props: {
               </div>
 
               {/* Center Checkout Card Mockup */}
-              <div className="w-full max-w-sm rounded-2xl border border-slate-200/90 bg-white p-5 shadow-lg">
+              <div className="card-interactive w-full max-w-sm rounded-2xl border border-slate-200/90 bg-white p-5 shadow-lg">
                 <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
                   <div>
                     <p className="text-sm font-bold text-slate-950">
@@ -475,17 +493,20 @@ export function PaymentsLanding(props: {
                 </div>
 
                 <div className="mt-4 space-y-2">
-                  <div className="flex w-full items-center justify-center rounded-xl bg-[#FFC439] py-2.5 text-xs font-extrabold text-[#003087]">
+                  <div className="flex w-full cursor-default items-center justify-center rounded-xl bg-[#FFC439] py-2.5 text-xs font-extrabold text-[#003087] transition hover:brightness-95">
                     PayPal
                   </div>
-                  <div className="btn-primary flex w-full items-center justify-center rounded-xl py-2.5 text-xs font-semibold">
+                  <div className="btn-primary flex w-full cursor-default items-center justify-center rounded-xl py-2.5 text-xs font-semibold transition">
                     Pagar con Tarjeta · Apple Pay · GPay
                   </div>
                 </div>
               </div>
 
               {/* Right floating micro-card */}
-              <div className="hidden w-48 rotate-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-md lg:block">
+              <div
+                className="landing-float-b hidden w-48 cursor-default rounded-2xl border border-slate-200/80 bg-white p-4 shadow-md lg:block"
+                style={{ ["--card-rot" as string]: "3deg", animationDelay: "0.9s" }}
+              >
                 <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   FLUJO DIRECTO
                 </p>
@@ -518,7 +539,7 @@ export function PaymentsLanding(props: {
           {/* Mint Dot-Matrix Browser Mockup Stage */}
           <div className="landing-stage-mint relative mt-8 overflow-hidden rounded-[24px] border border-slate-200/70 px-4 py-10 sm:px-10 sm:py-12">
             <div className="relative mx-auto max-w-2xl">
-              <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-lg">
+              <div className="card-interactive overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-lg">
                 {/* Fake Browser Bar */}
                 <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-2.5">
                   <div className="flex items-center gap-1.5">
@@ -571,7 +592,10 @@ export function PaymentsLanding(props: {
               </div>
 
               {/* Floating Notification Toast */}
-              <div className="mt-4 flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3 shadow-md sm:absolute sm:-bottom-4 sm:-right-4 sm:mt-0 sm:rotate-1">
+              <div
+                className="landing-float-a mt-4 flex cursor-default items-center gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3 shadow-md sm:absolute sm:-bottom-4 sm:-right-4 sm:mt-0"
+                style={{ ["--card-rot" as string]: "1.5deg", animationDelay: "0.5s" }}
+              >
                 <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-700">
                   ✓
                 </span>
@@ -608,7 +632,7 @@ export function PaymentsLanding(props: {
           <div className="landing-stage-amber relative mt-8 overflow-hidden rounded-[24px] border border-slate-200/70 px-4 py-10 sm:px-10 sm:py-12">
             <div className="relative mx-auto flex max-w-3xl flex-col items-center justify-center gap-5 lg:flex-row">
               {/* Revenue Bar Chart Card */}
-              <div className="w-full max-w-md rounded-2xl border border-slate-200/90 bg-white p-5 shadow-lg">
+              <div className="card-interactive w-full max-w-md rounded-2xl border border-slate-200/90 bg-white p-5 shadow-lg">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs font-semibold text-slate-500">
@@ -627,10 +651,10 @@ export function PaymentsLanding(props: {
                   {[35, 52, 44, 68, 60, 82, 96].map((pct, i) => (
                     <div
                       key={i}
-                      className="flex flex-1 flex-col items-center gap-1.5"
+                      className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
                     >
                       <div
-                        className="w-full rounded-t-lg bg-emerald-500/85"
+                        className="w-full origin-bottom rounded-t-lg bg-emerald-500/85 transition duration-200 hover:scale-y-105 hover:bg-emerald-400"
                         style={{ height: `${pct}%` }}
                       />
                     </div>
@@ -640,7 +664,10 @@ export function PaymentsLanding(props: {
 
               {/* Stacked Micro Cards (Coupon + Webhook) */}
               <div className="flex w-full max-w-md flex-col gap-3.5 lg:w-64">
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-md lg:rotate-2">
+                <div
+                  className="landing-float-a cursor-default rounded-2xl border border-slate-200/90 bg-white p-4 shadow-md"
+                  style={{ ["--card-rot" as string]: "2deg" }}
+                >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700">
                       CUPÓN ACTIVO
@@ -657,7 +684,10 @@ export function PaymentsLanding(props: {
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-md lg:-rotate-1">
+                <div
+                  className="landing-float-b cursor-default rounded-2xl border border-slate-200/90 bg-white p-4 shadow-md"
+                  style={{ ["--card-rot" as string]: "-1.5deg", animationDelay: "0.8s" }}
+                >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-teal-700">
                       WEBHOOK HMAC
@@ -700,12 +730,12 @@ export function PaymentsLanding(props: {
             </h2>
           </div>
 
-          <div className="mt-10 grid gap-6 border-t border-white/10 pt-8 md:grid-cols-3">
-            <div>
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 font-mono text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-400/30">
+          <div className="mt-10 grid gap-5 border-t border-white/10 pt-8 md:grid-cols-3">
+            <div className="card-pro-glass group cursor-default rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 font-mono text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-400/30 transition group-hover:scale-110 group-hover:bg-emerald-500/30">
                 1
               </span>
-              <h3 className="mt-4 text-base font-bold text-white">
+              <h3 className="mt-4 text-base font-bold text-white transition group-hover:text-emerald-300">
                 Levanta el contenedor
               </h3>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
@@ -718,11 +748,11 @@ export function PaymentsLanding(props: {
               </p>
             </div>
 
-            <div>
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 font-mono text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-400/30">
+            <div className="card-pro-glass group cursor-default rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 font-mono text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-400/30 transition group-hover:scale-110 group-hover:bg-emerald-500/30">
                 2
               </span>
-              <h3 className="mt-4 text-base font-bold text-white">
+              <h3 className="mt-4 text-base font-bold text-white transition group-hover:text-emerald-300">
                 Conecta tu pasarela
               </h3>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
@@ -735,11 +765,11 @@ export function PaymentsLanding(props: {
               </p>
             </div>
 
-            <div>
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 font-mono text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-400/30">
+            <div className="card-pro-glass group cursor-default rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 font-mono text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-400/30 transition group-hover:scale-110 group-hover:bg-emerald-500/30">
                 3
               </span>
-              <h3 className="mt-4 text-base font-bold text-white">
+              <h3 className="mt-4 text-base font-bold text-white transition group-hover:text-emerald-300">
                 Comparte y entrega en automático
               </h3>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
@@ -799,15 +829,23 @@ export function PaymentsLanding(props: {
             {PRO_FEATURES.map((item) => (
               <div
                 key={item.title}
-                className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xs"
+                className="card-pro-glass group cursor-default rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xs"
               >
-                <span className="inline-block rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-emerald-300">
-                  {item.badge}
-                </span>
-                <h3 className="mt-3 text-base font-bold text-white">
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <span className="inline-block rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-emerald-300 ring-1 ring-emerald-400/20 transition group-hover:bg-emerald-500/25 group-hover:text-emerald-200">
+                    {item.badge}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="text-xs text-emerald-400/0 transition duration-200 group-hover:translate-x-0.5 group-hover:text-emerald-300"
+                  >
+                    →
+                  </span>
+                </div>
+                <h3 className="relative z-10 mt-3 text-base font-bold text-white transition group-hover:text-emerald-200">
                   {item.title}
                 </h3>
-                <p className="mt-1.5 text-xs leading-5 text-zinc-400">
+                <p className="relative z-10 mt-1.5 text-xs leading-5 text-zinc-400 transition group-hover:text-zinc-300">
                   {item.description}
                 </p>
               </div>
@@ -839,10 +877,15 @@ export function PaymentsLanding(props: {
           {activeGateways.map((gw) => (
             <div
               key={gw.id}
-              className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition hover:border-teal-300/80 hover:shadow-md"
+              className="card-interactive group cursor-default rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-bold text-slate-900">{gw.name}</h3>
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500/70 transition group-hover:scale-125 group-hover:bg-emerald-500" />
+                  <h3 className="font-bold text-slate-900 transition group-hover:text-teal-700">
+                    {gw.name}
+                  </h3>
+                </div>
                 <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
                   {REGION_LABEL[gw.region] || gw.region}
                 </span>
@@ -878,9 +921,9 @@ export function PaymentsLanding(props: {
                 open={idx === 0}
                 className="group py-5"
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold text-slate-900 sm:text-base">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold text-slate-900 transition hover:text-teal-700 sm:text-base">
                   <span>{item.q}</span>
-                  <span className="shrink-0 font-mono text-lg font-normal text-slate-400 transition group-open:rotate-45">
+                  <span className="shrink-0 font-mono text-lg font-normal text-slate-400 transition duration-200 group-open:rotate-45 group-open:text-teal-700">
                     +
                   </span>
                 </summary>

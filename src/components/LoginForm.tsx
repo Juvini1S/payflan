@@ -139,53 +139,53 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
           </p>
 
           <div className="mt-8 space-y-4">
-            <div className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xs">
-              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/20">
+            <div className="card-pro-glass group flex cursor-default items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xs">
+              <span className="relative z-10 mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/20 transition group-hover:scale-110 group-hover:bg-emerald-500/25">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="2" y="5" width="20" height="14" rx="2" />
                   <line x1="2" y1="10" x2="22" y2="10" />
                 </svg>
               </span>
-              <div>
-                <p className="text-sm font-semibold text-white">
+              <div className="relative z-10">
+                <p className="text-sm font-semibold text-white transition group-hover:text-emerald-200">
                   14 pasarelas locales y globales
                 </p>
-                <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+                <p className="mt-0.5 text-xs leading-5 text-zinc-400 transition group-hover:text-zinc-300">
                   Recurrente GT, PayPal, Stripe, Mercado Pago, transferencias
                   bancarias y conversión GTQ / USD automática.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xs">
-              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/20">
+            <div className="card-pro-glass group flex cursor-default items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xs">
+              <span className="relative z-10 mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/20 transition group-hover:scale-110 group-hover:bg-emerald-500/25">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
                 </svg>
               </span>
-              <div>
-                <p className="text-sm font-semibold text-white">
+              <div className="relative z-10">
+                <p className="text-sm font-semibold text-white transition group-hover:text-emerald-200">
                   Licencias, descargas y webhooks HMAC
                 </p>
-                <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+                <p className="mt-0.5 text-xs leading-5 text-zinc-400 transition group-hover:text-zinc-300">
                   Emisión inmediata tras cada pago, portal de clientes y alertas
                   nativas a Telegram.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xs">
-              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/20">
+            <div className="card-pro-glass group flex cursor-default items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xs">
+              <span className="relative z-10 mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/20 transition group-hover:scale-110 group-hover:bg-emerald-500/25">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                   <path d="m9 12 2 2 4-4" />
                 </svg>
               </span>
-              <div>
-                <p className="text-sm font-semibold text-white">
+              <div className="relative z-10">
+                <p className="text-sm font-semibold text-white transition group-hover:text-emerald-200">
                   Seguridad blindada de fábrica
                 </p>
-                <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+                <p className="mt-0.5 text-xs leading-5 text-zinc-400 transition group-hover:text-zinc-300">
                   Credenciales cifradas AES-256-GCM, protección CSRF, rate limit
                   y verificación estricta de firmas.
                 </p>

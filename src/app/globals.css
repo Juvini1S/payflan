@@ -516,3 +516,125 @@ html.dark .landing-floating-nav {
   background-color: rgba(34, 34, 38, 0.86);
   box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55);
 }
+
+html {
+  scroll-behavior: smooth;
+}
+
+@keyframes landingFloatA {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(var(--card-rot, 0deg));
+  }
+  50% {
+    transform: translateY(-7px) rotate(var(--card-rot, 0deg));
+  }
+}
+
+@keyframes landingFloatB {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(var(--card-rot, 0deg));
+  }
+  50% {
+    transform: translateY(-9px) rotate(var(--card-rot, 0deg));
+  }
+}
+
+.landing-float-a {
+  animation: landingFloatA 5.8s ease-in-out infinite;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms ease,
+    border-color 220ms ease;
+}
+
+.landing-float-b {
+  animation: landingFloatB 6.6s ease-in-out infinite;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms ease,
+    border-color 220ms ease;
+}
+
+.landing-float-a:hover,
+.landing-float-b:hover {
+  animation-play-state: paused;
+  transform: translateY(-6px) rotate(0deg) scale(1.03) !important;
+  border-color: rgba(16, 185, 129, 0.5) !important;
+  box-shadow: 0 20px 38px -14px rgba(16, 185, 129, 0.26);
+}
+
+.card-interactive {
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms ease,
+    border-color 220ms ease,
+    background-color 220ms ease;
+}
+
+.card-interactive:hover {
+  transform: translateY(-4px);
+  border-color: rgba(16, 185, 129, 0.48) !important;
+  box-shadow: 0 18px 34px -18px rgba(16, 185, 129, 0.28),
+    0 6px 14px -8px rgba(15, 23, 42, 0.08);
+}
+
+html.dark .card-interactive:hover {
+  border-color: rgba(52, 211, 153, 0.45) !important;
+  box-shadow: 0 18px 36px -16px rgba(16, 185, 129, 0.24),
+    0 8px 20px -10px rgba(0, 0, 0, 0.55);
+}
+
+.card-pro-glass {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease,
+    background-color 240ms ease,
+    box-shadow 260ms ease;
+}
+
+.card-pro-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    280px circle at 20% 0%,
+    rgba(52, 211, 153, 0.16),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 260ms ease;
+  pointer-events: none;
+}
+
+.card-pro-glass:hover {
+  transform: translateY(-5px) scale(1.01);
+  border-color: rgba(52, 211, 153, 0.45) !important;
+  background-color: rgba(255, 255, 255, 0.075) !important;
+  box-shadow:
+    0 20px 40px -16px rgba(16, 185, 129, 0.28),
+    inset 0 1px 0 rgba(52, 211, 153, 0.3);
+}
+
+.card-pro-glass:hover::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .landing-float-a,
+  .landing-float-b {
+    animation: none;
+  }
+  .card-interactive:hover,
+  .card-pro-glass:hover,
+  .landing-float-a:hover,
+  .landing-float-b:hover {
+    transform: none !important;
+  }
+}
