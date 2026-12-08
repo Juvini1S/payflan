@@ -3,11 +3,12 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
-import { hashPassword } from "@/lib/auth";
+import { clearSessionCookie, hashPassword } from "@/lib/auth";
 import {
   parsePasswordResetToken,
   verifyPasswordResetToken,
 } from "@/lib/password-reset";
+import { getClientIp, logSecurityEvent } from "@/lib/security";
 
 const resetSchema = z.object({
   token: z.string().min(10),
@@ -55,6 +56,14 @@ export async function POST(request: Request) {
         updatedAt: new Date().toISOString(),
       })
       .where(eq(users.id, user.id));
+
+    await clearSessionCookie();
+    logSecurityEvent({
+      event: "password_reset_completed",
+      ip: getClientIp(request),
+      path: "/api/auth/reset-password",
+      meta: { userId: user.id },
+    });
 
     return NextResponse.json({
       ok: true,

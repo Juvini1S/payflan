@@ -3,6 +3,12 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import {
+  getClientIp,
+  isSafeResourceId,
+  logSecurityEvent,
+  validateImageUpload,
+} from "@/lib/security";
 import { getStorage } from "@/lib/storage";
 
 const ALLOWED_MIME: Record<string, string> = {
@@ -20,6 +26,9 @@ export async function GET(
   context: { params: Promise<{ storeId: string }> },
 ) {
   const { storeId } = await context.params;
+  if (!isSafeResourceId(storeId)) {
+    return NextResponse.json({ error: "Invalid store ID." }, { status: 400 });
+  }
   const storage = await getStorage();
 
   // Try common extensions stored under logos/<storeId>.<ext>
@@ -86,6 +95,21 @@ export async function POST(
       );
     }
 
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const imageCheck = validateImageUpload(bytes, file.type);
+    if (!imageCheck.valid) {
+      logSecurityEvent({
+        event: "upload_rejected",
+        ip: getClientIp(request),
+        path: `/api/stores/${store.id}/logo`,
+        detail: imageCheck.reason,
+      });
+      return NextResponse.json(
+        { error: imageCheck.reason || "Archivo de imagen inválido." },
+        { status: 400 },
+      );
+    }
+
     const storage = await getStorage();
     // Clean previous logo extensions for this store
     for (const oldExt of Object.values(ALLOWED_MIME)) {
@@ -94,7 +118,7 @@ export async function POST(
       }
     }
 
-    await storage.put(`logos/${store.id}.${ext}`, await file.arrayBuffer(), {
+    await storage.put(`logos/${store.id}.${ext}`, bytes, {
       contentType: file.type,
     });
 

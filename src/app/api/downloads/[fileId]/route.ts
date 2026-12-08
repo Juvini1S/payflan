@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { orders, productFiles, stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { sanitizeDownloadFilename } from "@/lib/security";
 import { getStorage } from "@/lib/storage";
 
 /**
@@ -67,7 +68,7 @@ export async function GET(
     );
   }
 
-  const safeFilename = fileRecord.filename.replace(/"/g, "");
+  const safeFilename = sanitizeDownloadFilename(fileRecord.filename);
   return new Response(Buffer.from(obj.data), {
     status: 200,
     headers: {
@@ -75,6 +76,8 @@ export async function GET(
       "Content-Disposition": `attachment; filename="${safeFilename}"`,
       "Content-Length": String(obj.data.byteLength),
       "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
     },
   });
 }

@@ -3,6 +3,11 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { orders } from "@/db/schema";
 import { formatMoney } from "@/lib/pricing";
+import {
+  getClientIp,
+  logSecurityEvent,
+  validateProofUpload,
+} from "@/lib/security";
 import { getStorage } from "@/lib/storage";
 import { sendStoreTelegramAlert } from "@/lib/telegram.service";
 import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
@@ -20,8 +25,20 @@ export async function POST(
     if (!order) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
-    if (order.status === "paid") {
-      return NextResponse.json({ error: "Order is already paid." }, { status: 400 });
+    if (order.gatewayProvider !== "manual_bank_gt") {
+      return NextResponse.json(
+        { error: "Esta orden no corresponde a transferencia bancaria manual." },
+        { status: 400 },
+      );
+    }
+    if (
+      order.status !== "pending" &&
+      order.status !== "awaiting_verification"
+    ) {
+      return NextResponse.json(
+        { error: "Esta orden ya no acepta comprobantes." },
+        { status: 400 },
+      );
     }
 
     const contentType = request.headers.get("content-type") || "";
@@ -30,7 +47,7 @@ export async function POST(
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
-      reference = String(formData.get("reference") || "").trim();
+      reference = String(formData.get("reference") || "").trim().slice(0, 120);
       const file = formData.get("proof");
       if (file instanceof File && file.size > 0) {
         if (file.size > 10 * 1024 * 1024) {
@@ -39,16 +56,33 @@ export async function POST(
             { status: 400 },
           );
         }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const validation = validateProofUpload(bytes, file.type);
+        if (!validation.valid || !validation.ext) {
+          logSecurityEvent({
+            event: "upload_rejected",
+            ip: getClientIp(request),
+            path: `/api/checkout/${order.id}/proof`,
+            detail: validation.reason,
+          });
+          return NextResponse.json(
+            {
+              error:
+                validation.reason ||
+                "Solo se permiten comprobantes en PNG, JPG, WEBP o PDF.",
+            },
+            { status: 400 },
+          );
+        }
         const storage = await getStorage();
-        const ext = file.name.split(".").pop()?.replace(/[^a-z0-9]/gi, "") || "bin";
-        proofFileKey = `proofs/${order.storeId}/${order.id}.${ext}`;
-        await storage.put(proofFileKey, await file.arrayBuffer(), {
-          contentType: file.type || "application/octet-stream",
+        proofFileKey = `proofs/${order.storeId}/${order.id}.${validation.ext}`;
+        await storage.put(proofFileKey, bytes, {
+          contentType: file.type,
         });
       }
     } else {
       const json = (await request.json()) as { reference?: string };
-      reference = String(json.reference || "").trim();
+      reference = String(json.reference || "").trim().slice(0, 120);
     }
 
     if (!reference && !proofFileKey) {

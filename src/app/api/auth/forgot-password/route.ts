@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { stores, users, webhookEndpoints } from "@/db/schema";
 import { sendPasswordResetEmail } from "@/lib/email.service";
 import { getAppUrl, getEnv } from "@/lib/env";
 import { createPasswordResetToken } from "@/lib/password-reset";
+import { getClientIp, logSecurityEvent } from "@/lib/security";
 import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
 
 const forgotSchema = z.object({
@@ -30,6 +31,17 @@ export async function POST(request: Request) {
       });
     }
     recentResetRequests.set(email, nowMs);
+    if (recentResetRequests.size > 500) {
+      for (const [k, ts] of recentResetRequests) {
+        if (nowMs - ts > COOLDOWN_MS) recentResetRequests.delete(k);
+      }
+    }
+
+    logSecurityEvent({
+      event: "password_reset_requested",
+      ip: getClientIp(request),
+      path: "/api/auth/forgot-password",
+    });
 
     const db = await getDb();
     const user = await db.query.users.findFirst({
@@ -55,23 +67,26 @@ export async function POST(request: Request) {
           appName,
           supportEmail: userStore?.supportEmail,
         });
-      } else {
-        const activeEndpoints = await db.query.webhookEndpoints.findMany({
-          where: eq(webhookEndpoints.active, true),
+      } else if (userStore) {
+        // Only dispatch reset token to webhook endpoints owned by this user's own store
+        const ownedEndpoints = await db.query.webhookEndpoints.findMany({
+          where: and(
+            eq(webhookEndpoints.storeId, userStore.id),
+            eq(webhookEndpoints.active, true),
+          ),
         });
-        const storeIds = Array.from(
-          new Set(activeEndpoints.map((e) => e.storeId)),
-        );
-        await Promise.allSettled(
-          storeIds.map((storeId) =>
-            dispatchStoreWebhooks(storeId, "auth.password_reset_requested", {
+        if (ownedEndpoints.length > 0) {
+          await dispatchStoreWebhooks(
+            userStore.id,
+            "auth.password_reset_requested",
+            {
               email: user.email,
               name: user.name,
               resetUrl,
               appName,
-            }),
-          ),
-        );
+            },
+          );
+        }
       }
     }
 

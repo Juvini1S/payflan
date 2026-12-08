@@ -143,16 +143,17 @@ export const cryptoGateway: PaymentGatewayAdapter = {
       price_currency?: string;
     };
 
-    const secret = ctx.webhookSecret || ctx.credentials.ipnSecret?.trim();
-    if (secret) {
-      const ok = await verifyNowPaymentsSignature(
-        payload,
-        headers.get("x-nowpayments-sig"),
-        secret,
-      );
-      if (!ok) {
-        throw new Error("Invalid NOWPayments HMAC-SHA512 signature.");
-      }
+    const secret = (ctx.webhookSecret || ctx.credentials.ipnSecret || "").trim();
+    if (!secret) {
+      throw new Error("NOWPayments IPN secret is not configured.");
+    }
+    const ok = await verifyNowPaymentsSignature(
+      payload,
+      headers.get("x-nowpayments-sig"),
+      secret,
+    );
+    if (!ok) {
+      throw new Error("Invalid NOWPayments HMAC-SHA512 signature.");
     }
 
     const status = String(payload.payment_status || "").toLowerCase();

@@ -5,6 +5,7 @@ import { orders, subscriptions } from "@/db/schema";
 import type { GatewayProviderId } from "@/gateways/types";
 import { fulfillPaidOrder, renewSubscription } from "@/lib/fulfillment.service";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
+import { getClientIp, logSecurityEvent } from "@/lib/security";
 import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
 
 export async function POST(
@@ -48,8 +49,27 @@ export async function POST(
       }
 
       if (targetOrderId) {
+        const scopedOrder = await db.query.orders.findFirst({
+          where: and(
+            eq(orders.id, targetOrderId),
+            eq(orders.storeId, storeId),
+          ),
+        });
+        if (!scopedOrder) {
+          logSecurityEvent({
+            event: "payment_mismatch",
+            ip: getClientIp(request),
+            path: `/api/webhooks/gateway/${provider}/${storeId}`,
+            detail: "Webhook attempted to fulfill an order outside this store",
+            meta: { targetOrderId, storeId },
+          });
+          return NextResponse.json(
+            { error: "Order does not belong to this store." },
+            { status: 404 },
+          );
+        }
         const fulfilled = await fulfillPaidOrder({
-          orderId: targetOrderId,
+          orderId: scopedOrder.id,
           gatewayPaymentId: event.gatewayPaymentId,
           gatewaySubscriptionId: event.gatewaySubscriptionId,
         });
@@ -130,6 +150,12 @@ export async function POST(
     return NextResponse.json({ received: true, eventType: event.type });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Webhook error.";
+    logSecurityEvent({
+      event: "webhook_sig_failed",
+      ip: getClientIp(request),
+      path: "/api/webhooks/gateway",
+      detail: message,
+    });
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

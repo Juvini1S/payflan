@@ -259,33 +259,38 @@ export const paypalGateway: PaymentGatewayAdapter = {
       resource?: Record<string, unknown>;
     };
 
-    const webhookId = ctx.webhookSecret || ctx.credentials.webhookId;
-    if (webhookId && headers.get("paypal-transmission-sig")) {
-      const accessToken = await getAccessToken(ctx);
-      const verifyRes = await fetch(
-        `${getPayPalBaseUrl(ctx.mode)}/v1/notifications/verify-webhook-signature`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            auth_algo: headers.get("paypal-auth-algo"),
-            cert_url: headers.get("paypal-cert-url"),
-            transmission_id: headers.get("paypal-transmission-id"),
-            transmission_sig: headers.get("paypal-transmission-sig"),
-            transmission_time: headers.get("paypal-transmission-time"),
-            webhook_id: webhookId,
-            webhook_event: event,
-          }),
-          signal: AbortSignal.timeout(10_000),
-        },
+    const webhookId = (ctx.webhookSecret || ctx.credentials.webhookId || "").trim();
+    const transmissionSig = headers.get("paypal-transmission-sig");
+    if (!webhookId || !transmissionSig) {
+      throw new Error(
+        "PayPal webhook verification requires webhookId and signature headers.",
       );
-      const verified = (await verifyRes.json()) as { verification_status?: string };
-      if (verified.verification_status !== "SUCCESS") {
-        throw new Error("Invalid PayPal webhook signature.");
-      }
+    }
+
+    const accessToken = await getAccessToken(ctx);
+    const verifyRes = await fetch(
+      `${getPayPalBaseUrl(ctx.mode)}/v1/notifications/verify-webhook-signature`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          auth_algo: headers.get("paypal-auth-algo"),
+          cert_url: headers.get("paypal-cert-url"),
+          transmission_id: headers.get("paypal-transmission-id"),
+          transmission_sig: transmissionSig,
+          transmission_time: headers.get("paypal-transmission-time"),
+          webhook_id: webhookId,
+          webhook_event: event,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    const verified = (await verifyRes.json()) as { verification_status?: string };
+    if (!verifyRes.ok || verified.verification_status !== "SUCCESS") {
+      throw new Error("Invalid PayPal webhook signature.");
     }
 
     const resource = event.resource ?? {};

@@ -12,6 +12,8 @@ const isCloudflareBuild = process.env.CLOUDFLARE_BUILD === "1";
 
 const nextConfig: NextConfig = {
   output: isCloudflareBuild ? undefined : "standalone",
+  poweredByHeader: false,
+  productionBrowserSourceMaps: false,
   serverExternalPackages: ["@libsql/client"],
   images: {
     unoptimized: true,
@@ -26,7 +28,8 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            value:
+              'camera=(), microphone=(), geolocation=(), payment=(self "https://www.paypal.com" "https://app.recurrente.com")',
           },
         ],
       },

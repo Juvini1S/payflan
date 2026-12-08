@@ -6,6 +6,7 @@ import { orders } from "@/db/schema";
 import type { GatewayMode } from "@/gateways/types";
 import { fulfillPaidOrder } from "@/lib/fulfillment.service";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
+import { getClientIp, logSecurityEvent } from "@/lib/security";
 
 const captureSchema = z.object({
   orderId: z.string().min(1),
@@ -21,6 +22,32 @@ export async function POST(request: Request) {
     });
     if (!order) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
+    }
+    if (order.gatewayProvider !== "paypal") {
+      logSecurityEvent({
+        event: "payment_mismatch",
+        ip: getClientIp(request),
+        path: "/api/checkout/paypal/capture",
+        detail: "Non-PayPal order submitted to PayPal capture endpoint",
+        meta: { orderId: order.id, provider: order.gatewayProvider },
+      });
+      return NextResponse.json(
+        { error: "Order is not a PayPal checkout." },
+        { status: 400 },
+      );
+    }
+    if (!order.gatewaySessionId || order.gatewaySessionId !== body.paypalOrderId) {
+      logSecurityEvent({
+        event: "payment_mismatch",
+        ip: getClientIp(request),
+        path: "/api/checkout/paypal/capture",
+        detail: "PayPal order ID does not match order gatewaySessionId",
+        meta: { orderId: order.id },
+      });
+      return NextResponse.json(
+        { error: "PayPal order token does not match this order." },
+        { status: 403 },
+      );
     }
     if (order.status === "paid") {
       return NextResponse.json({

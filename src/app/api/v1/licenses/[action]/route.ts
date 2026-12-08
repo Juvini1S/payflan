@@ -185,10 +185,13 @@ export async function POST(
       license = await db.query.productLicenses.findFirst({
         where: eq(productLicenses.licenseKeyHash, normalizedHash),
       });
-      // Fallback scan for legacy licenses without backfilled hash
+      // Fallback scan strictly for legacy licenses that don't have licenseKeyHash yet
       if (!license) {
-        const allLicenses = await db.query.productLicenses.findMany();
-        for (const candidate of allLicenses) {
+        const legacyLicenses = await db.query.productLicenses.findMany({
+          where: isNull(productLicenses.licenseKeyHash),
+          limit: 500,
+        });
+        for (const candidate of legacyLicenses) {
           const h = await sha256Hex(candidate.licenseKey);
           if (h === normalizedHash) {
             await db

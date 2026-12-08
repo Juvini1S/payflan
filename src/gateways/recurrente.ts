@@ -241,14 +241,52 @@ export const recurrenteGateway: PaymentGatewayAdapter = {
     headers: Headers,
     ctx: GatewayRuntimeContext,
   ): Promise<NormalizedWebhookEvent> {
-    const secret = ctx.webhookSecret || ctx.credentials.webhookSecret;
-    const providedSig =
-      headers.get("x-recurrente-signature") || headers.get("svix-signature");
+    const secret = (ctx.webhookSecret || ctx.credentials.webhookSecret || "").trim();
+    const svixId = headers.get("svix-id")?.trim();
+    const svixTimestamp = headers.get("svix-timestamp")?.trim();
+    const svixSignature = headers.get("svix-signature")?.trim();
+    const legacySig = headers.get("x-recurrente-signature")?.trim();
 
-    if (secret && providedSig && !headers.get("svix-id")) {
-      const expected = await hmacSha256Hex(rawBody, secret);
-      if (!timingSafeEqualHex(providedSig, expected)) {
-        throw new Error("Invalid Recurrente webhook signature.");
+    if (secret) {
+      if (svixId && svixTimestamp && svixSignature) {
+        const tsSec = Number(svixTimestamp);
+        if (
+          !Number.isFinite(tsSec) ||
+          Math.abs(Math.floor(Date.now() / 1000) - tsSec) > 300
+        ) {
+          throw new Error("Expired Recurrente Svix webhook timestamp.");
+        }
+        const rawKeyB64 = secret.startsWith("whsec_") ? secret.slice(6) : secret;
+        const keyBytes = Uint8Array.from(atob(rawKeyB64), (c) => c.charCodeAt(0));
+        const cryptoKey = await crypto.subtle.importKey(
+          "raw",
+          keyBytes,
+          { name: "HMAC", hash: "SHA-256" },
+          false,
+          ["sign"],
+        );
+        const signedBytes = new TextEncoder().encode(
+          `${svixId}.${svixTimestamp}.${rawBody}`,
+        );
+        const sigBuf = await crypto.subtle.sign("HMAC", cryptoKey, signedBytes);
+        const expectedB64 = btoa(String.fromCharCode(...new Uint8Array(sigBuf)));
+        const candidates = svixSignature
+          .split(/\s+/)
+          .map((entry) => entry.split(",")[1])
+          .filter((v): v is string => Boolean(v));
+        const matched = candidates.some((cand) =>
+          timingSafeEqualHex(cand, expectedB64),
+        );
+        if (!matched) {
+          throw new Error("Invalid Recurrente Svix webhook signature.");
+        }
+      } else if (legacySig) {
+        const expected = await hmacSha256Hex(rawBody, secret);
+        if (!timingSafeEqualHex(legacySig, expected)) {
+          throw new Error("Invalid Recurrente webhook signature.");
+        }
+      } else {
+        throw new Error("Missing Recurrente webhook signature header.");
       }
     }
 
@@ -268,6 +306,19 @@ export const recurrenteGateway: PaymentGatewayAdapter = {
       eventType === "payment_intent.succeeded" ||
       eventType === "checkout.completed"
     ) {
+      // If no webhookSecret is configured, verify checkout status server-to-server via Recurrente API
+      if (!secret) {
+        const checkoutId = payload.checkout?.id;
+        if (!checkoutId) {
+          throw new Error(
+            "Recurrente webhook secret is required to verify this event.",
+          );
+        }
+        const verified = await verifyRecurrenteCheckout(checkoutId, ctx);
+        if (!verified.paid) {
+          throw new Error("Unverified Recurrente checkout payment rejected.");
+        }
+      }
       return {
         type: "payment.succeeded",
         provider: "recurrente",

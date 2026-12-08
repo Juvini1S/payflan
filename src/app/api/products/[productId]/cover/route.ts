@@ -3,6 +3,12 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { products, stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import {
+  getClientIp,
+  isSafeResourceId,
+  logSecurityEvent,
+  validateImageUpload,
+} from "@/lib/security";
 import { getStorage } from "@/lib/storage";
 
 const ALLOWED_MIME: Record<string, string> = {
@@ -33,6 +39,9 @@ export async function GET(
   context: { params: Promise<{ productId: string }> },
 ) {
   const { productId } = await context.params;
+  if (!isSafeResourceId(productId)) {
+    return NextResponse.json({ error: "Invalid product ID." }, { status: 400 });
+  }
   const storage = await getStorage();
 
   for (const [mime, ext] of Object.entries(ALLOWED_MIME)) {
@@ -95,6 +104,21 @@ export async function POST(
       );
     }
 
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const imageCheck = validateImageUpload(bytes, file.type);
+    if (!imageCheck.valid) {
+      logSecurityEvent({
+        event: "upload_rejected",
+        ip: getClientIp(request),
+        path: `/api/products/${owned.product.id}/cover`,
+        detail: imageCheck.reason,
+      });
+      return NextResponse.json(
+        { error: imageCheck.reason || "Archivo de imagen inválido." },
+        { status: 400 },
+      );
+    }
+
     const storage = await getStorage();
     for (const oldExt of Object.values(ALLOWED_MIME)) {
       if (oldExt !== ext) {
@@ -102,11 +126,9 @@ export async function POST(
       }
     }
 
-    await storage.put(
-      `covers/${owned.product.id}.${ext}`,
-      await file.arrayBuffer(),
-      { contentType: file.type },
-    );
+    await storage.put(`covers/${owned.product.id}.${ext}`, bytes, {
+      contentType: file.type,
+    });
 
     const coverUrl = `/api/products/${owned.product.id}/cover?v=${Date.now()}`;
     await owned.db

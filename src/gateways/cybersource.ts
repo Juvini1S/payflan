@@ -161,11 +161,12 @@ export const cyberSourceGateway: PaymentGatewayAdapter = {
     }
 
     const secretKey = ctx.credentials.secretKey?.trim();
-    if (secretKey && fields.signature) {
-      const valid = await verifyCyberSourceSignature(fields, secretKey);
-      if (!valid) {
-        throw new Error("Invalid CyberSource Secure Acceptance signature.");
-      }
+    if (!secretKey || !fields.signature) {
+      throw new Error("Missing CyberSource Secure Acceptance signature.");
+    }
+    const valid = await verifyCyberSourceSignature(fields, secretKey);
+    if (!valid) {
+      throw new Error("Invalid CyberSource Secure Acceptance signature.");
     }
 
     const decision = (fields.decision || "").toUpperCase();

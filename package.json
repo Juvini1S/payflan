@@ -24,15 +24,17 @@
     "@libsql/client": "^0.18.0",
     "@opennextjs/cloudflare": "^1.19.9",
     "bcryptjs": "^3.0.3",
-    "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.2",
     "jose": "^6.2.4",
-    "lucide-react": "^0.511.0",
     "next": "^16.4.5",
+    "paymug-app": "file:../paymug-main",
     "react": "^19.1.7",
     "react-dom": "^19.1.7",
     "server-only": "^0.0.1",
     "zod": "^4.4.3"
+  },
+  "overrides": {
+    "terser": "^5.51.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

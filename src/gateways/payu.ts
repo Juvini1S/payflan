@@ -155,19 +155,20 @@ export const payuGateway: PaymentGatewayAdapter = {
       : Object.fromEntries(new URLSearchParams(rawBody).entries());
 
     const apiKey = ctx.credentials.apiKey?.trim();
-    if (apiKey && fields.sign) {
-      const ok = await verifyPayUConfirmationSignature({
-        apiKey,
-        merchantId: fields.merchant_id || ctx.credentials.merchantId || "",
-        referenceSale: fields.reference_sale || "",
-        value: fields.value || "0",
-        currency: fields.currency || "USD",
-        statePol: fields.state_pol || "",
-        providedSign: fields.sign,
-      });
-      if (!ok) {
-        throw new Error("Invalid PayU confirmation signature.");
-      }
+    if (!apiKey || !fields.sign) {
+      throw new Error("Missing PayU confirmation signature.");
+    }
+    const ok = await verifyPayUConfirmationSignature({
+      apiKey,
+      merchantId: fields.merchant_id || ctx.credentials.merchantId || "",
+      referenceSale: fields.reference_sale || "",
+      value: fields.value || "0",
+      currency: fields.currency || "USD",
+      statePol: fields.state_pol || "",
+      providedSign: fields.sign,
+    });
+    if (!ok) {
+      throw new Error("Invalid PayU confirmation signature.");
     }
 
     const statePol = String(fields.state_pol || "");

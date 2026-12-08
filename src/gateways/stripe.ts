@@ -207,16 +207,17 @@ export const stripeGateway: PaymentGatewayAdapter = {
     headers: Headers,
     ctx: GatewayRuntimeContext,
   ): Promise<NormalizedWebhookEvent> {
-    const secret = ctx.webhookSecret || ctx.credentials.webhookSecret;
-    if (secret) {
-      const ok = await verifyStripeSignature(
-        rawBody,
-        headers.get("stripe-signature"),
-        secret,
-      );
-      if (!ok) {
-        throw new Error("Invalid Stripe webhook signature.");
-      }
+    const secret = (ctx.webhookSecret || ctx.credentials.webhookSecret || "").trim();
+    if (!secret) {
+      throw new Error("Stripe webhook secret is not configured.");
+    }
+    const ok = await verifyStripeSignature(
+      rawBody,
+      headers.get("stripe-signature"),
+      secret,
+    );
+    if (!ok) {
+      throw new Error("Invalid Stripe webhook signature.");
     }
 
     const event = JSON.parse(rawBody) as {

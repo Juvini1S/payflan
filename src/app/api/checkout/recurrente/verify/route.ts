@@ -22,6 +22,12 @@ export async function POST(request: Request) {
     if (!order) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
+    if (order.gatewayProvider !== "recurrente") {
+      return NextResponse.json(
+        { error: "Order is not a Recurrente checkout." },
+        { status: 400 },
+      );
+    }
 
     if (order.status === "paid") {
       return NextResponse.json({

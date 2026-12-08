@@ -175,16 +175,17 @@ export const dlocalGateway: PaymentGatewayAdapter = {
     const secretKey = ctx.credentials.secretKey?.trim() || "";
     const authHeader = headers.get("authorization");
 
-    if (authHeader && apiKey && secretKey) {
-      const ok = await verifyDlocalWebhookSignature({
-        authorizationHeader: authHeader,
-        apiKey,
-        secretKey,
-        rawBody,
-      });
-      if (!ok) {
-        throw new Error("Invalid dLocal Go webhook signature.");
-      }
+    if (!authHeader || !apiKey || !secretKey) {
+      throw new Error("Missing dLocal Go webhook signature.");
+    }
+    const ok = await verifyDlocalWebhookSignature({
+      authorizationHeader: authHeader,
+      apiKey,
+      secretKey,
+      rawBody,
+    });
+    if (!ok) {
+      throw new Error("Invalid dLocal Go webhook signature.");
     }
 
     const payload = JSON.parse(rawBody) as {
