@@ -10,14 +10,13 @@ import { BrandLogo } from "./BrandLogo";
 export function LoginForm(props: { allowRegistration?: boolean }) {
   const allowRegistration = props.allowRegistration ?? true;
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "register" | "forgot">(
-    allowRegistration ? "login" : "login",
-  );
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [name, setName] = useState("");
   const [storeName, setStoreName] = useState("");
   const [currency, setCurrency] = useState("GTQ");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
@@ -65,7 +64,7 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        throw new Error(data.error || "Authentication failed");
+        throw new Error(data.error || "Credenciales inválidas.");
       }
       router.push("/dashboard");
       router.refresh();
@@ -77,188 +76,420 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#fafafa] p-6">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(9,9,11,0.05)]">
-        <div className="flex items-center justify-between">
-          <Link href="/">
-            <BrandLogo size="sm" />
+    <div className="grid min-h-screen bg-[#fafafa] lg:grid-cols-12">
+      {/* LEFT SHOWCASE PANEL (Desktop) */}
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#18181b] p-10 text-zinc-100 lg:col-span-5 lg:flex xl:p-14">
+        {/* Ambient jade glow + subtle architectural grid */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(600px circle at 15% 18%, rgba(16, 185, 129, 0.22), transparent 60%), radial-gradient(500px circle at 88% 85%, rgba(5, 150, 105, 0.14), transparent 60%)",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.06]"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)",
+            backgroundSize: "36px 36px",
+          }}
+        />
+
+        {/* Top Brand */}
+        <div className="relative z-10 flex items-center justify-between">
+          <Link href="/" className="inline-flex items-center gap-2.5">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-800/90 text-emerald-400 ring-1 ring-emerald-400/30">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 2L3 7l9 5 9-5-9-5z" />
+                <path d="M3 17l9 5 9-5" />
+                <path d="M3 12l9 5 9-5" />
+              </svg>
+            </span>
+            <span className="text-lg font-extrabold tracking-tight text-white">
+              Payments
+            </span>
           </Link>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            Self-hosted · PCI-free
+          </span>
+        </div>
+
+        {/* Center Pitch & Highlights */}
+        <div className="relative z-10 my-auto py-10">
+          <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-white xl:text-[34px]">
+            Cobra directo con tu propia infraestructura.
+          </h2>
+          <p className="mt-3.5 max-w-md text-sm leading-6 text-zinc-400">
+            Administra tus productos digitales, licencias, suscripciones y
+            pasarelas desde un solo panel, sin comisiones intermedias.
+          </p>
+
+          <div className="mt-8 space-y-4">
+            <div className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xs">
+              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/20">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="5" width="20" height="14" rx="2" />
+                  <line x1="2" y1="10" x2="22" y2="10" />
+                </svg>
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-white">
+                  14 pasarelas locales y globales
+                </p>
+                <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+                  Recurrente GT, PayPal, Stripe, Mercado Pago, transferencias
+                  bancarias y conversión GTQ / USD automática.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xs">
+              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/20">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
+                </svg>
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-white">
+                  Licencias, descargas y webhooks HMAC
+                </p>
+                <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+                  Emisión inmediata tras cada pago, portal de clientes y alertas
+                  nativas a Telegram.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xs">
+              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/20">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-white">
+                  Seguridad blindada de fábrica
+                </p>
+                <p className="mt-0.5 text-xs leading-5 text-zinc-400">
+                  Credenciales cifradas AES-256-GCM, protección CSRF, rate limit
+                  y verificación estricta de firmas.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Trust Strip */}
+        <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-5 text-[11px] text-zinc-500">
+          <span>AES-256-GCM · HttpOnly JWT · CSRF</span>
+          <span>Docker &amp; Cloudflare</span>
+        </div>
+      </aside>
+
+      {/* RIGHT AUTH PANEL */}
+      <main className="flex flex-col justify-between px-5 py-6 sm:px-10 lg:col-span-7 lg:px-14 lg:py-10">
+        {/* Top Utility Bar */}
+        <div className="mx-auto flex w-full max-w-md items-center justify-between lg:max-w-none">
           <div className="flex items-center gap-3">
+            <Link href="/" className="lg:hidden">
+              <BrandLogo size="sm" />
+            </Link>
             <Link
               href="/"
-              className="text-xs font-medium text-slate-400 hover:text-slate-600"
+              className="hidden items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900 lg:inline-flex"
             >
-              ← Inicio
+              <span>←</span>
+              <span>Volver a la tienda</span>
+            </Link>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/portal"
+              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+            >
+              Portal de Clientes
             </Link>
             <ThemeToggle variant="icon" />
           </div>
         </div>
-        <h1 className="mt-5 text-2xl font-bold tracking-tight text-slate-900">
-          {mode === "register"
-            ? "Crear cuenta y tienda"
-            : mode === "forgot"
-              ? "Restablecer contraseña"
-              : "Iniciar sesión"}
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {mode === "register"
-            ? "Configura tu primera tienda en GTQ o USD."
-            : mode === "forgot"
-              ? "Te enviaremos un enlace válido por 30 minutos a tu correo."
-              : "Accede a tu panel de administración."}
-        </p>
 
-        {allowRegistration && (
-          <div className="mt-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-medium">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("login");
-                setError("");
-                setNotice("");
-              }}
-              className={`rounded-lg py-2 ${mode === "login" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"}`}
-            >
-              Entrar
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("register");
-                setError("");
-                setNotice("");
-              }}
-              className={`rounded-lg py-2 ${mode === "register" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"}`}
-            >
-              Registrarse
-            </button>
-          </div>
-        )}
+        {/* Form Card */}
+        <div className="mx-auto my-auto w-full max-w-[420px] py-8">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-7 shadow-[0_12px_36px_rgba(9,9,11,0.06)] sm:p-8">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {mode === "register"
+                  ? "Configuración inicial"
+                  : mode === "forgot"
+                    ? "Recuperación segura"
+                    : "Panel de comercio"}
+              </span>
+              <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">
+                {mode === "register"
+                  ? "Crear cuenta y tienda"
+                  : mode === "forgot"
+                    ? "Restablecer contraseña"
+                    : "Bienvenido de vuelta"}
+              </h1>
+              <p className="mt-1.5 text-sm text-slate-500">
+                {mode === "register"
+                  ? "Configura tu cuenta de administrador y tu primera tienda en segundos."
+                  : mode === "forgot"
+                    ? "Te enviaremos un enlace de un solo uso válido por 30 minutos."
+                    : "Inicia sesión para gestionar ventas, licencias y pasarelas."}
+              </p>
+            </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          {mode === "register" && (
-            <>
-              <div>
-                <label className="block text-sm font-medium text-slate-700">
-                  Tu nombre
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white px-3.5 py-2.5 text-sm"
-                  placeholder="Tu nombre"
-                />
+            {allowRegistration && mode !== "forgot" && (
+              <div className="mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("login");
+                    setError("");
+                    setNotice("");
+                  }}
+                  className={`rounded-lg py-2 transition ${
+                    mode === "login"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-900"
+                  }`}
+                >
+                  Entrar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("register");
+                    setError("");
+                    setNotice("");
+                  }}
+                  className={`rounded-lg py-2 transition ${
+                    mode === "register"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-900"
+                  }`}
+                >
+                  Registrarse
+                </button>
               </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-2">
-                  <label className="block text-sm font-medium text-slate-700">
-                    Nombre de la tienda
-                  </label>
-                  <input
-                    type="text"
-                    value={storeName}
-                    onChange={(e) => setStoreName(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white px-3.5 py-2.5 text-sm"
-                    placeholder="Mi Tienda GT"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700">
-                    Moneda
-                  </label>
-                  <div className="mt-1">
-                    <CustomSelect
-                      ariaLabel="Moneda"
-                      value={currency}
-                      onChange={setCurrency}
-                      options={[
-                        { value: "GTQ", label: "GTQ" },
-                        { value: "USD", label: "USD" },
-                        { value: "MXN", label: "MXN" },
-                        { value: "EUR", label: "EUR" },
-                      ]}
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              {mode === "register" && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                      Tu nombre
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                      placeholder="Ej. Andrea López"
                     />
                   </div>
-                </div>
-              </div>
-            </>
-          )}
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="col-span-2">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                        Nombre de la tienda
+                      </label>
+                      <input
+                        type="text"
+                        value={storeName}
+                        onChange={(e) => setStoreName(e.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                        placeholder="Mi Tienda Digital"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                        Moneda
+                      </label>
+                      <div className="mt-1.5">
+                        <CustomSelect
+                          ariaLabel="Moneda"
+                          value={currency}
+                          onChange={setCurrency}
+                          options={[
+                            { value: "GTQ", label: "GTQ" },
+                            { value: "USD", label: "USD" },
+                            { value: "MXN", label: "MXN" },
+                            { value: "EUR", label: "EUR" },
+                          ]}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700">
-              Correo electrónico
-            </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white px-3.5 py-2.5 text-sm"
-              placeholder="hola@ejemplo.com"
-            />
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Correo electrónico
+                </label>
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                  placeholder="tu@correo.com"
+                />
+              </div>
+
+              {mode !== "forgot" && (
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                      Contraseña
+                    </label>
+                    {mode === "login" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode("forgot");
+                          setError("");
+                          setNotice("");
+                        }}
+                        className="text-xs font-semibold text-teal-700 hover:underline"
+                      >
+                        ¿Olvidaste tu contraseña?
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative mt-1.5">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={8}
+                      autoComplete={
+                        mode === "register" ? "new-password" : "current-password"
+                      }
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 py-2.5 pl-3.5 pr-11 text-sm"
+                      placeholder="Mínimo 8 caracteres"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={
+                        showPassword
+                          ? "Ocultar contraseña"
+                          : "Mostrar contraseña"
+                      }
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:text-slate-700"
+                    >
+                      {showPassword ? (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                          <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                          <line x1="1" y1="1" x2="23" y2="23" />
+                        </svg>
+                      ) : (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {notice && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium leading-5 text-emerald-800">
+                  {notice}
+                </div>
+              )}
+
+              {error && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium leading-5 text-red-700">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-primary flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition disabled:opacity-60"
+              >
+                {loading && (
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                )}
+                <span>
+                  {loading
+                    ? "Procesando..."
+                    : mode === "register"
+                      ? "Crear cuenta y tienda"
+                      : mode === "forgot"
+                        ? "Enviar enlace de recuperación"
+                        : "Iniciar sesión"}
+                </span>
+              </button>
+
+              {mode === "forgot" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("login");
+                    setError("");
+                    setNotice("");
+                  }}
+                  className="w-full py-1 text-center text-xs font-medium text-slate-500 hover:text-slate-900 hover:underline"
+                >
+                  ← Volver a iniciar sesión
+                </button>
+              )}
+            </form>
           </div>
 
-          {mode !== "forgot" && (
-            <div>
-              <div className="flex items-center justify-between">
-                <label className="block text-sm font-medium text-slate-700">
-                  Contraseña
-                </label>
-                {mode === "login" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode("forgot");
-                      setError("");
-                      setNotice("");
-                    }}
-                    className="text-xs font-semibold text-teal-700 hover:underline"
-                  >
-                    ¿Olvidaste tu contraseña?
-                  </button>
-                )}
-              </div>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/40 focus:bg-white px-3.5 py-2.5 text-sm"
-                placeholder="Mínimo 8 caracteres"
-              />
-            </div>
-          )}
+          <p className="mt-5 text-center text-xs text-slate-500">
+            ¿Buscas una compra o licencia?{" "}
+            <Link
+              href="/portal"
+              className="font-semibold text-teal-700 hover:underline"
+            >
+              Entra al Portal de Clientes →
+            </Link>
+          </p>
+        </div>
 
-          {notice && (
-            <div className="rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
-              {notice}
-            </div>
-          )}
-
-          {error && (
-            <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-              {error}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-primary w-full rounded-lg py-2.5 text-sm font-medium transition disabled:opacity-60"
-          >
-            {loading
-              ? "Procesando..."
-              : mode === "register"
-                ? "Crear cuenta"
-                : mode === "forgot"
-                  ? "Enviar enlace de recuperación"
-                  : "Iniciar sesión"}
-          </button>
-        </form>
-      </div>
+        {/* Bottom Legal */}
+        <div className="mx-auto flex w-full max-w-md items-center justify-center gap-4 text-[11px] text-slate-400 lg:max-w-none">
+          <Link href="/terms" className="hover:text-slate-700 hover:underline">
+            Términos
+          </Link>
+          <span>·</span>
+          <Link href="/privacy" className="hover:text-slate-700 hover:underline">
+            Privacidad
+          </Link>
+          <span>·</span>
+          <Link href="/refunds" className="hover:text-slate-700 hover:underline">
+            Reembolsos
+          </Link>
+        </div>
+      </main>
     </div>
   );
 }

@@ -38,11 +38,12 @@ export function StorefrontView(props: {
   products: StorefrontProduct[];
   enabledGatewayNames: string[];
   explicitStoreSlug?: string;
+  isOwner?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
 
-  const brandColor = props.store.primaryColor || "#0f766e";
+  const brandColor = props.store.primaryColor || "#059669";
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -80,7 +81,7 @@ export function StorefrontView(props: {
     <div className="flex min-h-screen flex-col bg-[#fafafa] text-slate-900">
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5 sm:px-6">
           <Link
             href={
               props.explicitStoreSlug
@@ -99,89 +100,128 @@ export function StorefrontView(props: {
               <span
                 className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-sm font-extrabold text-white shadow-xs"
                 style={{
-                  background: `linear-gradient(135deg, ${brandColor}, #0284c7)`,
+                  background: `linear-gradient(135deg, ${brandColor} 0%, #18181b 100%)`,
                 }}
               >
                 {props.store.name.slice(0, 1).toUpperCase()}
               </span>
             )}
-            <span className="text-base font-bold tracking-tight text-slate-900">
-              {props.store.name}
-            </span>
+            <div className="leading-tight">
+              <span className="block text-base font-extrabold tracking-tight text-slate-900">
+                {props.store.name}
+              </span>
+              <span className="hidden text-[11px] font-medium text-slate-400 sm:block">
+                Tienda oficial
+              </span>
+            </div>
           </Link>
 
-          <nav className="flex items-center gap-2 sm:gap-3">
+          <nav className="flex items-center gap-2 sm:gap-2.5">
             <Link
               href="/portal"
-              className="rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-teal-50/70 hover:text-teal-900 sm:text-sm"
+              className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 sm:text-sm"
             >
               Mis compras
             </Link>
-            <a
-              href="/dashboard"
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50/40 hover:text-teal-900 sm:text-sm"
-            >
-              Admin
-            </a>
+            {props.isOwner && (
+              <Link
+                href={`/dashboard?store=${encodeURIComponent(props.store.id)}`}
+                className="btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm"
+              >
+                Dashboard
+              </Link>
+            )}
             <ThemeToggle variant="icon" />
           </nav>
         </div>
       </header>
 
-      {/* Store Hero */}
-      <section className="border-b border-slate-200/80 bg-gradient-to-b from-emerald-50/40 via-white to-white">
+      {/* Store Hero Presentation */}
+      <section className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-emerald-50/40 via-white to-white">
         <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 lg:py-16">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3.5 py-1 text-xs font-semibold text-teal-800 shadow-2xs ring-1 ring-teal-200/80">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              <span>Tienda oficial · Entrega digital inmediata</span>
+          <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
+            <div className="max-w-3xl">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/80 bg-emerald-50 px-3.5 py-1 text-xs font-semibold text-emerald-800">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                <span>Tienda oficial · Entrega digital inmediata</span>
+              </div>
+
+              <div className="mt-5 flex items-center gap-4">
+                {props.store.logoUrl && (
+                  <img
+                    src={props.store.logoUrl}
+                    alt={props.store.name}
+                    className="hidden h-14 w-14 shrink-0 rounded-2xl border border-slate-200/80 object-cover shadow-sm sm:block"
+                  />
+                )}
+                <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-5xl">
+                  {props.store.name}
+                </h1>
+              </div>
+
+              {props.store.description ? (
+                <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
+                  {props.store.description}
+                </p>
+              ) : (
+                <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600">
+                  Explora nuestros planes y productos digitales con entrega
+                  automática y pagos 100% procesados por pasarelas certificadas.
+                </p>
+              )}
+
+              {/* Trust Highlights */}
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-teal-600">✓</span>
+                  Activación y entrega al instante
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-teal-600">✓</span>
+                  Checkout seguro PCI-free
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-teal-600">✓</span>
+                  Portal de compras y licencias 24/7
+                </span>
+              </div>
             </div>
-            <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-              {props.store.name}
-            </h1>
-            {props.store.description && (
-              <p className="mt-3 text-base leading-7 text-slate-600 sm:text-lg">
-                {props.store.description}
-              </p>
+
+            {props.enabledGatewayNames.length > 0 && (
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] lg:max-w-xs">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Métodos de pago aceptados
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {props.enabledGatewayNames.map((name) => (
+                    <span
+                      key={name}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700"
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
-
-          {props.enabledGatewayNames.length > 0 && (
-            <div className="mt-6 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <span className="font-semibold text-slate-700">
-                Métodos de pago aceptados:
-              </span>
-              {props.enabledGatewayNames.map((name) => (
-                <span
-                  key={name}
-                  className="rounded-full border border-teal-200/60 bg-white/90 px-2.5 py-1 font-medium text-slate-700"
-                >
-                  {name}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
       </section>
 
       {/* Catalog Controls + Product Grid */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-6 lg:py-12">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           {/* Category Pills */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setSelectedCategory("all")}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 selectedCategory === "all"
-                  ? "text-white shadow-xs"
-                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  ? "btn-primary"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               }`}
-              style={
-                selectedCategory === "all"
-                  ? { backgroundColor: brandColor }
-                  : undefined
-              }
             >
               Todos ({props.products.length})
             </button>
@@ -190,16 +230,11 @@ export function StorefrontView(props: {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
                   selectedCategory === cat
-                    ? "text-white shadow-xs"
-                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    ? "btn-primary"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                 }`}
-                style={
-                  selectedCategory === cat
-                    ? { backgroundColor: brandColor }
-                    : undefined
-                }
               >
                 {cat}
               </button>
@@ -208,30 +243,54 @@ export function StorefrontView(props: {
 
           {/* Search */}
           {props.products.length > 0 && (
-            <div className="w-full sm:w-64">
+            <div className="relative w-full sm:w-72">
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar productos..."
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-slate-400"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-8 text-sm"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-xs text-slate-400 hover:text-slate-700"
+                >
+                  ✕
+                </button>
+              )}
             </div>
           )}
         </div>
 
         {filteredProducts.length === 0 ? (
-          <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-12 text-center">
-            <p className="text-base font-semibold text-slate-800">
+          <div className="mt-10 rounded-2xl border border-slate-200/80 bg-white p-12 text-center shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <p className="text-base font-bold text-slate-800">
               {props.products.length === 0
                 ? "Esta tienda todavía no tiene productos publicados."
                 : "No se encontraron productos con ese filtro."}
             </p>
-            {props.products.length === 0 && (
+            {props.products.length === 0 && props.isOwner && (
               <Link
-                href="/dashboard"
-                className="mt-4 inline-flex rounded-xl px-4 py-2.5 text-sm font-semibold text-white"
-                style={{ backgroundColor: brandColor }}
+                href={`/dashboard?store=${encodeURIComponent(props.store.id)}`}
+                className="btn-primary mt-4 inline-flex rounded-xl px-4 py-2.5 text-sm font-semibold transition"
               >
                 Crear mi primer producto en el Dashboard
               </Link>
@@ -255,7 +314,7 @@ export function StorefrontView(props: {
                 <Link
                   key={product.id}
                   href={`/buy/${product.slug}${storeQuery}`}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-teal-300/80 hover:shadow-lg"
                 >
                   {/* Card Cover */}
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
@@ -269,7 +328,7 @@ export function StorefrontView(props: {
                       <div
                         className="flex h-full w-full flex-col justify-between p-5 text-white"
                         style={{
-                          background: `linear-gradient(135deg, ${brandColor} 0%, #0284c7 100%)`,
+                          background: `linear-gradient(135deg, ${brandColor} 0%, #18181b 100%)`,
                         }}
                       >
                         <span className="w-fit rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold capitalize backdrop-blur-xs">
@@ -281,7 +340,7 @@ export function StorefrontView(props: {
                       </div>
                     )}
                     {product.pricingModel === "subscription" && (
-                      <span className="absolute right-3 top-3 rounded-full bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
+                      <span className="absolute right-3 top-3 rounded-full bg-zinc-900/80 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-white/15 backdrop-blur-xs">
                         Suscripción
                       </span>
                     )}
@@ -289,11 +348,9 @@ export function StorefrontView(props: {
 
                   {/* Card Body */}
                   <div className="flex flex-1 flex-col p-5">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="text-base font-bold text-slate-950 group-hover:text-teal-700">
-                        {product.name}
-                      </h2>
-                    </div>
+                    <h2 className="text-base font-bold tracking-tight text-slate-950 transition group-hover:text-teal-700">
+                      {product.name}
+                    </h2>
 
                     <p className="mt-2 line-clamp-2 flex-1 text-sm leading-6 text-slate-600">
                       {product.description ||
@@ -319,7 +376,7 @@ export function StorefrontView(props: {
                     </div>
 
                     <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                      <div>
+                      <div className="tabular-nums">
                         {product.variantCount > 0 && (
                           <p className="text-[11px] font-medium text-slate-400">
                             Desde
@@ -336,10 +393,7 @@ export function StorefrontView(props: {
                           )}
                         </p>
                       </div>
-                      <span
-                        className="rounded-xl px-3.5 py-2 text-xs font-semibold text-white transition group-hover:opacity-90"
-                        style={{ backgroundColor: brandColor }}
-                      >
+                      <span className="btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold transition">
                         Ver producto →
                       </span>
                     </div>
@@ -352,10 +406,11 @@ export function StorefrontView(props: {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white">
+      <footer className="border-t border-slate-200/80 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-6 text-xs text-slate-500 sm:flex-row sm:px-6">
           <p>
-            © {new Date().getFullYear()} {props.store.name}. Pagos procesados de forma segura (PCI-free).
+            © {new Date().getFullYear()} {props.store.name}. Pagos procesados de
+            forma segura (PCI-free).
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4">
             {props.store.supportEmail && (
@@ -377,6 +432,12 @@ export function StorefrontView(props: {
             </Link>
             <Link href="/privacy" className="hover:text-slate-800 hover:underline">
               Privacidad
+            </Link>
+            <Link
+              href={props.isOwner ? "/dashboard" : "/login"}
+              className="text-slate-400 hover:text-slate-700 hover:underline"
+            >
+              {props.isOwner ? "Dashboard" : "Acceso comercio"}
             </Link>
           </div>
         </div>

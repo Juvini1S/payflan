@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { stores } from "@/db/schema";
+import { requireSession } from "@/lib/auth";
 import { loadStorefrontData } from "@/lib/storefront.service";
 import { StorefrontView } from "@/components/StorefrontView";
 
@@ -17,13 +18,17 @@ export default async function StoreBySlugPage(props: {
   });
   if (!store) notFound();
 
-  const data = await loadStorefrontData(store);
+  const [data, auth] = await Promise.all([
+    loadStorefrontData(store),
+    requireSession().catch(() => null),
+  ]);
   return (
     <StorefrontView
       store={data.store}
       products={data.products}
       enabledGatewayNames={data.enabledGatewayNames}
       explicitStoreSlug={store.slug}
+      isOwner={Boolean(auth && auth.user.id === store.ownerId)}
     />
   );
 }

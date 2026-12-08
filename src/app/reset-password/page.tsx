@@ -4,12 +4,14 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token") || "";
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -46,13 +48,13 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <div className="space-y-4">
-        <p className="text-sm text-red-700">
+      <div className="mt-5 space-y-4">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-xs font-medium text-red-700">
           El enlace de recuperación es inválido o está incompleto.
-        </p>
+        </div>
         <Link
           href="/login"
-          className="inline-block rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white"
+          className="btn-primary block w-full rounded-xl py-2.5 text-center text-sm font-semibold transition"
         >
           Volver a iniciar sesión
         </Link>
@@ -62,13 +64,13 @@ function ResetPasswordForm() {
 
   if (done) {
     return (
-      <div className="space-y-4">
-        <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
+      <div className="mt-5 space-y-4">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
           ¡Listo! Tu contraseña se actualizó correctamente.
         </div>
         <Link
           href="/login"
-          className="inline-block w-full rounded-xl bg-teal-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-teal-800"
+          className="btn-primary block w-full rounded-xl py-2.5 text-center text-sm font-semibold transition"
         >
           Iniciar sesión ahora
         </Link>
@@ -77,46 +79,61 @@ function ResetPasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+    <form onSubmit={handleSubmit} className="mt-6 space-y-4">
       <div>
-        <label className="block text-sm font-medium text-slate-700">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
           Nueva contraseña
         </label>
-        <input
-          type="password"
-          required
-          minLength={8}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Mínimo 8 caracteres"
-          className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-        />
+        <div className="relative mt-1.5">
+          <input
+            type={showPassword ? "text" : "password"}
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Mínimo 8 caracteres"
+            className="w-full rounded-xl border border-slate-200 py-2.5 pl-3.5 pr-11 text-sm"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:text-slate-700"
+          >
+            {showPassword ? "Ocultar" : "Ver"}
+          </button>
+        </div>
       </div>
       <div>
-        <label className="block text-sm font-medium text-slate-700">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
           Confirmar contraseña
         </label>
         <input
-          type="password"
+          type={showPassword ? "text" : "password"}
           required
           minLength={8}
+          autoComplete="new-password"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           placeholder="Repite tu contraseña"
-          className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+          className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
         />
       </div>
       {error && (
-        <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
           {error}
         </div>
       )}
       <button
         type="submit"
         disabled={loading}
-        className="btn-primary w-full rounded-lg py-2.5 text-sm font-medium transition disabled:opacity-60"
+        className="btn-primary flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition disabled:opacity-60"
       >
-        {loading ? "Guardando..." : "Guardar nueva contraseña"}
+        {loading && (
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+        )}
+        <span>{loading ? "Guardando..." : "Guardar nueva contraseña"}</span>
       </button>
     </form>
   );
@@ -124,25 +141,38 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#fafafa] p-6">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(9,9,11,0.05)]">
+    <div className="flex min-h-screen flex-col justify-between bg-[#fafafa] px-5 py-6 sm:px-10">
+      <div className="mx-auto flex w-full max-w-md items-center justify-between">
         <Link
           href="/login"
-          className="inline-flex items-center gap-2.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-2 text-xs font-medium text-slate-500 transition hover:text-slate-900"
         >
-          <BrandLogo size="sm" showText={false} />
-          <span>← Volver a iniciar sesión</span>
+          <span>←</span>
+          <span>Volver a iniciar sesión</span>
         </Link>
-        <h1 className="mt-5 text-2xl font-bold tracking-tight text-slate-900">
-          Elegir nueva contraseña
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Ingresa tu nueva contraseña para acceder a tu cuenta.
-        </p>
-        <Suspense fallback={<p className="mt-4 text-sm text-slate-500">Cargando...</p>}>
-          <ResetPasswordForm />
-        </Suspense>
+        <ThemeToggle variant="icon" />
       </div>
+
+      <div className="mx-auto my-auto w-full max-w-[420px] py-8">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-7 shadow-[0_12px_36px_rgba(9,9,11,0.06)] sm:p-8">
+          <BrandLogo size="sm" />
+          <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-slate-900">
+            Elegir nueva contraseña
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-500">
+            Ingresa tu nueva contraseña para volver a acceder a tu panel.
+          </p>
+          <Suspense
+            fallback={<p className="mt-4 text-sm text-slate-500">Cargando...</p>}
+          >
+            <ResetPasswordForm />
+          </Suspense>
+        </div>
+      </div>
+
+      <p className="text-center text-[11px] text-slate-400">
+        Enlace de un solo uso · Expiración automática en 30 minutos
+      </p>
     </div>
   );
 }
