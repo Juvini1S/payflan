@@ -373,13 +373,13 @@ export function CheckoutForm(props: {
     <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-12">
       {/* LEFT COLUMN — Product Showcase */}
       <section className="space-y-6 lg:col-span-7">
-        <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-slate-200 pb-4">
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 sm:flex-nowrap">
+          <h1 className="min-w-0 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-[26px]">
             {props.product.name}
           </h1>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2.5">
             {availableCurrencies.length > 1 && (
-              <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-xs font-semibold">
+              <div className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
                 {availableCurrencies.map((cur) => (
                   <button
                     key={cur}
@@ -390,9 +390,9 @@ export function CheckoutForm(props: {
                         void refreshPreview(appliedCoupon, variantId, extraSeats, cur);
                       }
                     }}
-                    className={`rounded-lg px-2.5 py-1 transition ${
+                    className={`rounded-md px-2 py-0.5 transition ${
                       selectedCurrency === cur
-                        ? "btn-primary transition text-white"
+                        ? "btn-primary text-white"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
@@ -401,12 +401,12 @@ export function CheckoutForm(props: {
                 ))}
               </div>
             )}
-            <div className="text-right">
-              <span className="text-3xl font-extrabold text-slate-950">
+            <div className="whitespace-nowrap text-right tabular-nums">
+              <span className="text-xl font-extrabold text-slate-950 sm:text-2xl">
                 {formatMoney(activeUnitCents, activeCurrency)}
               </span>
               {billingSuffix && (
-                <span className="ml-1 text-sm font-medium text-slate-500">
+                <span className="ml-0.5 text-xs font-medium text-slate-500 sm:text-sm">
                   {billingSuffix}
                 </span>
               )}
@@ -426,7 +426,7 @@ export function CheckoutForm(props: {
             <div
               className="relative flex aspect-[16/9] w-full flex-col justify-between overflow-hidden p-8 text-white"
               style={{
-                background: `linear-gradient(135deg, ${props.storeColor} 0%, #0f172a 100%)`,
+                background: `linear-gradient(135deg, ${props.storeColor} 0%, #18181b 100%)`,
               }}
             >
               <div className="flex items-center justify-between">
