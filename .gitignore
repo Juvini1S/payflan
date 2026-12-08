@@ -4,8 +4,13 @@ node_modules/
 .wrangler/
 .env
 .env.local
+.env.docker
+.env.production
 .env.*.local
 *.secret.*
+*.db
+*.db-wal
+*.db-shm
 data/
 Nueva carpeta/
 *.tsbuildinfo

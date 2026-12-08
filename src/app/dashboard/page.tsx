@@ -169,11 +169,7 @@ export default async function DashboardPage(props: {
 
   const hasQuetzalMailIntegration =
     String(enableQuetzalPresetsEnv || "").toLowerCase() === "true" ||
-    storeWebhooks.some(
-      (w) =>
-        w.active &&
-        /quetzalmail|licenses\.dennis\.gt/i.test(w.url),
-    );
+    storeWebhooks.some((w) => w.active && /quetzalmail/i.test(w.url));
 
   return (
     <DashboardWorkspace

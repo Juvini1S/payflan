@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { webhookDeliveries, webhookEndpoints } from "@/db/schema";
 import { decryptWithSecret, hmacSha256Hex } from "./crypto";
 import { requireEnv } from "./env";
+import { validateWebhookTargetUrl } from "./url-safety";
 
 export type OutboundWebhookEvent =
   | "order.paid"
@@ -77,7 +78,13 @@ export async function dispatchStoreWebhooks(
       let deliveredAt: string | null = null;
 
       try {
-        const res = await fetch(endpoint.url, {
+        const safe = validateWebhookTargetUrl(endpoint.url, {
+          allowHttp: process.env.NODE_ENV !== "production",
+        });
+        if (!safe.valid || !safe.normalizedUrl) {
+          throw new Error(safe.reason || "Blocked unsafe webhook target URL");
+        }
+        const res = await fetch(safe.normalizedUrl, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -167,7 +174,13 @@ export async function retryWebhookDelivery(
   let ok = false;
 
   try {
-    const res = await fetch(endpoint.url, {
+    const safe = validateWebhookTargetUrl(endpoint.url, {
+      allowHttp: process.env.NODE_ENV !== "production",
+    });
+    if (!safe.valid || !safe.normalizedUrl) {
+      throw new Error(safe.reason || "Blocked unsafe webhook target URL");
+    }
+    const res = await fetch(safe.normalizedUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

@@ -42,6 +42,7 @@ import {
 import { encodeS3Key, signS3Request } from "../src/lib/s3-r2";
 import { buildCsv, escapeCsvCell } from "../src/lib/csv";
 import { isLicenseDueForExpiryReminder } from "../src/lib/expiry-reminder";
+import { validateWebhookTargetUrl } from "../src/lib/url-safety";
 
 test("AES-256-GCM encrypts and decrypts gateway secrets safely", async () => {
   const secret = "super-secret-master-key-32-chars-min";
@@ -234,10 +235,10 @@ test("CyberSource Secure Acceptance signs and verifies HMAC-SHA256 Base64 hosted
       pricingModel: "one_time",
       amountCents: 9900,
       currency: "GTQ",
-      customerEmail: "buyer@dennis.gt",
-      successUrl: "https://pagos.dennis.gt/order/ord-cs-1",
-      cancelUrl: "https://pagos.dennis.gt/buy/licencia",
-      webhookUrl: "https://pagos.dennis.gt/api/webhooks/gateway/cybersource/store-gt",
+      customerEmail: "buyer@ejemplo.com",
+      successUrl: "https://pagos.ejemplo.com/order/ord-cs-1",
+      cancelUrl: "https://pagos.ejemplo.com/buy/licencia",
+      webhookUrl: "https://pagos.ejemplo.com/api/webhooks/gateway/cybersource/store-gt",
     },
     {
       mode: "sandbox",
@@ -310,9 +311,9 @@ test("PayU LatAm signs WebCheckout form and verifies trailing-zero confirmation 
       amountCents: 15000,
       currency: "USD",
       customerEmail: "buyer@latam.co",
-      successUrl: "https://pagos.dennis.gt/order/ord-payu-1",
-      cancelUrl: "https://pagos.dennis.gt/buy/pro",
-      webhookUrl: "https://pagos.dennis.gt/api/webhooks/gateway/payu/store-co",
+      successUrl: "https://pagos.ejemplo.com/order/ord-payu-1",
+      cancelUrl: "https://pagos.ejemplo.com/buy/pro",
+      webhookUrl: "https://pagos.ejemplo.com/api/webhooks/gateway/payu/store-co",
     },
     {
       mode: "sandbox",
@@ -556,6 +557,45 @@ test("License expiry reminder window triggers once per cycle within 7 days and r
   assert.equal(
     isLicenseDueForExpiryReminder({ status: "active", expiresAt: null }, now, 7)
       .due,
+    false,
+  );
+});
+
+test("Outbound webhook URL validator blocks SSRF targets (localhost, metadata, private IPs)", () => {
+  assert.equal(
+    validateWebhookTargetUrl("https://api.ejemplo.com/webhooks/payments").valid,
+    true,
+  );
+  assert.equal(
+    validateWebhookTargetUrl("http://api.ejemplo.com/webhooks").valid,
+    false,
+  );
+  assert.equal(
+    validateWebhookTargetUrl("http://127.0.0.1:8080/hook", { allowHttp: true }).valid,
+    false,
+  );
+  assert.equal(
+    validateWebhookTargetUrl("https://169.254.169.254/latest/meta-data").valid,
+    false,
+  );
+  assert.equal(
+    validateWebhookTargetUrl("https://10.0.0.5/internal").valid,
+    false,
+  );
+  assert.equal(
+    validateWebhookTargetUrl("https://192.168.1.10/hook").valid,
+    false,
+  );
+  assert.equal(
+    validateWebhookTargetUrl("https://localhost/hook").valid,
+    false,
+  );
+  assert.equal(
+    validateWebhookTargetUrl("https://[::1]/hook").valid,
+    false,
+  );
+  assert.equal(
+    validateWebhookTargetUrl("https://user:pass@api.ejemplo.com/hook").valid,
     false,
   );
 });

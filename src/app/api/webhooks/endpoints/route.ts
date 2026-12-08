@@ -6,6 +6,7 @@ import { stores, webhookDeliveries, webhookEndpoints } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { encryptWithSecret, generateToken } from "@/lib/crypto";
 import { requireEnv } from "@/lib/env";
+import { validateWebhookTargetUrl } from "@/lib/url-safety";
 
 const createWebhookSchema = z.object({
   storeId: z.string().min(1),
@@ -59,6 +60,16 @@ export async function POST(request: Request) {
 
   try {
     const body = createWebhookSchema.parse(await request.json());
+    const urlCheck = validateWebhookTargetUrl(body.url, {
+      allowHttp: process.env.NODE_ENV !== "production",
+    });
+    if (!urlCheck.valid || !urlCheck.normalizedUrl) {
+      return NextResponse.json(
+        { error: urlCheck.reason || "Invalid webhook URL." },
+        { status: 400 },
+      );
+    }
+
     const db = await getDb();
     const store = await db.query.stores.findFirst({
       where: and(eq(stores.id, body.storeId), eq(stores.ownerId, auth.user.id)),
@@ -76,7 +87,7 @@ export async function POST(request: Request) {
     await db.insert(webhookEndpoints).values({
       id,
       storeId: store.id,
-      url: body.url.trim(),
+      url: urlCheck.normalizedUrl,
       secretEncrypted,
       eventsJson: JSON.stringify(body.events),
       active: true,
@@ -87,7 +98,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         id,
-        url: body.url.trim(),
+        url: urlCheck.normalizedUrl,
         events: body.events,
         signingSecret,
       },
