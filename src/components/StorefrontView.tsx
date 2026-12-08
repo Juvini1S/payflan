@@ -77,7 +77,7 @@ export function StorefrontView(props: {
     : "";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafc] text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#fafafa] text-slate-900">
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-6">
@@ -129,7 +129,7 @@ export function StorefrontView(props: {
       </header>
 
       {/* Store Hero */}
-      <section className="border-b border-slate-200/80 bg-gradient-to-br from-emerald-50/60 via-white to-sky-50/65">
+      <section className="border-b border-slate-200/80 bg-gradient-to-b from-emerald-50/40 via-white to-white">
         <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 lg:py-16">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3.5 py-1 text-xs font-semibold text-teal-800 shadow-2xs ring-1 ring-teal-200/80">

@@ -43,7 +43,7 @@ export default async function OrderStatusPage(props: {
   const portalHref = `/portal?email=${encodeURIComponent(order.customerEmail)}&order=${encodeURIComponent(order.orderNumber)}`;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-50/55 via-[#f8fafc] to-sky-50/65 p-6">
+    <div className="flex min-h-screen items-center justify-center bg-[#fafafa] p-6">
       <div className="w-full max-w-lg rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -178,7 +178,7 @@ export default async function OrderStatusPage(props: {
             <>
               <Link
                 href={`/dashboard?store=${encodeURIComponent(order.storeId)}`}
-                className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 px-4 py-2 font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
+                className="btn-primary rounded-lg px-4 py-2 font-medium transition"
               >
                 ← Volver al Dashboard
               </Link>
@@ -199,7 +199,7 @@ export default async function OrderStatusPage(props: {
             <>
               <Link
                 href={portalHref}
-                className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 px-4 py-2 font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
+                className="btn-primary rounded-lg px-4 py-2 font-medium transition"
               >
                 Ir al Portal de Clientes
               </Link>

@@ -4,6 +4,8 @@ import { listAllGateways } from "@/gateways/catalog";
 import { resolveStoreForRequest } from "@/lib/store-resolver";
 import { loadStorefrontData } from "@/lib/storefront.service";
 import { StorefrontView } from "@/components/StorefrontView";
+import { BrandLogo } from "@/components/BrandLogo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const dynamic = "force-dynamic";
 
@@ -35,30 +37,23 @@ export default async function HomePage() {
   const activeGateways = gateways.filter((g) => g.implemented);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50/40 via-[#f8fafc] to-sky-50/50 text-slate-900">
+    <div className="min-h-screen bg-[#fafafa] text-slate-900">
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-3">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-sky-600 text-sm font-bold text-white shadow-xs">
-              P
-            </span>
-            <div>
-              <p className="text-base font-bold tracking-tight text-slate-900">Payments</p>
-              <p className="text-xs text-slate-500">
-                Self-Hosted Gateway &amp; Digital Commerce Engine
-              </p>
-            </div>
+            <BrandLogo size="md" />
           </div>
-          <nav className="flex items-center gap-3 text-sm font-medium">
+          <nav className="flex items-center gap-2.5 text-sm font-medium">
             <Link
               href="/portal"
-              className="rounded-xl px-3.5 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              className="rounded-lg px-3 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
             >
               Portal Cliente
             </Link>
+            <ThemeToggle variant="icon" />
             <Link
               href="/login"
-              className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 px-4 py-2 font-semibold text-white shadow-xs transition hover:opacity-95"
+              className="btn-primary rounded-lg px-4 py-2 font-medium transition"
             >
               Configurar mi tienda
             </Link>
@@ -67,8 +62,8 @@ export default async function HomePage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-6 py-14">
-        <section className="rounded-3xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(15,23,42,0.04)] md:p-12">
-          <div className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-50 to-sky-50 px-3.5 py-1 text-xs font-semibold text-teal-800 ring-1 ring-teal-200/70">
+        <section className="rounded-3xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(9,9,11,0.04)] md:p-12">
+          <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200/70">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             14 Pasarelas PCI-free · Docker &amp; Cloudflare · Guatemala, LatAm &amp; Global
           </div>
@@ -83,7 +78,7 @@ export default async function HomePage() {
           <div className="mt-7 flex flex-wrap gap-3">
             <Link
               href="/login"
-              className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-95"
+              className="btn-primary rounded-lg px-5 py-3 text-sm font-medium transition"
             >
               Crear mi primera tienda →
             </Link>

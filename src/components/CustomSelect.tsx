@@ -43,9 +43,9 @@ export function CustomSelect(props: {
         aria-label={props.ariaLabel}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`flex w-full items-center justify-between gap-2 rounded-lg border bg-[#f8fafc] text-left font-normal text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 ${sizeClass} ${
+        className={`flex w-full items-center justify-between gap-2 rounded-lg border bg-[#fafafa] text-left font-normal text-slate-900 shadow-[0_1px_2px_rgba(9,9,11,0.03)] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 ${sizeClass} ${
           open
-            ? "border-teal-600 bg-white ring-3 ring-teal-500/15"
+            ? "border-emerald-500 bg-white ring-3 ring-emerald-500/15"
             : "border-slate-200 hover:border-slate-300"
         }`}
       >
@@ -58,7 +58,7 @@ export function CustomSelect(props: {
           stroke="currentColor"
           strokeWidth="1.75"
           className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
-            open ? "rotate-180 text-teal-600" : ""
+            open ? "rotate-180 text-emerald-600" : ""
           }`}
         >
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 8l4 4 4-4" />
@@ -91,13 +91,13 @@ export function CustomSelect(props: {
                     size === "sm" ? "text-xs" : "text-[13px]"
                   } ${
                     isSelected
-                      ? "bg-gradient-to-r from-teal-50 to-sky-50 font-semibold text-teal-900"
+                      ? "bg-emerald-50 font-semibold text-emerald-900"
                       : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
                   }`}
                 >
                   <span className="truncate">{opt.label}</span>
                   {isSelected && (
-                    <span className="shrink-0 text-xs font-bold text-teal-600">
+                    <span className="shrink-0 text-xs font-bold text-emerald-600">
                       ✓
                     </span>
                   )}

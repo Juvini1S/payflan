@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Payments — Plataforma Self-Hosted de Pasarelas y Tiendas Digitales",
+  title: `${BRAND_NAME} — ${BRAND_TAGLINE}`,
   description:
     "Orquestador modular de pasarelas globales, LatAm y Guatemala con checkout universal, licencias, suscripciones, multi-tienda y dominios personalizados.",
 };

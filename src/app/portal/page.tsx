@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/pricing";
 import { CancelSubscriptionButton } from "@/components/CancelSubscriptionButton";
 import { RecoverLicensesForm } from "@/components/RecoverLicensesForm";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export const dynamic = "force-dynamic";
 
@@ -50,16 +51,14 @@ export default async function CustomerPortalPage(props: {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50/45 via-[#f8fafc] to-sky-50/55 px-6 py-12">
+    <div className="min-h-screen bg-[#fafafa] px-6 py-12">
       <div className="mx-auto max-w-2xl space-y-6">
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-teal-700 hover:text-teal-900"
+            className="inline-flex items-center gap-3 text-sm font-medium text-slate-600 hover:text-slate-900"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 via-teal-500 to-sky-600 text-xs font-bold text-white">
-              P
-            </span>
+            <BrandLogo size="sm" showText={false} />
             <span>← Volver a la tienda</span>
           </Link>
           <ThemeToggle variant="icon" />
@@ -92,7 +91,7 @@ export default async function CustomerPortalPage(props: {
             />
             <button
               type="submit"
-              className="sm:col-span-2 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:opacity-95"
+              className="btn-primary sm:col-span-2 rounded-lg py-2.5 text-sm font-medium transition"
             >
               Consultar mis compras
             </button>

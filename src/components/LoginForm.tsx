@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ThemeToggle } from "./ThemeToggle";
 import { CustomSelect } from "./CustomSelect";
+import { BrandLogo } from "./BrandLogo";
 
 export function LoginForm(props: { allowRegistration?: boolean }) {
   const allowRegistration = props.allowRegistration ?? true;
@@ -76,17 +77,11 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-50/60 via-slate-50 to-sky-50/70 p-6">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+    <div className="flex min-h-screen items-center justify-center bg-[#fafafa] p-6">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(9,9,11,0.05)]">
         <div className="flex items-center justify-between">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-teal-700 hover:text-teal-900"
-          >
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 via-teal-500 to-sky-600 text-xs font-bold text-white">
-              P
-            </span>
-            <span>Payments</span>
+          <Link href="/">
+            <BrandLogo size="sm" />
           </Link>
           <div className="flex items-center gap-3">
             <Link
@@ -252,7 +247,7 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 disabled:opacity-60"
+            className="btn-primary w-full rounded-lg py-2.5 text-sm font-medium transition disabled:opacity-60"
           >
             {loading
               ? "Procesando..."

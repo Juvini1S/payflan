@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { BrandLogo } from "@/components/BrandLogo";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -113,7 +114,7 @@ function ResetPasswordForm() {
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:opacity-95 disabled:opacity-60"
+        className="btn-primary w-full rounded-lg py-2.5 text-sm font-medium transition disabled:opacity-60"
       >
         {loading ? "Guardando..." : "Guardar nueva contraseña"}
       </button>
@@ -123,15 +124,13 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-50/55 via-[#f8fafc] to-sky-50/65 p-6">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+    <div className="flex min-h-screen items-center justify-center bg-[#fafafa] p-6">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-[0_8px_30px_rgba(9,9,11,0.05)]">
         <Link
           href="/login"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-teal-700 hover:text-teal-900"
+          className="inline-flex items-center gap-2.5 text-sm font-medium text-slate-600 hover:text-slate-900"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 via-teal-500 to-sky-600 text-xs font-bold text-white">
-            P
-          </span>
+          <BrandLogo size="sm" showText={false} />
           <span>← Volver a iniciar sesión</span>
         </Link>
         <h1 className="mt-5 text-2xl font-bold tracking-tight text-slate-900">

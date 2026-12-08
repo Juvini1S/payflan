@@ -44,7 +44,7 @@ function FilterDropdown<T extends string>(props: {
         onClick={() => props.setOpenKey(isOpen ? null : props.myKey)}
         className={`inline-flex max-w-[210px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition sm:text-[13px] ${
           isOpen
-            ? "bg-teal-50/90 text-teal-900 ring-1 ring-teal-200/80"
+            ? "bg-emerald-50/90 text-emerald-900 ring-1 ring-emerald-200/80"
             : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
         }`}
       >
@@ -81,13 +81,13 @@ function FilterDropdown<T extends string>(props: {
                   }}
                   className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
                     selected
-                      ? "bg-gradient-to-r from-emerald-50 to-sky-50 font-semibold text-teal-900"
+                      ? "bg-emerald-50 font-semibold text-emerald-900"
                       : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
                   }`}
                 >
                   <span className="truncate">{opt.label}</span>
                   {selected && (
-                    <span className="shrink-0 text-teal-600">✓</span>
+                    <span className="shrink-0 text-emerald-600">✓</span>
                   )}
                 </button>
               );
@@ -460,7 +460,7 @@ export function SalesChart(props: {
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <div className="hidden items-center gap-3 text-slate-500 md:flex">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-r from-emerald-500 to-sky-500" />
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
               Periodo actual
             </span>
             {hasPreviousPeriod && chartType === "line" && (
@@ -484,7 +484,7 @@ export function SalesChart(props: {
                 onClick={() => setChartType(t)}
                 className={`rounded-md px-2.5 py-1 transition-colors ${
                   chartType === t
-                    ? "bg-white text-teal-800 shadow-xs"
+                    ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
@@ -507,7 +507,7 @@ export function SalesChart(props: {
                   onClick={() => setCurveMode(m)}
                   className={`rounded-md px-2 py-1 transition-colors ${
                     curveMode === m
-                      ? "bg-white text-sky-800 shadow-xs"
+                      ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
@@ -563,8 +563,8 @@ export function SalesChart(props: {
         {/* Live hover readout */}
         <div className="min-h-[24px] text-right text-xs">
           {hovered ? (
-            <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-teal-200/70 bg-teal-50/60 px-3 py-1.5 text-slate-700">
-              <span className="font-semibold text-teal-900">
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/70 px-3 py-1.5 text-slate-700">
+              <span className="font-semibold text-emerald-900">
                 {hovered.bucket.label}
               </span>
               <span className="font-bold text-slate-900">
@@ -604,18 +604,18 @@ export function SalesChart(props: {
           >
             <defs>
               <linearGradient id={`${gradId}-line`} x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#10b981" />
-                <stop offset="52%" stopColor="#0d9488" />
-                <stop offset="100%" stopColor="#0284c7" />
+                <stop offset="0%" stopColor="#059669" />
+                <stop offset="55%" stopColor="#10b981" />
+                <stop offset="100%" stopColor="#34d399" />
               </linearGradient>
               <linearGradient id={`${gradId}-area`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#0d9488" stopOpacity="0.16" />
-                <stop offset="65%" stopColor="#0ea5e9" stopOpacity="0.06" />
-                <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.0" />
+                <stop offset="0%" stopColor="#10b981" stopOpacity="0.18" />
+                <stop offset="70%" stopColor="#10b981" stopOpacity="0.04" />
+                <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
               </linearGradient>
               <linearGradient id={`${gradId}-bar`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#0284c7" />
-                <stop offset="100%" stopColor="#10b981" />
+                <stop offset="0%" stopColor="#10b981" />
+                <stop offset="100%" stopColor="#059669" />
               </linearGradient>
             </defs>
 
@@ -681,8 +681,8 @@ export function SalesChart(props: {
                     x2={hovered.x}
                     y1={padY}
                     y2={padY + innerH}
-                    stroke="#0d9488"
-                    strokeOpacity="0.35"
+                    stroke="#10b981"
+                    strokeOpacity="0.4"
                     strokeWidth="1.5"
                   />
                 )}
@@ -717,7 +717,7 @@ export function SalesChart(props: {
                             cx={p.x}
                             cy={p.y}
                             r={5.5}
-                            fill="#0d9488"
+                            fill="#10b981"
                             stroke="#ffffff"
                             strokeWidth="2.5"
                           />
@@ -790,7 +790,7 @@ export function SalesChart(props: {
                   </div>
                   <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500"
+                      className="h-full rounded-full bg-emerald-500"
                       style={{ width: `${Math.max(4, pct)}%` }}
                     />
                   </div>

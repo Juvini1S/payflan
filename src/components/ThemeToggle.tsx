@@ -69,7 +69,7 @@ export function ThemeToggle(props: {
               fill="none"
               stroke="currentColor"
               strokeWidth="1.8"
-              className="h-4 w-4 text-sky-400"
+              className="h-4 w-4 text-emerald-400"
             >
               <path
                 strokeLinecap="round"
@@ -83,7 +83,7 @@ export function ThemeToggle(props: {
               fill="none"
               stroke="currentColor"
               strokeWidth="1.8"
-              className="h-4 w-4 text-teal-600"
+              className="h-4 w-4 text-emerald-600"
             >
               <path
                 strokeLinecap="round"
@@ -96,9 +96,7 @@ export function ThemeToggle(props: {
         </span>
         <span
           className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-            mounted && dark
-              ? "bg-gradient-to-r from-teal-500 to-sky-500"
-              : "bg-slate-200"
+            mounted && dark ? "bg-emerald-500" : "bg-slate-200"
           }`}
         >
           <span
@@ -118,7 +116,7 @@ export function ThemeToggle(props: {
       onClick={toggle}
       aria-label={mounted && dark ? "Cambiar a modo claro" : "Cambiar a modo noche"}
       title={mounted && dark ? "Modo claro" : "Modo noche"}
-      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-700 ${props.className ?? ""}`}
+      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-[0_1px_1px_rgba(9,9,11,0.03)] transition hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-700 ${props.className ?? ""}`}
     >
       {mounted && dark ? (
         <svg
@@ -126,7 +124,7 @@ export function ThemeToggle(props: {
           fill="none"
           stroke="currentColor"
           strokeWidth="1.8"
-          className="h-4 w-4 text-sky-400"
+          className="h-4 w-4 text-emerald-400"
         >
           <path
             strokeLinecap="round"

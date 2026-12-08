@@ -102,7 +102,7 @@ export default async function BuyProductPage(props: {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50/40 via-[#f8fafc] to-sky-50/50 text-slate-900">
+    <div className="min-h-screen bg-[#fafafa] text-slate-900">
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-2.5">
@@ -116,7 +116,7 @@ export default async function BuyProductPage(props: {
               <span
                 className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold text-white shadow-xs"
                 style={{
-                  background: `linear-gradient(135deg, ${store.primaryColor || "#0d9488"}, #0284c7)`,
+                  backgroundColor: store.primaryColor || "#18181b",
                 }}
               >
                 {store.name.slice(0, 1).toUpperCase()}
@@ -127,7 +127,7 @@ export default async function BuyProductPage(props: {
             </span>
           </div>
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-50 to-sky-50 px-3 py-1 text-xs font-semibold text-teal-800 ring-1 ring-teal-200/70">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200/70">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               Pago seguro PCI-free
             </span>
