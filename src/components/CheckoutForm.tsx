@@ -392,7 +392,7 @@ export function CheckoutForm(props: {
                     }}
                     className={`rounded-lg px-2.5 py-1 transition ${
                       selectedCurrency === cur
-                        ? "bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 text-white"
+                        ? "bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 text-white"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
@@ -615,7 +615,7 @@ export function CheckoutForm(props: {
                 <button
                   type="submit"
                   disabled={busyProvider === "proof"}
-                  className="w-full rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 py-2.5 text-sm font-semibold text-white"
+                  className="w-full rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 py-2.5 text-sm font-semibold text-white"
                 >
                   {busyProvider === "proof"
                     ? "Enviando..."
@@ -842,7 +842,7 @@ export function CheckoutForm(props: {
                   type="button"
                   disabled={busyProvider !== null}
                   onClick={() => void handleGatewayClick("free")}
-                  className="w-full rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 py-3 text-sm font-semibold text-white disabled:opacity-60"
+                  className="w-full rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 py-3 text-sm font-semibold text-white disabled:opacity-60"
                 >
                   {busyProvider === "free"
                     ? "Procesando..."
@@ -904,7 +904,7 @@ export function CheckoutForm(props: {
                           ? "bg-slate-900 text-white hover:bg-slate-800"
                           : isBank
                             ? "border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
-                            : "bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 text-white";
+                            : "bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 text-white";
 
                     const label = isStripe
                       ? "Pagar con Tarjeta · Apple Pay · Google Pay (Stripe)"

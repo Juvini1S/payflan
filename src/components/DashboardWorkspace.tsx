@@ -215,6 +215,7 @@ export function DashboardWorkspace(props: {
   const [storeGroupOpen, setStoreGroupOpen] = useState(true);
   const [platformGroupOpen, setPlatformGroupOpen] = useState(true);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [storeMenuOpen, setStoreMenuOpen] = useState(false);
 
   // Create Product form
   const [prodName, setProdName] = useState("");
@@ -1727,9 +1728,101 @@ export function DashboardWorkspace(props: {
           </Link>
         )}
 
-        {/* Store Switcher Card (bottom-left like reference) */}
-        <div className="rounded-xl border border-slate-200/90 bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <div className="flex items-center gap-2">
+        {/* Custom Store Switcher Popover (zero native OS select) */}
+        <div className="relative rounded-xl border border-slate-200/90 bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          {storeMenuOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-30"
+                onClick={() => setStoreMenuOpen(false)}
+              />
+              <div className="absolute bottom-full left-0 right-0 z-40 mb-2 overflow-hidden rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.12)]">
+                <p className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Tus tiendas ({props.stores.length})
+                </p>
+                <div className="max-h-56 space-y-0.5 overflow-y-auto">
+                  {props.stores.map((s) => {
+                    const isCurrent = s.id === selectedStoreId;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setStoreMenuOpen(false);
+                          if (!isCurrent) {
+                            window.location.assign(
+                              `/dashboard?store=${encodeURIComponent(s.id)}&tab=${encodeURIComponent(tab)}`,
+                            );
+                          }
+                        }}
+                        className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition ${
+                          isCurrent
+                            ? "bg-gradient-to-r from-teal-50 to-sky-50/80 text-teal-950"
+                            : "text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {s.logoUrl ? (
+                          <img
+                            src={s.logoUrl}
+                            alt={s.name}
+                            className="h-6 w-6 shrink-0 rounded-md border border-slate-200 object-cover"
+                          />
+                        ) : (
+                          <span
+                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white"
+                            style={{
+                              background: `linear-gradient(135deg, ${s.primaryColor || "#0d9488"}, #0284c7)`,
+                            }}
+                          >
+                            {s.name.slice(0, 1).toUpperCase()}
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-xs font-semibold">
+                              {s.name}
+                            </span>
+                            {s.isDefault && (
+                              <span className="shrink-0 rounded-full bg-teal-100/80 px-1.5 py-0.5 text-[9px] font-semibold text-teal-800">
+                                ★
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-[10px] text-slate-400">
+                            {s.defaultCurrency} · /{s.slug}
+                          </p>
+                        </div>
+                        {isCurrent && (
+                          <span className="shrink-0 text-xs font-bold text-teal-600">
+                            ✓
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-1 border-t border-slate-100 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStoreMenuOpen(false);
+                      selectTab("pro");
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-teal-700 hover:bg-teal-50/70"
+                  >
+                    <span>＋</span> Administrar tiendas
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          <button
+            type="button"
+            aria-label="Cambiar de tienda"
+            onClick={() => setStoreMenuOpen((v) => !v)}
+            className="flex w-full items-center gap-2.5 rounded-lg p-1 text-left transition hover:bg-slate-50"
+          >
             {activeStore?.logoUrl ? (
               <img
                 src={activeStore.logoUrl}
@@ -1746,23 +1839,30 @@ export function DashboardWorkspace(props: {
                 {(activeStore?.name || "P").slice(0, 1).toUpperCase()}
               </span>
             )}
-            <select
-              aria-label="Seleccionar tienda"
-              value={selectedStoreId}
-              onChange={(e) => {
-                window.location.assign(
-                  `/dashboard?store=${encodeURIComponent(e.target.value)}&tab=${encodeURIComponent(tab)}`,
-                );
-              }}
-              className="min-w-0 flex-1 cursor-pointer truncate bg-transparent text-xs font-semibold text-slate-800 focus:outline-none"
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-slate-800">
+                {activeStore?.name || "Mi tienda"}
+              </p>
+              <p className="truncate text-[10px] text-slate-400">
+                {activeStore?.defaultCurrency || "GTQ"}
+                {activeStore?.isDefault ? " · Principal" : ""}
+              </p>
+            </div>
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              className="h-4 w-4 shrink-0 text-slate-400"
             >
-              {props.stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.defaultCurrency}){s.isDefault ? " ★" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M7 8l3-3 3 3M7 12l3 3 3-3"
+              />
+            </svg>
+          </button>
+
           <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-500">
             <span className="truncate pr-2" title={props.user.email}>
               {props.user.email}
@@ -1770,7 +1870,7 @@ export function DashboardWorkspace(props: {
             <button
               type="button"
               onClick={handleLogout}
-              className="shrink-0 font-semibold text-slate-500 hover:text-rose-600"
+              className="shrink-0 font-medium text-slate-500 hover:text-rose-600"
             >
               Salir
             </button>
@@ -1868,7 +1968,12 @@ export function DashboardWorkspace(props: {
               </button>
 
               {quickAddOpen && (
-                <div className="absolute right-0 top-12 z-40 w-52 rounded-2xl border border-slate-200/90 bg-white p-1.5 text-xs shadow-lg">
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setQuickAddOpen(false)}
+                  />
+                  <div className="absolute right-0 top-12 z-40 w-52 rounded-xl border border-slate-200/90 bg-white p-1.5 text-xs shadow-[0_12px_32px_rgba(15,23,42,0.12)]">
                   <p className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Crear rápido
                   </p>
@@ -1900,7 +2005,8 @@ export function DashboardWorkspace(props: {
                   >
                     <span className="text-sky-600">⚡</span> Conectar pasarela
                   </button>
-                </div>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -1984,7 +2090,7 @@ export function DashboardWorkspace(props: {
                   <button
                     type="button"
                     onClick={() => selectTab("gateways")}
-                    className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-slate-800"
+                    className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 px-4 py-2 text-xs font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
                   >
                     Conectar pasarelas
                   </button>
@@ -2199,7 +2305,7 @@ export function DashboardWorkspace(props: {
                               prodCurrency === "GTQ" ? "GTQ" : "USD",
                             )
                           }
-                          className="rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
+                          className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
                         >
                           {installingQuetzal
                             ? "Instalando..."
@@ -2498,7 +2604,7 @@ export function DashboardWorkspace(props: {
                 )}
                 <button
                   type="submit"
-                  className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-5 py-2.5 text-sm font-semibold text-white"
+                  className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-5 py-2.5 text-sm font-semibold text-white"
                 >
                   Publicar producto
                 </button>
@@ -2543,7 +2649,7 @@ export function DashboardWorkspace(props: {
                         <Link
                           href={`/buy/${p.slug}${activeStore ? `?store=${encodeURIComponent(activeStore.slug)}` : ""}`}
                           target="_blank"
-                          className="rounded-lg border border-teal-600 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-teal-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:border-teal-300 hover:bg-teal-50/50"
                         >
                           Checkout →
                         </Link>
@@ -2700,7 +2806,7 @@ export function DashboardWorkspace(props: {
                     </div>
                     <button
                       type="submit"
-                      className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-4 py-2 text-xs font-semibold text-white"
+                      className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-4 py-2 text-xs font-semibold text-white"
                     >
                       Guardar cambios
                     </button>
@@ -2783,7 +2889,7 @@ export function DashboardWorkspace(props: {
                         </select>
                         <button
                           type="submit"
-                          className="rounded-xl bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white"
+                          className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 px-4 py-1.5 text-xs font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
                         >
                           + Agregar
                         </button>
@@ -2903,7 +3009,7 @@ export function DashboardWorkspace(props: {
                 </div>
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 py-2.5 text-sm font-semibold text-white"
+                  className="w-full rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 py-2.5 text-sm font-semibold text-white"
                 >
                   Generar y sincronizar licencia
                 </button>
@@ -2997,7 +3103,7 @@ export function DashboardWorkspace(props: {
                       <div className="flex gap-2">
                         <button
                           type="submit"
-                          className="rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-3 py-1.5 text-xs font-semibold text-white"
+                          className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-3 py-1.5 text-xs font-semibold text-white"
                         >
                           Guardar
                         </button>
@@ -3121,7 +3227,7 @@ export function DashboardWorkspace(props: {
                                     "revoked",
                                   )
                                 }
-                                className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700"
+                                className="rounded-lg border border-rose-200/80 bg-rose-50/70 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100/90"
                               >
                                 Revocar
                               </button>
@@ -3213,7 +3319,7 @@ export function DashboardWorkspace(props: {
               </div>
               <button
                 type="submit"
-                className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-5 py-2.5 text-sm font-semibold text-white"
+                className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-5 py-2.5 text-sm font-semibold text-white"
               >
                 Crear cupón
               </button>
@@ -3342,7 +3448,7 @@ export function DashboardWorkspace(props: {
 
               <button
                 type="submit"
-                className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-5 py-2.5 text-sm font-semibold text-white"
+                className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-5 py-2.5 text-sm font-semibold text-white"
               >
                 Guardar credenciales cifradas
               </button>
@@ -3395,7 +3501,7 @@ export function DashboardWorkspace(props: {
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-4 py-2 text-sm font-semibold text-white"
+                  className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-4 py-2 text-sm font-semibold text-white"
                 >
                   Generar
                 </button>
@@ -3449,7 +3555,7 @@ export function DashboardWorkspace(props: {
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+                  className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
                 >
                   Agregar
                 </button>
@@ -3785,7 +3891,7 @@ export function DashboardWorkspace(props: {
                   type="button"
                   disabled={runningBackup}
                   onClick={() => void handleRunDbBackup()}
-                  className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                  className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:border-sky-300 hover:bg-sky-50/50 hover:text-sky-900 disabled:opacity-60"
                 >
                   {runningBackup
                     ? "Respaldando..."
@@ -3796,7 +3902,7 @@ export function DashboardWorkspace(props: {
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <button
                 type="submit"
-                className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-5 py-2.5 text-sm font-semibold text-white"
+                className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-5 py-2.5 text-sm font-semibold text-white"
               >
                 Guardar configuración de tienda
               </button>
@@ -3805,7 +3911,7 @@ export function DashboardWorkspace(props: {
                   <button
                     type="button"
                     onClick={() => void handleSetDefaultStore(activeStore.id)}
-                    className="rounded-xl border border-teal-700 px-4 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                    className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-teal-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:border-teal-300 hover:bg-teal-50/50"
                   >
                     ★ Hacer tienda principal
                   </button>
@@ -3816,7 +3922,7 @@ export function DashboardWorkspace(props: {
                     onClick={() =>
                       void handleDeleteStore(activeStore.id, activeStore.name)
                     }
-                    className="rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                    className="rounded-lg border border-rose-200/80 bg-rose-50/70 px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100/90"
                   >
                     Eliminar esta tienda
                   </button>
@@ -3880,7 +3986,7 @@ export function DashboardWorkspace(props: {
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-4 py-2 text-sm font-semibold text-white"
+                  className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-4 py-2 text-sm font-semibold text-white"
                 >
                   Activar Licencia Pro
                 </button>
@@ -3922,7 +4028,7 @@ export function DashboardWorkspace(props: {
                   </div>
                   <button
                     type="submit"
-                    className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                    className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 px-4 py-2 text-xs font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
                   >
                     Emitir nueva licencia Pro
                   </button>
@@ -3972,7 +4078,7 @@ export function DashboardWorkspace(props: {
                               `/dashboard?store=${encodeURIComponent(s.id)}&tab=settings`,
                             )
                           }
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:bg-slate-50"
                         >
                           Editar
                         </button>
@@ -3980,7 +4086,7 @@ export function DashboardWorkspace(props: {
                           <button
                             type="button"
                             onClick={() => void handleSetDefaultStore(s.id)}
-                            className="rounded-lg border border-teal-600 bg-white px-2.5 py-1 font-semibold text-teal-700 hover:bg-teal-50"
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-teal-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:border-teal-300 hover:bg-teal-50/50"
                           >
                             Hacer principal
                           </button>
@@ -3989,7 +4095,7 @@ export function DashboardWorkspace(props: {
                           <button
                             type="button"
                             onClick={() => void handleDeleteStore(s.id, s.name)}
-                            className="rounded-lg bg-red-600 px-2.5 py-1 font-semibold text-white hover:bg-red-700"
+                            className="rounded-lg border border-rose-200/80 bg-rose-50/70 px-2.5 py-1 font-medium text-rose-700 hover:bg-rose-100/90"
                           >
                             Eliminar
                           </button>
@@ -4023,7 +4129,7 @@ export function DashboardWorkspace(props: {
                 </div>
                 <button
                   type="submit"
-                  className="rounded-xl border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+                  className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
                 >
                   Crear tienda adicional
                 </button>
@@ -4040,11 +4146,11 @@ export function DashboardWorkspace(props: {
                     value={newDomain}
                     onChange={(e) => setNewDomain(e.target.value)}
                     placeholder="pagos.ejemplo.com"
-                    className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   />
                   <button
                     type="submit"
-                    className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                    className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
                   >
                     Agregar
                   </button>
@@ -4070,7 +4176,7 @@ export function DashboardWorkspace(props: {
                           <button
                             type="button"
                             onClick={() => void handleVerifyDomain(d.id)}
-                            className="shrink-0 rounded-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 shadow-xs transition hover:opacity-95 px-2.5 py-1 text-[11px] font-semibold text-white"
+                            className="shrink-0 rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-2.5 py-1 text-[11px] font-semibold text-white"
                           >
                             Verificar DNS
                           </button>

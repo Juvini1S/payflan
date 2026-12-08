@@ -24,6 +24,81 @@ type ChartType = "line" | "bar";
 type MetricType = "revenue" | "orders";
 type CurveMode = "cumulative" | "daily";
 
+function FilterDropdown<T extends string>(props: {
+  label: string;
+  value: T;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+  openKey: string | null;
+  myKey: string;
+  setOpenKey: (key: string | null) => void;
+}) {
+  const isOpen = props.openKey === props.myKey;
+  const activeOption = props.options.find((o) => o.value === props.value);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label={props.label}
+        onClick={() => props.setOpenKey(isOpen ? null : props.myKey)}
+        className={`inline-flex max-w-[210px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition sm:text-[13px] ${
+          isOpen
+            ? "bg-teal-50/90 text-teal-900 ring-1 ring-teal-200/80"
+            : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
+        }`}
+      >
+        <span className="truncate">{activeOption?.label ?? props.label}</span>
+        <svg
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${
+            isOpen ? "rotate-180 text-teal-600" : ""
+          }`}
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 8l4 4 4-4" />
+        </svg>
+      </button>
+
+      {isOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-20"
+            onClick={() => props.setOpenKey(null)}
+          />
+          <div className="absolute left-0 top-full z-30 mt-1.5 min-w-[200px] max-w-[260px] rounded-xl border border-slate-200/90 bg-white p-1 shadow-[0_10px_30px_rgba(15,23,42,0.10)]">
+            {props.options.map((opt) => {
+              const selected = opt.value === props.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    props.onChange(opt.value);
+                    props.setOpenKey(null);
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                    selected
+                      ? "bg-gradient-to-r from-emerald-50 to-sky-50 font-semibold text-teal-900"
+                      : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  {selected && (
+                    <span className="shrink-0 text-teal-600">✓</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function SalesChart(props: {
   storeId: string;
   brandColor: string;
@@ -37,6 +112,7 @@ export function SalesChart(props: {
   const [curveMode, setCurveMode] = useState<CurveMode>("cumulative");
   const [selectedProductId, setSelectedProductId] = useState<string>("all");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
   const paidOrders = useMemo(
     () => props.orders.filter((o) => o.status === "paid"),
@@ -312,68 +388,70 @@ export function SalesChart(props: {
 
   return (
     <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      {/* Top inline filter bar (Lemon/Linear style) */}
+      {/* Top inline filter bar (custom dropdown popovers — zero native OS select) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-[13px]">
-          <select
-            aria-label="Métrica"
+        <div className="flex flex-wrap items-center gap-1 text-xs sm:text-[13px]">
+          <FilterDropdown
+            label="Métrica"
+            myKey="metric"
+            openKey={openDropdown}
+            setOpenKey={setOpenDropdown}
             value={metric}
-            onChange={(e) => setMetric(e.target.value as MetricType)}
-            className="cursor-pointer rounded-lg border border-transparent bg-transparent px-2 py-1.5 font-semibold text-slate-800 hover:bg-slate-100/80 focus:border-teal-300 focus:bg-white focus:outline-none"
-          >
-            <option value="revenue">Todos los ingresos ({activeCurrency})</option>
-            <option value="orders">Órdenes pagadas</option>
-          </select>
+            onChange={setMetric}
+            options={[
+              { value: "revenue", label: `Todos los ingresos (${activeCurrency})` },
+              { value: "orders", label: "Órdenes pagadas" },
+            ]}
+          />
 
-          <span className="text-slate-300">·</span>
+          <span className="text-slate-200">|</span>
 
-          <select
-            aria-label="Periodo"
+          <FilterDropdown
+            label="Periodo"
+            myKey="range"
+            openKey={openDropdown}
+            setOpenKey={setOpenDropdown}
             value={range}
-            onChange={(e) => setRange(e.target.value as RangeOption)}
-            className="cursor-pointer rounded-lg border border-transparent bg-transparent px-2 py-1.5 font-medium text-slate-700 hover:bg-slate-100/80 focus:border-teal-300 focus:bg-white focus:outline-none"
-          >
-            <option value="7d">Últimos 7 días</option>
-            <option value="14d">Últimos 14 días</option>
-            <option value="30d">Últimos 30 días</option>
-            <option value="90d">Últimos 90 días</option>
-            <option value="all">Todo el historial</option>
-          </select>
+            onChange={setRange}
+            options={[
+              { value: "7d", label: "Últimos 7 días" },
+              { value: "14d", label: "Últimos 14 días" },
+              { value: "30d", label: "Últimos 30 días" },
+              { value: "90d", label: "Últimos 90 días" },
+              { value: "all", label: "Todo el historial" },
+            ]}
+          />
 
           {props.products && props.products.length > 0 && (
             <>
-              <span className="text-slate-300">·</span>
-              <select
-                aria-label="Producto"
+              <span className="text-slate-200">|</span>
+              <FilterDropdown
+                label="Producto"
+                myKey="product"
+                openKey={openDropdown}
+                setOpenKey={setOpenDropdown}
                 value={selectedProductId}
-                onChange={(e) => setSelectedProductId(e.target.value)}
-                className="max-w-[200px] cursor-pointer truncate rounded-lg border border-transparent bg-transparent px-2 py-1.5 font-medium text-slate-700 hover:bg-slate-100/80 focus:border-teal-300 focus:bg-white focus:outline-none"
-              >
-                <option value="all">Todos los productos</option>
-                {props.products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedProductId}
+                options={[
+                  { value: "all", label: "Todos los productos" },
+                  ...props.products.map((p) => ({ value: p.id, label: p.name })),
+                ]}
+              />
             </>
           )}
 
           {metric === "revenue" && currencies.length > 1 && (
             <>
-              <span className="text-slate-300">·</span>
-              <select
-                aria-label="Moneda"
+              <span className="text-slate-200">|</span>
+              <FilterDropdown
+                label="Moneda"
+                myKey="currency"
+                openKey={openDropdown}
+                setOpenKey={setOpenDropdown}
                 value={activeCurrency}
-                onChange={(e) => setSelectedCurrency(e.target.value)}
-                className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-              >
-                {currencies.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedCurrency}
+                options={currencies.map((c) => ({ value: c, label: c }))}
+              />
             </>
           )}
         </div>

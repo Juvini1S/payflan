@@ -244,7 +244,7 @@ export function LoginForm(props: { allowRegistration?: boolean }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:opacity-95 disabled:opacity-60"
+            className="w-full rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 py-2.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 disabled:opacity-60"
           >
             {loading
               ? "Procesando..."
