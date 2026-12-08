@@ -847,7 +847,8 @@ export function DashboardWorkspace(props: {
       ];
 
       const createdNames: string[] = [];
-      const skippedErrors: string[] = [];
+      const existingNames: string[] = [];
+      const otherErrors: string[] = [];
       for (const body of payloads) {
         const res = await fetch("/api/products", {
           method: "POST",
@@ -857,8 +858,10 @@ export function DashboardWorkspace(props: {
         const data = (await res.json()) as { error?: string };
         if (res.ok) {
           createdNames.push(body.name);
+        } else if (res.status === 409) {
+          existingNames.push(body.name);
         } else {
-          skippedErrors.push(`${body.name}: ${data.error || "ya existe"}`);
+          otherErrors.push(`${body.name}: ${data.error || "no se pudo crear"}`);
         }
       }
 
@@ -867,10 +870,17 @@ export function DashboardWorkspace(props: {
           `Catálogo QuetzalMail creado en ${currency}: ${createdNames.join(" y ")} (con todas sus variantes y precios).`,
         );
       }
-      if (skippedErrors.length > 0) {
-        setError(
-          `Algunos productos ya existían (elimínalos primero si quieres regenerarlos): ${skippedErrors.join(" | ")}`,
-        );
+      if (existingNames.length > 0 || otherErrors.length > 0) {
+        const parts: string[] = [];
+        if (existingNames.length > 0) {
+          parts.push(
+            `Ya existen en esta tienda: ${existingNames.join(" y ")}. Elimínalos primero si quieres regenerarlos.`,
+          );
+        }
+        if (otherErrors.length > 0) {
+          parts.push(otherErrors.join(" · "));
+        }
+        setError(parts.join(" "));
       }
       router.refresh();
     } finally {
