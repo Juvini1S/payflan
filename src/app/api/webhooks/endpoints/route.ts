@@ -7,6 +7,7 @@ import { requireSession } from "@/lib/auth";
 import { encryptWithSecret, generateToken } from "@/lib/crypto";
 import { requireEnv } from "@/lib/env";
 import { validateWebhookTargetUrl } from "@/lib/url-safety";
+import { invalidateStoreWebhookPresetsCache } from "@/lib/webhook-presets.service";
 
 const createWebhookSchema = z.object({
   storeId: z.string().min(1),
@@ -94,6 +95,7 @@ export async function POST(request: Request) {
       createdAt: now,
       updatedAt: now,
     });
+    invalidateStoreWebhookPresetsCache(store.id);
 
     return NextResponse.json(
       {
@@ -133,5 +135,6 @@ export async function DELETE(request: Request) {
   if (!store) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   await db.delete(webhookEndpoints).where(eq(webhookEndpoints.id, endpoint.id));
+  invalidateStoreWebhookPresetsCache(endpoint.storeId);
   return NextResponse.json({ ok: true });
 }

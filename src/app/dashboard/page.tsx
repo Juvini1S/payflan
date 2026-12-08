@@ -21,6 +21,7 @@ import { listAllGateways } from "@/gateways/catalog";
 import { requireSession } from "@/lib/auth";
 import { getAppUrl, getEnv } from "@/lib/env";
 import { getPlatformLicenseStatus } from "@/lib/platform-license.service";
+import { discoverStoreWebhookPresets } from "@/lib/webhook-presets.service";
 import { DashboardWorkspace } from "@/components/DashboardWorkspace";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +64,7 @@ export default async function DashboardPage(props: {
     license,
     appUrl,
     issuerPrivateKey,
-    enableQuetzalPresetsEnv,
+    webhookCatalogProviders,
   ] = await Promise.all([
     activeStore
       ? db.query.products.findMany({
@@ -153,7 +154,9 @@ export default async function DashboardPage(props: {
     getPlatformLicenseStatus(),
     getAppUrl(),
     getEnv("LICENSE_ISSUER_PRIVATE_KEY"),
-    getEnv("ENABLE_QUETZALMAIL_PRESETS"),
+    activeStore
+      ? discoverStoreWebhookPresets(activeStore.id, activeStore.defaultCurrency)
+      : Promise.resolve([]),
   ]);
 
   const productMap = new Map(storeProducts.map((p) => [p.id, p]));
@@ -166,10 +169,6 @@ export default async function DashboardPage(props: {
       (activationCountMap.get(act.licenseId) ?? 0) + 1,
     );
   }
-
-  const hasQuetzalMailIntegration =
-    String(enableQuetzalPresetsEnv || "").toLowerCase() === "true" ||
-    storeWebhooks.some((w) => w.active && /quetzalmail/i.test(w.url));
 
   return (
     <DashboardWorkspace
@@ -249,7 +248,7 @@ export default async function DashboardPage(props: {
       initialDomains={domains}
       initialLicense={license}
       isLicenseIssuer={Boolean(issuerPrivateKey) && auth.user.role === "owner"}
-      hasQuetzalMailIntegration={hasQuetzalMailIntegration}
+      webhookCatalogProviders={webhookCatalogProviders}
     />
   );
 }

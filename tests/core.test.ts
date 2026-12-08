@@ -43,6 +43,7 @@ import { encodeS3Key, signS3Request } from "../src/lib/s3-r2";
 import { buildCsv, escapeCsvCell } from "../src/lib/csv";
 import { isLicenseDueForExpiryReminder } from "../src/lib/expiry-reminder";
 import { validateWebhookTargetUrl } from "../src/lib/url-safety";
+import { parseWebhookPresetsPayload } from "../src/lib/webhook-presets";
 
 test("AES-256-GCM encrypts and decrypts gateway secrets safely", async () => {
   const secret = "super-secret-master-key-32-chars-min";
@@ -368,7 +369,7 @@ test("dLocal Go and NOWPayments verify HMAC-SHA256 and canonical HMAC-SHA512 web
   );
 });
 
-test("SHA-256 licenseKeyHash and custom QM-PRO/TEAM prefix match QuetzalMail format", async () => {
+test("SHA-256 licenseKeyHash and custom PREFIX-PLAN keys generate 8-4-4-8 format", async () => {
   const proKey = generateLicenseKey("QM", "pro");
   assert.match(
     proKey,
@@ -597,5 +598,49 @@ test("Outbound webhook URL validator blocks SSRF targets (localhost, metadata, p
   assert.equal(
     validateWebhookTargetUrl("https://user:pass@api.ejemplo.com/hook").valid,
     false,
+  );
+});
+
+test("Webhook preset discovery parser accepts valid payloads and rejects malformed ones", () => {
+  const valid = parseWebhookPresetsPayload(
+    {
+      providerName: "MiApp",
+      installAllLabel: "Auto-crear catálogo",
+      presets: [
+        {
+          id: "pro",
+          buttonLabel: "Plantilla Pro",
+          name: "MiApp Pro",
+          slug: "miapp-pro",
+          pricingModel: "subscription",
+          billingInterval: "month",
+          basePriceCents: 3900,
+          currency: "GTQ",
+          licensePrefix: "MA",
+          baseSeatLimit: 2,
+          allowExtraSeats: true,
+          maxExtraSeats: 6,
+          extraSeatPriceCents: 1170,
+        },
+      ],
+    },
+    "ep-1",
+  );
+  assert.ok(valid);
+  assert.equal(valid.providerName, "MiApp");
+  assert.equal(valid.presets.length, 1);
+  assert.equal(valid.presets[0].slug, "miapp-pro");
+
+  // Rejects invalid slugs or empty presets
+  assert.equal(parseWebhookPresetsPayload({ providerName: "X", presets: [] }, "ep-1"), null);
+  assert.equal(
+    parseWebhookPresetsPayload(
+      {
+        providerName: "X",
+        presets: [{ id: "1", buttonLabel: "A", name: "A", slug: "INVALID SLUG!", basePriceCents: 100 }],
+      },
+      "ep-1",
+    ),
+    null,
   );
 });

@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 import type { GatewayMetadata } from "@/gateways/types";
 import type { VerifiedLicenseResult } from "@/lib/platform-license";
 import { formatMoney } from "@/lib/pricing";
+import type {
+  WebhookCatalogProvider,
+  WebhookProductPreset,
+} from "@/lib/webhook-presets";
 import { SalesChart } from "./SalesChart";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -186,7 +190,7 @@ export function DashboardWorkspace(props: {
   initialDomains: DomainItem[];
   initialLicense: VerifiedLicenseResult;
   isLicenseIssuer: boolean;
-  hasQuetzalMailIntegration: boolean;
+  webhookCatalogProviders: WebhookCatalogProvider[];
 }) {
   const router = useRouter();
   const validTabs: DashboardTab[] = [
@@ -273,7 +277,9 @@ export function DashboardWorkspace(props: {
   const [variantInterval, setVariantInterval] = useState<
     "month" | "year" | "one_time"
   >("month");
-  const [installingQuetzal, setInstallingQuetzal] = useState(false);
+  const [installingCatalogId, setInstallingCatalogId] = useState<string | null>(
+    null,
+  );
   const [uploadingFile, setUploadingFile] = useState(false);
 
   // Coupons form
@@ -515,39 +521,37 @@ export function DashboardWorkspace(props: {
     setEditExtraSeatLabel(p.extraSeatLabel || "Cuentas extra");
   }
 
-  function applyQuetzalMailPreset(plan: "pro" | "team") {
-    setProdLicense(true);
-    setProdLicensePrefix("QM");
+  function applyWebhookPreset(preset: WebhookProductPreset) {
+    setProdLicense(preset.licenseEnabled ?? true);
+    setProdLicensePrefix(preset.licensePrefix || "PAY");
     setProdLicenseFormat("key");
-    setProdCategory("QuetzalMail");
-    setProdLicensePlan(plan);
-    setProdModel("subscription");
-    const isGtq = prodCurrency === "GTQ";
-    if (plan === "pro") {
-      setProdName("QuetzalMail Pro");
-      setProdSlug("quetzalmail-pro");
-      setProdPrice(isGtq ? "39.00" : "5.00");
-      setProdDescription(
-        "Licencia QuetzalMail Pro: marca personalizada, reenvío de correos y cuentas expandibles.",
-      );
-      setProdExternalId("ebafa58f-af9f-4b8a-a48d-6cfd44dd2053");
-      setProdSeatLimit("2");
-      setProdAllowExtraSeats(true);
-      setProdMaxExtraSeats("6");
-      setProdExtraSeatPrice(isGtq ? "11.70" : "1.50");
-      setProdExtraSeatLabel("Cuentas extra");
-    } else {
-      setProdName("QuetzalMail Team");
-      setProdSlug("quetzalmail-team");
-      setProdPrice(isGtq ? "195.00" : "25.00");
-      setProdDescription(
-        "Licencia QuetzalMail Team: cuentas ilimitadas, buzones compartidos y co-anfitriones de reservas.",
-      );
-      setProdExternalId("6e42b54c-3221-4f8f-93a7-bab494f9e224");
-      setProdSeatLimit("");
-      setProdAllowExtraSeats(false);
-      setProdMaxExtraSeats("");
-    }
+    setProdCategory(preset.category || "Software");
+    setProdLicensePlan(preset.licensePlan || "");
+    setProdModel(preset.pricingModel || "one_time");
+    setProdName(preset.name);
+    setProdSlug(preset.slug);
+    setProdCurrency(preset.currency || activeStore?.defaultCurrency || "GTQ");
+    setProdPrice((preset.basePriceCents / 100).toFixed(2));
+    setProdDescription(preset.description || "");
+    setProdDeliveryContent(preset.deliveryContent || "");
+    setProdExternalId(preset.externalProductId || "");
+    setProdSeatLimit(
+      preset.baseSeatLimit !== null && preset.baseSeatLimit !== undefined
+        ? String(preset.baseSeatLimit)
+        : "",
+    );
+    setProdAllowExtraSeats(Boolean(preset.allowExtraSeats));
+    setProdMaxExtraSeats(
+      preset.maxExtraSeats !== null && preset.maxExtraSeats !== undefined
+        ? String(preset.maxExtraSeats)
+        : "",
+    );
+    setProdExtraSeatPrice(
+      preset.extraSeatPriceCents
+        ? (preset.extraSeatPriceCents / 100).toFixed(2)
+        : "0.00",
+    );
+    setProdExtraSeatLabel(preset.extraSeatLabel || "Cuentas extra");
   }
 
   function applyPaymentsProPreset() {
@@ -738,136 +742,57 @@ export function DashboardWorkspace(props: {
     router.refresh();
   }
 
-  async function handleInstallQuetzalMailCatalog(currency: "USD" | "GTQ") {
+  async function handleInstallWebhookCatalog(provider: WebhookCatalogProvider) {
     setError("");
     setFeedback("");
-    setInstallingQuetzal(true);
+    setInstallingCatalogId(provider.sourceEndpointId);
     try {
-      const isGtq = currency === "GTQ";
-      const payloads = [
-        {
-          storeId: selectedStoreId,
-          name: "QuetzalMail Pro",
-          slug: "quetzalmail-pro",
-          category: "QuetzalMail",
-          description:
-            "Licencia QuetzalMail Pro: marca personalizada, reenvío de correos y de 2 a 8 cuentas expandibles.",
-          pricingModel: "subscription",
-          billingInterval: "month",
-          basePriceCents: isGtq ? 3900 : 500,
-          currency,
-          licenseEnabled: true,
-          licensePrefix: "QM",
-          licenseFormat: "key",
-          externalProductId: "ebafa58f-af9f-4b8a-a48d-6cfd44dd2053",
-          licensePlan: "pro",
-          licenseFeatures: [
-            "custom_branding",
-            "multi_account",
-            "email_forwarding",
-          ],
-          baseSeatLimit: 2,
-          allowExtraSeats: true,
-          maxExtraSeats: 6,
-          extraSeatPriceCents: isGtq ? 1170 : 150,
-          extraSeatLabel: "Cuentas extra",
-          variants: [
-            {
-              name: "Mensual",
-              description: "Renovación cada mes · 2 cuentas base",
-              priceCents: isGtq ? 3900 : 500,
-              currency,
-              billingInterval: "month",
-              seatLimit: 2,
-            },
-            {
-              name: "Anual (2 meses gratis)",
-              description: "Ahorra 2 meses · 2 cuentas base",
-              priceCents: isGtq ? 39000 : 5000,
-              currency,
-              billingInterval: "year",
-              seatLimit: 2,
-            },
-          ],
-        },
-        {
-          storeId: selectedStoreId,
-          name: "QuetzalMail Team",
-          slug: "quetzalmail-team",
-          category: "QuetzalMail",
-          description:
-            "Licencia QuetzalMail Team: cuentas ilimitadas, buzones compartidos y opción Vitalicia (Lifetime).",
-          pricingModel: "subscription",
-          billingInterval: "month",
-          basePriceCents: isGtq ? 19500 : 2500,
-          currency,
-          licenseEnabled: true,
-          licensePrefix: "QM",
-          licenseFormat: "key",
-          externalProductId: "6e42b54c-3221-4f8f-93a7-bab494f9e224",
-          licensePlan: "team",
-          licenseFeatures: [
-            "custom_branding",
-            "multi_account",
-            "email_forwarding",
-            "shared_mailboxes",
-          ],
-          baseSeatLimit: null,
-          allowExtraSeats: false,
-          maxExtraSeats: null,
-          extraSeatPriceCents: 0,
-          extraSeatLabel: "Cuentas extra",
-          variants: [
-            {
-              name: "Mensual",
-              description: "Cuentas ilimitadas · pago mensual",
-              priceCents: isGtq ? 19500 : 2500,
-              currency,
-              billingInterval: "month",
-              seatLimit: null,
-            },
-            {
-              name: "Anual (2 meses gratis)",
-              description: "Cuentas ilimitadas · ahorra 2 meses",
-              priceCents: isGtq ? 195000 : 25000,
-              currency,
-              billingInterval: "year",
-              seatLimit: null,
-            },
-            {
-              name: "Vitalicia (Lifetime)",
-              description: "Pago único de por vida · cuentas ilimitadas",
-              priceCents: isGtq ? 234000 : 30000,
-              currency,
-              billingInterval: null,
-              seatLimit: null,
-            },
-          ],
-        },
-      ];
-
       const createdNames: string[] = [];
       const existingNames: string[] = [];
       const otherErrors: string[] = [];
-      for (const body of payloads) {
+
+      for (const preset of provider.presets) {
         const res = await fetch("/api/products", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify({
+            storeId: selectedStoreId,
+            name: preset.name,
+            slug: preset.slug,
+            category: preset.category || provider.providerName,
+            description: preset.description || "",
+            deliveryContent: preset.deliveryContent || "",
+            pricingModel: preset.pricingModel,
+            billingInterval: preset.billingInterval ?? null,
+            basePriceCents: preset.basePriceCents,
+            currency: preset.currency || activeStore?.defaultCurrency || "GTQ",
+            licenseEnabled: preset.licenseEnabled ?? true,
+            licensePrefix: preset.licensePrefix || "PAY",
+            licenseFormat: "key",
+            externalProductId: preset.externalProductId ?? null,
+            licensePlan: preset.licensePlan ?? null,
+            licenseFeatures: preset.licenseFeatures ?? [],
+            baseSeatLimit: preset.baseSeatLimit ?? null,
+            allowExtraSeats: Boolean(preset.allowExtraSeats),
+            maxExtraSeats: preset.maxExtraSeats ?? null,
+            extraSeatPriceCents: preset.extraSeatPriceCents ?? 0,
+            extraSeatLabel: preset.extraSeatLabel || "Extra seat",
+            variants: preset.variants ?? [],
+          }),
         });
         const data = (await res.json()) as { error?: string };
         if (res.ok) {
-          createdNames.push(body.name);
+          createdNames.push(preset.name);
         } else if (res.status === 409) {
-          existingNames.push(body.name);
+          existingNames.push(preset.name);
         } else {
-          otherErrors.push(`${body.name}: ${data.error || "no se pudo crear"}`);
+          otherErrors.push(`${preset.name}: ${data.error || "no se pudo crear"}`);
         }
       }
 
       if (createdNames.length > 0) {
         setFeedback(
-          `Catálogo QuetzalMail creado en ${currency}: ${createdNames.join(" y ")} (con todas sus variantes y precios).`,
+          `Catálogo ${provider.providerName} creado: ${createdNames.join(" y ")} (con todas sus variantes y precios).`,
         );
       }
       if (existingNames.length > 0 || otherErrors.length > 0) {
@@ -884,7 +809,7 @@ export function DashboardWorkspace(props: {
       }
       router.refresh();
     } finally {
-      setInstallingQuetzal(false);
+      setInstallingCatalogId(null);
     }
   }
 
@@ -2392,38 +2317,39 @@ export function DashboardWorkspace(props: {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-lg font-bold">Nuevo producto</h2>
                   <div className="flex flex-wrap gap-1.5">
-                    {props.hasQuetzalMailIntegration && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={installingQuetzal}
-                          onClick={() =>
-                            void handleInstallQuetzalMailCatalog(
-                              prodCurrency === "GTQ" ? "GTQ" : "USD",
-                            )
-                          }
-                          className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
-                        >
-                          {installingQuetzal
-                            ? "Instalando..."
-                            : `⚡ Auto-crear Pro + Team (${prodCurrency === "GTQ" ? "GTQ" : "USD"})`}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => applyQuetzalMailPreset("pro")}
-                          className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
-                        >
-                          + Plantilla Pro
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => applyQuetzalMailPreset("team")}
-                          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-                        >
-                          + Plantilla Team
-                        </button>
-                      </>
-                    )}
+                    {props.webhookCatalogProviders.map((provider) => (
+                      <div
+                        key={provider.sourceEndpointId}
+                        className="flex flex-wrap gap-1.5"
+                      >
+                        {provider.presets.length > 1 && (
+                          <button
+                            type="button"
+                            disabled={
+                              installingCatalogId === provider.sourceEndpointId
+                            }
+                            onClick={() =>
+                              void handleInstallWebhookCatalog(provider)
+                            }
+                            className="rounded-lg bg-gradient-to-r from-teal-600 to-sky-600 shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
+                          >
+                            {installingCatalogId === provider.sourceEndpointId
+                              ? "Instalando..."
+                              : `⚡ ${provider.installAllLabel || `Auto-crear ${provider.providerName}`}`}
+                          </button>
+                        )}
+                        {provider.presets.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => applyWebhookPreset(preset)}
+                            className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                          >
+                            + {preset.buttonLabel}
+                          </button>
+                        ))}
+                      </div>
+                    ))}
                     {props.isLicenseIssuer && (
                       <button
                         type="button"

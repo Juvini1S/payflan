@@ -17,7 +17,6 @@ export type AppEnvKey =
   | "CRON_SECRET"
   | "ALLOW_PUBLIC_SIGNUP"
   | "SKIP_EMAIL_MX_CHECK"
-  | "ENABLE_QUETZALMAIL_PRESETS"
   | "PORT"
   | "NODE_ENV";
 
