@@ -14,11 +14,13 @@ import {
 } from "@/db/schema";
 import { generateLicenseKey, sha256Hex } from "./crypto";
 import { sendOrderReceiptEmail } from "./email.service";
+import { parseEmailCustomization } from "./email-templates";
 import { getEnv } from "./env";
 import {
   PLATFORM_PRO_FEATURES,
   signPlatformLicense,
 } from "./platform-license";
+import { hasPlatformProFeature } from "./platform-license.service";
 import { formatMoney } from "./pricing";
 import { sendStoreTelegramAlert } from "./telegram.service";
 import { dispatchStoreWebhooks } from "./webhooks.service";
@@ -269,6 +271,10 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
   const store = await db.query.stores.findFirst({
     where: eq(stores.id, order.storeId),
   });
+  const [canWhiteLabel, canCustomEmail] = await Promise.all([
+    hasPlatformProFeature("white_label").catch(() => false),
+    hasPlatformProFeature("email_templates").catch(() => false),
+  ]);
 
   await Promise.allSettled([
     dispatchStoreWebhooks(order.storeId, "order.paid", {
@@ -306,6 +312,10 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       totalCents: order.totalCents,
       currency: order.currency,
       licenseKey: issuedLicense?.licenseKey ?? null,
+      whiteLabel: Boolean(canWhiteLabel && store?.whiteLabelEnabled),
+      emailCustomization: canCustomEmail
+        ? parseEmailCustomization(store?.emailCustomizationJson)
+        : undefined,
     }),
     sendStoreTelegramAlert(order.storeId, {
       emoji: "💰",

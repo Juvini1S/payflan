@@ -6,7 +6,8 @@ import { stores, users, webhookEndpoints } from "@/db/schema";
 import { sendPasswordResetEmail } from "@/lib/email.service";
 import { getAppUrl, getEnv } from "@/lib/env";
 import { createPasswordResetToken } from "@/lib/password-reset";
-import { getClientIp, logSecurityEvent } from "@/lib/security";
+import { getClientIp } from "@/lib/security";
+import { recordSecurityEvent } from "@/lib/security-events.service";
 import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
 
 const forgotSchema = z.object({
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
       }
     }
 
-    logSecurityEvent({
+    void recordSecurityEvent({
       event: "password_reset_requested",
       ip: getClientIp(request),
       path: "/api/auth/forgot-password",

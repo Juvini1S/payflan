@@ -17,6 +17,16 @@ import { cyberSourceGateway } from "../src/gateways/cybersource";
 import { dlocalGateway } from "../src/gateways/dlocal";
 import { cryptoGateway } from "../src/gateways/crypto";
 import { payuGateway } from "../src/gateways/payu";
+import {
+  parseEmailCustomization,
+  renderEmailTemplateVars,
+} from "../src/lib/email-templates";
+import {
+  generateLicenseKeyPair,
+  PLATFORM_PRO_FEATURES,
+  signPlatformLicense,
+  verifySignedPlatformLicense,
+} from "../src/lib/platform-license";
 
 test("Rate limiter enforces window cap and resets cleanly after expiry", () => {
   resetRateLimitBuckets();
@@ -228,4 +238,52 @@ test("Payment gateway webhooks reject unsigned or forged payloads", async () => 
       ),
     /signature/i,
   );
+});
+
+test("Email template parser sanitizes accent colors and renders placeholders safely", () => {
+  const parsed = parseEmailCustomization(
+    JSON.stringify({
+      receiptSubject: "Gracias {{customerName}} — {{orderNumber}}",
+      receiptIntro: "Bienvenido a {{storeName}}",
+      footerText: "Soporte {{storeName}}",
+      accentColor: "#047857",
+    }),
+  );
+  assert.equal(parsed.accentColor, "#047857");
+  assert.equal(
+    renderEmailTemplateVars(parsed.receiptSubject!, {
+      customerName: "Dennis",
+      orderNumber: "ORD-123",
+    }),
+    "Gracias Dennis — ORD-123",
+  );
+
+  // Invalid color is ignored
+  const bad = parseEmailCustomization(JSON.stringify({ accentColor: "javascript:alert(1)" }));
+  assert.equal(bad.accentColor, undefined);
+});
+
+test("Pro license tokens unlock all 6 Pro features including backwards-compatible legacy tokens", async () => {
+  const pair = await generateLicenseKeyPair();
+  const legacyToken = await signPlatformLicense(
+    {
+      key: "PRO-LEGACY-01",
+      plan: "pro",
+      email: "owner@example.com",
+      features: ["multi_store", "custom_domains"],
+      maxStores: null,
+      issuedAt: new Date().toISOString(),
+      expiresAt: null,
+    },
+    pair.privateKeyBase64Url,
+  );
+  const verified = await verifySignedPlatformLicense(
+    legacyToken,
+    pair.publicKeyBase64Url,
+  );
+  assert.equal(verified.valid, true);
+  assert.equal(verified.plan, "pro");
+  for (const feat of PLATFORM_PRO_FEATURES) {
+    assert.equal(verified.features.includes(feat), true);
+  }
 });

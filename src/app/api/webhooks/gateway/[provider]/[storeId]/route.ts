@@ -5,7 +5,8 @@ import { orders, subscriptions } from "@/db/schema";
 import type { GatewayProviderId } from "@/gateways/types";
 import { fulfillPaidOrder, renewSubscription } from "@/lib/fulfillment.service";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
-import { getClientIp, logSecurityEvent } from "@/lib/security";
+import { getClientIp } from "@/lib/security";
+import { recordSecurityEvent } from "@/lib/security-events.service";
 import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
 
 export async function POST(
@@ -56,7 +57,7 @@ export async function POST(
           ),
         });
         if (!scopedOrder) {
-          logSecurityEvent({
+          void recordSecurityEvent({
             event: "payment_mismatch",
             ip: getClientIp(request),
             path: `/api/webhooks/gateway/${provider}/${storeId}`,
@@ -150,7 +151,7 @@ export async function POST(
     return NextResponse.json({ received: true, eventType: event.type });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Webhook error.";
-    logSecurityEvent({
+    void recordSecurityEvent({
       event: "webhook_sig_failed",
       ip: getClientIp(request),
       path: "/api/webhooks/gateway",

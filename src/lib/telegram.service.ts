@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { stores } from "@/db/schema";
 import { decryptWithSecret } from "./crypto";
 import { getEnv, requireEnv } from "./env";
+import { sendStoreMultichannelAlerts } from "./alerts.service";
 
 export interface TelegramAlertLine {
   label: string;
@@ -169,8 +170,14 @@ export async function sendStoreTelegramAlert(
   storeId: string,
   input: TelegramAlertInput,
 ): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+  // Always dispatch Pro Discord/Slack alerts in parallel even if Telegram is disabled
+  const multichannelPromise = sendStoreMultichannelAlerts(storeId, input);
+
   const cfg = await resolveTelegramConfigForStore(storeId);
-  if (!cfg) return { ok: false, skipped: true };
+  if (!cfg) {
+    await multichannelPromise;
+    return { ok: false, skipped: true };
+  }
 
   let storeName = input.storeName;
   if (!storeName) {
@@ -182,5 +189,9 @@ export async function sendStoreTelegramAlert(
   }
 
   const html = formatTelegramAlertHtml({ ...input, storeName });
-  return sendTelegramMessage(cfg.botToken, cfg.chatId, html);
+  const [tgResult] = await Promise.all([
+    sendTelegramMessage(cfg.botToken, cfg.chatId, html),
+    multichannelPromise,
+  ]);
+  return tgResult;
 }

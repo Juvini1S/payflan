@@ -12,10 +12,12 @@ import {
 import { requireSession } from "@/lib/auth";
 import { fulfillPaidOrder } from "@/lib/fulfillment.service";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
+import { hasPlatformProFeature } from "@/lib/platform-license.service";
 import { formatMoney } from "@/lib/pricing";
 import type { GatewayMode } from "@/gateways/types";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CopyLicenseButton } from "@/components/CopyLicenseButton";
+import { PoweredByBadge } from "@/components/PoweredByBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +68,7 @@ export default async function OrderStatusPage(props: {
     }
   }
 
-  const [auth, store, product, license, files] = await Promise.all([
+  const [auth, store, product, license, files, canWhiteLabel] = await Promise.all([
     requireSession(),
     db.query.stores.findFirst({ where: eq(stores.id, order.storeId) }),
     db.query.products.findFirst({ where: eq(products.id, order.productId) }),
@@ -76,9 +78,11 @@ export default async function OrderStatusPage(props: {
     db.query.productFiles.findMany({
       where: eq(productFiles.productId, order.productId),
     }),
+    hasPlatformProFeature("white_label").catch(() => false),
   ]);
 
   const isStoreOwner = Boolean(auth && store && store.ownerId === auth.user.id);
+  const hidePoweredBy = Boolean(canWhiteLabel && store?.whiteLabelEnabled);
   const storeHref = store ? `/store/${store.slug}` : "/";
   const portalHref = `/portal?email=${encodeURIComponent(order.customerEmail)}&order=${encodeURIComponent(order.orderNumber)}`;
 
@@ -252,6 +256,11 @@ export default async function OrderStatusPage(props: {
             </>
           )}
         </div>
+        {!hidePoweredBy && (
+          <div className="mt-6 flex justify-center border-t border-slate-100 pt-4">
+            <PoweredByBadge />
+          </div>
+        )}
       </div>
     </div>
   );

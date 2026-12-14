@@ -12,8 +12,14 @@ import type {
 } from "@/lib/webhook-presets";
 import { SalesChart } from "./SalesChart";
 import { ThemeToggle } from "./ThemeToggle";
+import {
+  PLATFORM_PRO_FEATURE_LABELS,
+  PLATFORM_PRO_FEATURES,
+} from "@/lib/platform-license";
 import { CustomSelect } from "./CustomSelect";
 import { BrandLogo } from "./BrandLogo";
+import { SecurityAuditPanel } from "./SecurityAuditPanel";
+import { StoreProSettingsPanel } from "./StoreProSettingsPanel";
 
 interface StoreItem {
   id: string;
@@ -29,6 +35,10 @@ interface StoreItem {
   telegramChatId: string | null;
   telegramAlertsEnabled: boolean;
   hasTelegramBotToken: boolean;
+  whiteLabelEnabled: boolean;
+  hasDiscordWebhook: boolean;
+  hasSlackWebhook: boolean;
+  emailCustomizationJson: string;
   isDefault: boolean;
 }
 
@@ -166,6 +176,7 @@ type DashboardTab =
   | "gateways"
   | "developers"
   | "settings"
+  | "security"
   | "pro";
 
 function formatFileSize(bytes: number): string {
@@ -1576,6 +1587,7 @@ export function DashboardWorkspace(props: {
     gateways: "Pasarelas de Pago",
     developers: "API & Webhooks",
     settings: "Tienda & Marca",
+    security: "Seguridad & Auditoría",
     pro: "Multi-tienda & Pro",
   };
 
@@ -1761,6 +1773,7 @@ export function DashboardWorkspace(props: {
                   [
                     ["developers", "API & Webhooks"],
                     ["settings", "Tienda & Marca"],
+                    ["security", "Seguridad & Auditoría"],
                     ["pro", "Multi-tienda & Pro"],
                   ] as const
                 ).map(([id, label]) => {
@@ -4151,6 +4164,39 @@ export function DashboardWorkspace(props: {
           </form>
         )}
 
+        {tab === "settings" && activeStore && (
+          <div className="mt-6">
+            <StoreProSettingsPanel
+              key={`pro-settings-${activeStore.id}`}
+              storeId={activeStore.id}
+              storeName={activeStore.name}
+              isPro={props.initialLicense.valid}
+              initialWhiteLabel={activeStore.whiteLabelEnabled}
+              hasDiscordWebhook={activeStore.hasDiscordWebhook}
+              hasSlackWebhook={activeStore.hasSlackWebhook}
+              initialEmailCustomizationJson={activeStore.emailCustomizationJson}
+              onGoToPro={() => selectTab("pro")}
+              onSaved={(msg) => {
+                setError("");
+                setFeedback(msg);
+                router.refresh();
+              }}
+              onError={(msg) => {
+                setFeedback("");
+                setError(msg);
+              }}
+            />
+          </div>
+        )}
+
+        {/* TAB: SECURITY & AUDIT LOGS (PRO) */}
+        {tab === "security" && (
+          <SecurityAuditPanel
+            isPro={props.initialLicense.valid}
+            onGoToPro={() => selectTab("pro")}
+          />
+        )}
+
         {/* TAB 7: PRO (MULTI-STORE, CUSTOM DOMAINS & ED25519 LICENSE) */}
         {tab === "pro" && (
           <div className="grid gap-6 lg:grid-cols-2">
@@ -4172,9 +4218,47 @@ export function DashboardWorkspace(props: {
                 <strong className="text-slate-900">
                   {props.initialLicense.valid
                     ? `${props.initialLicense.holderEmail || props.initialLicense.keyPrefix} (máx. ${props.initialLicense.maxStores ?? "ilimitadas"} tiendas)`
-                    : "Plan Core (1 tienda, sin dominios custom)"}
+                    : "Plan Core (1 tienda · sello Powered by Payments activo)"}
                 </strong>
               </p>
+
+              {/* 6 Pro Capabilities Matrix */}
+              <div className="grid gap-2 sm:grid-cols-2">
+                {PLATFORM_PRO_FEATURES.map((feat) => {
+                  const enabled =
+                    props.initialLicense.valid &&
+                    props.initialLicense.features.includes(feat);
+                  const meta = PLATFORM_PRO_FEATURE_LABELS[feat];
+                  return (
+                    <div
+                      key={feat}
+                      className={`rounded-xl border p-3 text-xs ${
+                        enabled
+                          ? "border-emerald-200/80 bg-emerald-50/50"
+                          : "border-slate-200/80 bg-slate-50/60"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-bold text-slate-900">
+                          {meta.title}
+                        </span>
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                            enabled
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-slate-200 text-slate-600"
+                          }`}
+                        >
+                          {enabled ? "✓ Activo" : "PRO"}
+                        </span>
+                      </div>
+                      <p className="mt-1 leading-4 text-slate-500">
+                        {meta.description}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
               {props.initialLicense.valid && (
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   {props.initialLicense.features.map((f) => (

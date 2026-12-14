@@ -1,9 +1,55 @@
-export type PlatformProFeature = "multi_store" | "custom_domains";
+export type PlatformProFeature =
+  | "multi_store"
+  | "custom_domains"
+  | "white_label"
+  | "security_audit"
+  | "multichannel_alerts"
+  | "email_templates";
 
 export const PLATFORM_PRO_FEATURES: readonly PlatformProFeature[] = [
   "multi_store",
   "custom_domains",
+  "white_label",
+  "security_audit",
+  "multichannel_alerts",
+  "email_templates",
 ] as const;
+
+export const PLATFORM_PRO_FEATURE_LABELS: Record<
+  PlatformProFeature,
+  { title: string; description: string }
+> = {
+  multi_store: {
+    title: "Multi-tienda ilimitada",
+    description:
+      "Crea y administra múltiples tiendas, marcas y monedas desde una sola instancia.",
+  },
+  custom_domains: {
+    title: "Dominios personalizados",
+    description:
+      "Conecta tu propio dominio con verificación DNS para cada tienda.",
+  },
+  white_label: {
+    title: "White-label completo",
+    description:
+      "Oculta el sello 'Powered by Payments' en storefront, checkout, recibos y correos.",
+  },
+  security_audit: {
+    title: "Visor de Seguridad y Auditoría",
+    description:
+      "Monitorea logins fallidos, bloqueos CSRF/rate limit, webhooks rechazados e IPs desde el panel.",
+  },
+  multichannel_alerts: {
+    title: "Alertas en Discord y Slack",
+    description:
+      "Recibe notificaciones en tiempo real de ventas, boletas y vencimientos en Discord y Slack.",
+  },
+  email_templates: {
+    title: "Editor de Correos",
+    description:
+      "Personaliza asunto, mensaje de bienvenida y firma de los correos transaccionales por tienda.",
+  },
+};
 
 /**
  * Optional built-in vendor public key (base64url SPKI Ed25519).
@@ -178,11 +224,17 @@ export async function verifySignedPlatformLicense(
     const expired =
       Boolean(claims.expiresAt) &&
       new Date(claims.expiresAt as string).getTime() <= now.getTime();
-    const validFeatures = Array.isArray(claims.features)
+    const rawValidFeatures = Array.isArray(claims.features)
       ? claims.features.filter((f): f is PlatformProFeature =>
           PLATFORM_PRO_FEATURES.includes(f),
         )
       : [];
+    // Full Pro licenses automatically include all current Pro suite capabilities
+    // (preserves backwards compatibility with earlier PAYLIC1 tokens).
+    const validFeatures: PlatformProFeature[] =
+      claims.plan === "pro" && rawValidFeatures.length > 0
+        ? Array.from(new Set([...rawValidFeatures, ...PLATFORM_PRO_FEATURES]))
+        : rawValidFeatures;
 
     if (expired) {
       return {

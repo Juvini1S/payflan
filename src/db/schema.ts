@@ -40,6 +40,14 @@ export const stores = sqliteTable(
     telegramAlertsEnabled: integer("telegram_alerts_enabled", { mode: "boolean" })
       .notNull()
       .default(false),
+    whiteLabelEnabled: integer("white_label_enabled", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    discordWebhookEncrypted: text("discord_webhook_encrypted"),
+    slackWebhookEncrypted: text("slack_webhook_encrypted"),
+    emailCustomizationJson: text("email_customization_json")
+      .notNull()
+      .default("{}"),
     isDefault: integer("is_default", { mode: "boolean" })
       .notNull()
       .default(false),
@@ -469,3 +477,21 @@ export const platformLicenses = sqliteTable("platform_licenses", {
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
+
+export const securityEvents = sqliteTable(
+  "security_events",
+  {
+    id: text("id").primaryKey(),
+    event: text("event").notNull(),
+    severity: text("severity").notNull().default("info"), // info | warning | critical
+    ip: text("ip").notNull().default("unknown"),
+    path: text("path"),
+    detail: text("detail"),
+    metaJson: text("meta_json").notNull().default("{}"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    index("idx_security_events_created").on(t.createdAt),
+    index("idx_security_events_event").on(t.event),
+  ],
+);

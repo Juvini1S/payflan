@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { hasPlatformProFeature } from "@/lib/platform-license.service";
 import { loadStorefrontData } from "@/lib/storefront.service";
 import { StorefrontView } from "@/components/StorefrontView";
 
@@ -36,9 +37,10 @@ export default async function StoreBySlugPage(props: {
   });
   if (!store) notFound();
 
-  const [data, auth] = await Promise.all([
+  const [data, auth, canWhiteLabel] = await Promise.all([
     loadStorefrontData(store),
     requireSession().catch(() => null),
+    hasPlatformProFeature("white_label").catch(() => false),
   ]);
   return (
     <StorefrontView
@@ -47,6 +49,7 @@ export default async function StoreBySlugPage(props: {
       enabledGatewayNames={data.enabledGatewayNames}
       explicitStoreSlug={store.slug}
       isOwner={Boolean(auth && auth.user.id === store.ownerId)}
+      hidePoweredBy={Boolean(canWhiteLabel && store.whiteLabelEnabled)}
     />
   );
 }

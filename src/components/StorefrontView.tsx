@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { formatMoney } from "@/lib/pricing";
+import { PoweredByBadge } from "./PoweredByBadge";
 import { ThemeToggle } from "./ThemeToggle";
 
 export interface StorefrontStore {
@@ -39,6 +40,7 @@ export function StorefrontView(props: {
   enabledGatewayNames: string[];
   explicitStoreSlug?: string;
   isOwner?: boolean;
+  hidePoweredBy?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -408,10 +410,13 @@ export function StorefrontView(props: {
       {/* Footer */}
       <footer className="border-t border-slate-200/80 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-6 text-xs text-slate-500 sm:flex-row sm:px-6">
-          <p>
-            © {new Date().getFullYear()} {props.store.name}. Pagos procesados de
-            forma segura (PCI-free).
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+            <p>
+              © {new Date().getFullYear()} {props.store.name}. Pagos procesados de
+              forma segura (PCI-free).
+            </p>
+            {!props.hidePoweredBy && <PoweredByBadge />}
+          </div>
           <div className="flex flex-wrap items-center justify-center gap-4">
             {props.store.supportEmail && (
               <a

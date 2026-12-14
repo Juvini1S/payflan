@@ -1,6 +1,10 @@
 import "server-only";
 
 import { getAppUrl, getEnv } from "./env";
+import {
+  renderEmailTemplateVars,
+  type EmailCustomization,
+} from "./email-templates";
 import { formatMoney } from "./pricing";
 
 export interface SendOrderReceiptInput {
@@ -14,6 +18,8 @@ export interface SendOrderReceiptInput {
   totalCents: number;
   currency: string;
   licenseKey?: string | null;
+  whiteLabel?: boolean;
+  emailCustomization?: EmailCustomization;
 }
 
 function escapeHtml(input: string): string {
@@ -36,11 +42,36 @@ export async function sendOrderReceiptEmail(
   const amountLabel = formatMoney(input.totalCents, input.currency);
 
   const isProToken = Boolean(input.licenseKey?.startsWith("PAYLIC1."));
-  const subject = `Confirmación de compra ${input.orderNumber} — ${input.storeName}`;
+  const custom = input.emailCustomization ?? {};
+  const templateVars = {
+    storeName: input.storeName,
+    productName: input.productName,
+    orderNumber: input.orderNumber,
+    customerName: input.customerName || "cliente",
+  };
+  const accent = custom.accentColor || "#059669";
+  const subject = custom.receiptSubject
+    ? renderEmailTemplateVars(custom.receiptSubject, templateVars)
+    : `Confirmación de compra ${input.orderNumber} — ${input.storeName}`;
+  const customIntroHtml = custom.receiptIntro
+    ? `<p style="color: #334155; margin: 12px 0 18px;">${escapeHtml(
+        renderEmailTemplateVars(custom.receiptIntro, templateVars),
+      )}</p>`
+    : "";
+  const customFooterHtml = custom.footerText
+    ? `<p style="font-size: 12px; color: #64748b; margin-top: 20px; border-top: 1px solid #e2e8f0; padding-top: 14px;">${escapeHtml(
+        renderEmailTemplateVars(custom.footerText, templateVars),
+      )}</p>`
+    : "";
+  const poweredByHtml = input.whiteLabel
+    ? ""
+    : `<p style="font-size: 11px; color: #94a3b8; margin-top: 24px; text-align: center;">Powered by <strong>Payments</strong></p>`;
+
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #0f172a; line-height: 1.6;">
       <h2 style="margin-bottom: 4px;">¡Gracias por tu compra, ${escapeHtml(input.customerName || "cliente")}!</h2>
       <p style="color: #64748b; margin-top: 0;">Orden <strong>${escapeHtml(input.orderNumber)}</strong> en <strong>${escapeHtml(input.storeName)}</strong></p>
+      ${customIntroHtml}
       <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin: 20px 0;">
         <p style="margin: 0 0 6px;"><strong>Producto:</strong> ${escapeHtml(input.productName)}</p>
         <p style="margin: 0;"><strong>Total pagado:</strong> ${escapeHtml(amountLabel)}</p>
@@ -59,7 +90,7 @@ export async function sendOrderReceiptEmail(
           : ""
       }
       <p>
-        <a href="${escapeHtml(orderUrl)}" style="display: inline-block; background: #0d9488; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 10px;">
+        <a href="${escapeHtml(orderUrl)}" style="display: inline-block; background: ${escapeHtml(accent)}; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 10px;">
           Ver mi orden y descargas
         </a>
       </p>
@@ -68,6 +99,8 @@ export async function sendOrderReceiptEmail(
           ? `<p style="font-size: 12px; color: #64748b; margin-top: 24px;">¿Necesitas ayuda? Responde a ${escapeHtml(input.supportEmail)}</p>`
           : ""
       }
+      ${customFooterHtml}
+      ${poweredByHtml}
     </div>
   `.trim();
 

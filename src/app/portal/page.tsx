@@ -11,6 +11,7 @@ import { CancelSubscriptionButton } from "@/components/CancelSubscriptionButton"
 import { RecoverLicensesForm } from "@/components/RecoverLicensesForm";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BrandLogo } from "@/components/BrandLogo";
+import { PoweredByBadge } from "@/components/PoweredByBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -236,6 +237,9 @@ export default async function CustomerPortalPage(props: {
           <Link href="/privacy" className="hover:text-slate-800 hover:underline">
             Privacidad
           </Link>
+        </div>
+        <div className="flex justify-center pt-1">
+          <PoweredByBadge />
         </div>
       </div>
     </div>

@@ -81,7 +81,12 @@ test("Ed25519 self-hosted Pro licensing signs, verifies, and rejects tampered/ex
   const verified = await verifySignedPlatformLicense(validToken, publicKeyBase64Url);
   assert.equal(verified.valid, true);
   assert.equal(verified.plan, "pro");
-  assert.deepEqual(verified.features, ["multi_store", "custom_domains"]);
+  assert.ok(verified.features.includes("multi_store"));
+  assert.ok(verified.features.includes("custom_domains"));
+  assert.ok(verified.features.includes("white_label"));
+  assert.ok(verified.features.includes("security_audit"));
+  assert.ok(verified.features.includes("multichannel_alerts"));
+  assert.ok(verified.features.includes("email_templates"));
   assert.equal(verified.maxStores, 10);
 
   // Tamper check

@@ -6,7 +6,8 @@ import { orders } from "@/db/schema";
 import type { GatewayMode } from "@/gateways/types";
 import { fulfillPaidOrder } from "@/lib/fulfillment.service";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
-import { getClientIp, logSecurityEvent } from "@/lib/security";
+import { getClientIp } from "@/lib/security";
+import { recordSecurityEvent } from "@/lib/security-events.service";
 
 const captureSchema = z.object({
   orderId: z.string().min(1),
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
     if (order.gatewayProvider !== "paypal") {
-      logSecurityEvent({
+      void recordSecurityEvent({
         event: "payment_mismatch",
         ip: getClientIp(request),
         path: "/api/checkout/paypal/capture",
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
       );
     }
     if (!order.gatewaySessionId || order.gatewaySessionId !== body.paypalOrderId) {
-      logSecurityEvent({
+      void recordSecurityEvent({
         event: "payment_mismatch",
         ip: getClientIp(request),
         path: "/api/checkout/paypal/capture",

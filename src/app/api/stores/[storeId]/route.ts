@@ -6,6 +6,8 @@ import { orders, stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { encryptWithSecret } from "@/lib/crypto";
 import { requireEnv } from "@/lib/env";
+import { hasPlatformProFeature } from "@/lib/platform-license.service";
+import { validateWebhookTargetUrl } from "@/lib/url-safety";
 
 const updateStoreSchema = z.object({
   name: z.string().min(2).max(100).optional(),
@@ -36,6 +38,23 @@ const updateStoreSchema = z.object({
   clearTelegramBotToken: z.boolean().optional(),
   telegramChatId: z.string().max(80).nullable().optional(),
   telegramAlertsEnabled: z.boolean().optional(),
+  whiteLabelEnabled: z.boolean().optional(),
+  discordWebhookUrl: z.string().max(500).optional(),
+  clearDiscordWebhook: z.boolean().optional(),
+  slackWebhookUrl: z.string().max(500).optional(),
+  clearSlackWebhook: z.boolean().optional(),
+  emailCustomization: z
+    .object({
+      receiptSubject: z.string().max(160).optional(),
+      receiptIntro: z.string().max(600).optional(),
+      footerText: z.string().max(400).optional(),
+      accentColor: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional()
+        .or(z.literal("")),
+    })
+    .optional(),
   isDefault: z.boolean().optional(),
 });
 
@@ -78,6 +97,96 @@ export async function PATCH(
         body.telegramBotToken.trim(),
         encKey,
       );
+    }
+
+    // Pro feature gates for white-label, multichannel alerts (Discord/Slack), and email templates
+    if (body.whiteLabelEnabled === true) {
+      const allowed = await hasPlatformProFeature("white_label");
+      if (!allowed) {
+        return NextResponse.json(
+          { error: "El modo White-label requiere una licencia activa de Payments Pro." },
+          { status: 403 },
+        );
+      }
+    }
+
+    let encryptedDiscordWebhook: string | null | undefined;
+    if (body.clearDiscordWebhook === true) {
+      encryptedDiscordWebhook = null;
+    } else if (body.discordWebhookUrl && body.discordWebhookUrl.trim().length > 0) {
+      const allowed = await hasPlatformProFeature("multichannel_alerts");
+      if (!allowed) {
+        return NextResponse.json(
+          { error: "Las alertas en Discord requieren Payments Pro." },
+          { status: 403 },
+        );
+      }
+      const safety = validateWebhookTargetUrl(body.discordWebhookUrl.trim(), {
+        allowHttp: false,
+      });
+      if (!safety.valid) {
+        return NextResponse.json(
+          { error: safety.reason || "URL de webhook de Discord inválida." },
+          { status: 400 },
+        );
+      }
+      const encKey = await requireEnv("ENCRYPTION_KEY");
+      encryptedDiscordWebhook = await encryptWithSecret(
+        body.discordWebhookUrl.trim(),
+        encKey,
+      );
+    }
+
+    let encryptedSlackWebhook: string | null | undefined;
+    if (body.clearSlackWebhook === true) {
+      encryptedSlackWebhook = null;
+    } else if (body.slackWebhookUrl && body.slackWebhookUrl.trim().length > 0) {
+      const allowed = await hasPlatformProFeature("multichannel_alerts");
+      if (!allowed) {
+        return NextResponse.json(
+          { error: "Las alertas en Slack requieren Payments Pro." },
+          { status: 403 },
+        );
+      }
+      const safety = validateWebhookTargetUrl(body.slackWebhookUrl.trim(), {
+        allowHttp: false,
+      });
+      if (!safety.valid) {
+        return NextResponse.json(
+          { error: safety.reason || "URL de webhook de Slack inválida." },
+          { status: 400 },
+        );
+      }
+      const encKey = await requireEnv("ENCRYPTION_KEY");
+      encryptedSlackWebhook = await encryptWithSecret(
+        body.slackWebhookUrl.trim(),
+        encKey,
+      );
+    }
+
+    let cleanEmailCustomizationJson: string | undefined;
+    if (body.emailCustomization !== undefined) {
+      const allowed = await hasPlatformProFeature("email_templates");
+      if (!allowed) {
+        return NextResponse.json(
+          { error: "El editor de correos personalizados requiere Payments Pro." },
+          { status: 403 },
+        );
+      }
+      const cleanEmail: Record<string, string> = {};
+      if (body.emailCustomization.receiptSubject?.trim()) {
+        cleanEmail.receiptSubject = body.emailCustomization.receiptSubject.trim();
+      }
+      if (body.emailCustomization.receiptIntro?.trim()) {
+        cleanEmail.receiptIntro = body.emailCustomization.receiptIntro.trim();
+      }
+      if (body.emailCustomization.footerText?.trim()) {
+        cleanEmail.footerText = body.emailCustomization.footerText.trim();
+      }
+      if (body.emailCustomization.accentColor?.trim()) {
+        cleanEmail.accentColor = body.emailCustomization.accentColor.trim();
+      }
+      cleanEmailCustomizationJson = JSON.stringify(cleanEmail);
     }
 
     let cleanRatesJson: string | undefined;
@@ -130,6 +239,18 @@ export async function PATCH(
           : {}),
         ...(body.telegramAlertsEnabled !== undefined
           ? { telegramAlertsEnabled: body.telegramAlertsEnabled }
+          : {}),
+        ...(body.whiteLabelEnabled !== undefined
+          ? { whiteLabelEnabled: body.whiteLabelEnabled }
+          : {}),
+        ...(encryptedDiscordWebhook !== undefined
+          ? { discordWebhookEncrypted: encryptedDiscordWebhook }
+          : {}),
+        ...(encryptedSlackWebhook !== undefined
+          ? { slackWebhookEncrypted: encryptedSlackWebhook }
+          : {}),
+        ...(cleanEmailCustomizationJson !== undefined
+          ? { emailCustomizationJson: cleanEmailCustomizationJson }
           : {}),
         ...(body.isDefault !== undefined ? { isDefault: body.isDefault } : {}),
         updatedAt: now,

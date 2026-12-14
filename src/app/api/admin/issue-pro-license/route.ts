@@ -14,7 +14,16 @@ const issueSchema = z.object({
   maxStores: z.number().int().min(1).nullable().default(null),
   expiresAt: z.string().datetime().nullable().default(null),
   features: z
-    .array(z.enum(["multi_store", "custom_domains"]))
+    .array(
+      z.enum([
+        "multi_store",
+        "custom_domains",
+        "white_label",
+        "security_audit",
+        "multichannel_alerts",
+        "email_templates",
+      ]),
+    )
     .min(1)
     .default([...PLATFORM_PRO_FEATURES]),
 });

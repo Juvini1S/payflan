@@ -8,7 +8,8 @@ import {
   parsePasswordResetToken,
   verifyPasswordResetToken,
 } from "@/lib/password-reset";
-import { getClientIp, logSecurityEvent } from "@/lib/security";
+import { getClientIp } from "@/lib/security";
+import { recordSecurityEvent } from "@/lib/security-events.service";
 
 const resetSchema = z.object({
   token: z.string().min(10),
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
       .where(eq(users.id, user.id));
 
     await clearSessionCookie();
-    logSecurityEvent({
+    void recordSecurityEvent({
       event: "password_reset_completed",
       ip: getClientIp(request),
       path: "/api/auth/reset-password",

@@ -191,6 +191,10 @@ export default async function DashboardPage(props: {
         telegramChatId: s.telegramChatId,
         telegramAlertsEnabled: s.telegramAlertsEnabled,
         hasTelegramBotToken: Boolean(s.telegramBotTokenEncrypted),
+        whiteLabelEnabled: s.whiteLabelEnabled,
+        hasDiscordWebhook: Boolean(s.discordWebhookEncrypted),
+        hasSlackWebhook: Boolean(s.slackWebhookEncrypted),
+        emailCustomizationJson: s.emailCustomizationJson,
         isDefault: s.isDefault,
       }))}
       initialProducts={storeProducts.map((p) => ({

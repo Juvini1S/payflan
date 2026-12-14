@@ -4,7 +4,8 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { createSessionCookie, verifyPassword } from "@/lib/auth";
-import { getClientIp, logSecurityEvent } from "@/lib/security";
+import { getClientIp } from "@/lib/security";
+import { recordSecurityEvent } from "@/lib/security-events.service";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
       where: eq(users.email, email),
     });
     if (!user || !(await verifyPassword(body.password, user.passwordHash))) {
-      logSecurityEvent({
+      void recordSecurityEvent({
         event: "login_failed",
         ip: clientIp,
         path: "/api/auth/login",
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
       role: user.role,
     });
 
-    logSecurityEvent({
+    void recordSecurityEvent({
       event: "login_succeeded",
       ip: clientIp,
       path: "/api/auth/login",
