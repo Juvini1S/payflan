@@ -159,12 +159,12 @@ export function StoreProSettingsPanel(props: {
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
         <div className="max-w-lg">
           <p className="text-sm font-semibold text-slate-900">
-            White-label en checkout, recibos y correos
+            White-label en recibos y correos
           </p>
           <p className="mt-0.5 text-xs text-slate-500">
-            Oculta el sello <strong>Powered by Payments</strong> en tu checkout,
-            recibos de orden y correos de compra (el sello siempre permanece al
-            pie de la tienda pública).
+            Oculta el sello <strong>Powered by Payments</strong> en los recibos
+            de orden y correos de compra (permanece visible en la tienda y el
+            checkout).
           </p>
         </div>
         <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap text-xs font-semibold text-slate-700">
@@ -175,7 +175,7 @@ export function StoreProSettingsPanel(props: {
             onChange={(e) => setWhiteLabel(e.target.checked)}
             className="h-4 w-4 rounded"
           />
-          <span>{whiteLabel ? "Ocultar en pagos" : "Mostrar en todo"}</span>
+          <span>{whiteLabel ? "Ocultar en recibos/correos" : "Mostrar en todo"}</span>
         </label>
       </div>
 

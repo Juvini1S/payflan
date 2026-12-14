@@ -30,9 +30,9 @@ export const PLATFORM_PRO_FEATURE_LABELS: Record<
       "Conecta tu propio dominio con verificación DNS para cada tienda.",
   },
   white_label: {
-    title: "White-label en pagos",
+    title: "White-label en recibos y correos",
     description:
-      "Oculta 'Powered by Payments' en checkout, recibos y correos (permanece en la tienda pública).",
+      "Oculta 'Powered by Payments' en recibos de orden y correos (permanece en tienda y checkout).",
   },
   security_audit: {
     title: "Visor de Seguridad y Auditoría",

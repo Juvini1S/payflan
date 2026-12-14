@@ -8,7 +8,6 @@ import { decryptWithSecret } from "@/lib/crypto";
 import { parseCurrencyRates } from "@/lib/currency";
 import { getEnv } from "@/lib/env";
 import { resolveStoreForRequest } from "@/lib/store-resolver";
-import { hasPlatformProFeature } from "@/lib/platform-license.service";
 import { CheckoutForm } from "@/components/CheckoutForm";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -182,11 +181,6 @@ export default async function BuyProductPage(props: {
         )
       : 0;
 
-  const canWhiteLabel = await hasPlatformProFeature("white_label").catch(
-    () => false,
-  );
-  const hidePoweredBy = Boolean(canWhiteLabel && store.whiteLabelEnabled);
-
   return (
     <div className="min-h-screen bg-[#fafafa] text-slate-900">
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
@@ -269,11 +263,9 @@ export default async function BuyProductPage(props: {
           initialCurrency={search.currency?.trim().toUpperCase()}
           initialExtraSeats={initialExtraSeats}
         />
-        {!hidePoweredBy && (
-          <div className="mt-10 flex justify-center">
-            <PoweredByBadge />
-          </div>
-        )}
+        <div className="mt-10 flex justify-center">
+          <PoweredByBadge />
+        </div>
       </main>
     </div>
   );
