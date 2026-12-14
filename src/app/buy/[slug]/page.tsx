@@ -42,7 +42,14 @@ export async function generateMetadata(props: {
 
 export default async function BuyProductPage(props: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ store?: string; email?: string; variant?: string }>;
+  searchParams: Promise<{
+    store?: string;
+    email?: string;
+    variant?: string;
+    billing?: string;
+    currency?: string;
+    seats?: string;
+  }>;
 }) {
   const { slug } = await props.params;
   const search = await props.searchParams;
@@ -129,6 +136,50 @@ export default async function BuyProductPage(props: {
     }
   }
 
+  const billingParam = search.billing?.trim().toLowerCase();
+  let matchedVariantId = search.variant
+    ? variants.find((v) => v.id === search.variant)?.id
+    : undefined;
+  if (!matchedVariantId && billingParam) {
+    if (
+      billingParam === "lifetime" ||
+      billingParam === "once" ||
+      billingParam === "one_time"
+    ) {
+      matchedVariantId = variants.find(
+        (v) =>
+          v.billingInterval === null ||
+          /vitalici|lifetime/i.test(v.name),
+      )?.id;
+    } else if (
+      billingParam === "yearly" ||
+      billingParam === "year" ||
+      billingParam === "annual"
+    ) {
+      matchedVariantId = variants.find(
+        (v) =>
+          v.billingInterval === "year" ||
+          /anual|year|annual/i.test(v.name),
+      )?.id;
+    } else if (billingParam === "monthly" || billingParam === "month") {
+      matchedVariantId = variants.find(
+        (v) =>
+          v.billingInterval === "month" ||
+          /mensual|month/i.test(v.name),
+      )?.id;
+    }
+  }
+  const requestedSeats = Number(search.seats);
+  const initialExtraSeats =
+    product.allowExtraSeats &&
+    Number.isFinite(requestedSeats) &&
+    requestedSeats > (product.baseSeatLimit ?? 0)
+      ? Math.min(
+          product.maxExtraSeats ?? 100,
+          Math.floor(requestedSeats - (product.baseSeatLimit ?? 0)),
+        )
+      : 0;
+
   return (
     <div className="min-h-screen bg-[#fafafa] text-slate-900">
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
@@ -207,7 +258,9 @@ export default async function BuyProductPage(props: {
           }))}
           paypalClientId={paypalClientId}
           prefillEmail={search.email || ""}
-          preselectedVariantId={search.variant || variants[0]?.id || ""}
+          preselectedVariantId={matchedVariantId || variants[0]?.id || ""}
+          initialCurrency={search.currency?.trim().toUpperCase()}
+          initialExtraSeats={initialExtraSeats}
         />
       </main>
     </div>

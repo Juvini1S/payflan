@@ -67,6 +67,8 @@ export function CheckoutForm(props: {
   paypalClientId?: string;
   prefillEmail: string;
   preselectedVariantId: string;
+  initialCurrency?: string;
+  initialExtraSeats?: number;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState(props.prefillEmail);
@@ -78,16 +80,20 @@ export function CheckoutForm(props: {
     props.storeBaseCurrency,
     props.currencyRates,
   );
-  const [selectedCurrency, setSelectedCurrency] = useState(
-    props.product.currency.toUpperCase(),
-  );
+  const [selectedCurrency, setSelectedCurrency] = useState(() => {
+    const requested = props.initialCurrency?.trim().toUpperCase();
+    if (requested && availableCurrencies.includes(requested)) return requested;
+    return props.product.currency.toUpperCase();
+  });
   const [showCouponInput, setShowCouponInput] = useState(false);
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState("");
   const [preview, setPreview] = useState<PreviewPricing | null>(null);
-  const [extraSeats, setExtraSeats] = useState(0);
+  const [extraSeats, setExtraSeats] = useState(
+    Math.max(0, props.initialExtraSeats ?? 0),
+  );
   const [customAmount, setCustomAmount] = useState(
     (props.product.basePriceCents / 100).toFixed(2),
   );

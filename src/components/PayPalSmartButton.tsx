@@ -56,6 +56,26 @@ export function PayPalSmartButton(props: {
   const [sdkState, setSdkState] = useState<"loading" | "ready" | "fallback">(
     "loading",
   );
+  const [isDark, setIsDark] = useState<boolean>(() =>
+    typeof document !== "undefined"
+      ? document.documentElement.classList.contains("dark")
+      : false,
+  );
+
+  useEffect(() => {
+    setIsDark(document.documentElement.classList.contains("dark"));
+    function onThemeChange(event: Event) {
+      const custom = event as CustomEvent<{ dark?: boolean }>;
+      if (typeof custom.detail?.dark === "boolean") {
+        setIsDark(custom.detail.dark);
+      } else {
+        setIsDark(document.documentElement.classList.contains("dark"));
+      }
+    }
+    window.addEventListener("payments-theme-change", onThemeChange);
+    return () =>
+      window.removeEventListener("payments-theme-change", onThemeChange);
+  }, []);
 
   const normalizedCurrency = props.currency.trim().toUpperCase() || "USD";
   const safeCurrencyCode = normalizedCurrency.replace(/[^A-Z]/g, "") || "USD";
@@ -170,7 +190,7 @@ export function PayPalSmartButton(props: {
       buttons = paypal.Buttons({
         style: {
           layout: "vertical",
-          color: "gold",
+          color: isDark ? "black" : "gold",
           shape: "rect",
           label: "paypal",
           height: 44,
@@ -251,7 +271,7 @@ export function PayPalSmartButton(props: {
         container.innerHTML = "";
       }
     };
-  }, [sdkState, namespace, props.clientId]);
+  }, [sdkState, namespace, props.clientId, isDark]);
 
   if (sdkState === "fallback") {
     return (
@@ -259,11 +279,19 @@ export function PayPalSmartButton(props: {
         type="button"
         disabled={props.disabled}
         onClick={() => props.onFallbackClick?.()}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FFC439] px-4 py-3 text-sm font-bold text-[#003087] shadow-xs transition hover:bg-[#f5ba2e] disabled:opacity-60"
+        className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold shadow-xs transition disabled:opacity-60 ${
+          isDark
+            ? "bg-zinc-900 text-white ring-1 ring-white/15 hover:bg-zinc-800"
+            : "bg-[#FFC439] text-[#003087] hover:bg-[#f5ba2e]"
+        }`}
       >
         <span>{props.busy ? "Abriendo PayPal..." : "Pagar con PayPal"}</span>
         {props.isSandbox && (
-          <span className="rounded bg-[#003087]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase">
+          <span
+            className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+              isDark ? "bg-white/15 text-white" : "bg-[#003087]/10"
+            }`}
+          >
             Test
           </span>
         )}
@@ -273,9 +301,13 @@ export function PayPalSmartButton(props: {
 
   return (
     <div className={props.disabled ? "pointer-events-none opacity-60" : ""}>
-      <div ref={containerRef} />
+      <div ref={containerRef} style={{ colorScheme: "light" }} />
       {sdkState === "loading" && (
-        <div className="h-11 animate-pulse rounded-xl bg-amber-100/70" />
+        <div
+          className={`h-11 animate-pulse rounded-xl ${
+            isDark ? "bg-zinc-800/80" : "bg-amber-100/70"
+          }`}
+        />
       )}
     </div>
   );
