@@ -415,7 +415,7 @@ export function StorefrontView(props: {
               © {new Date().getFullYear()} {props.store.name}. Pagos procesados de
               forma segura (PCI-free).
             </p>
-            {!props.hidePoweredBy && <PoweredByBadge />}
+            <PoweredByBadge />
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4">
             {props.store.supportEmail && (

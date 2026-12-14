@@ -4238,12 +4238,12 @@ export function DashboardWorkspace(props: {
                           : "border-slate-200/80 bg-slate-50/60"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="font-bold text-slate-900">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-bold leading-snug text-slate-900">
                           {meta.title}
                         </span>
                         <span
-                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                          className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${
                             enabled
                               ? "bg-emerald-100 text-emerald-800"
                               : "bg-slate-200 text-slate-600"
