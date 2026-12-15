@@ -77,7 +77,7 @@ export async function runDatabaseBackupToTelegram(options?: {
   // Ensure DB & migrations are initialized
   await getDb();
 
-  const appName = (await getEnv("APP_NAME")) || "Payments";
+  const appName = (await getEnv("APP_NAME")) || "PayFlan";
   const stamp = new Date()
     .toISOString()
     .slice(0, 16)

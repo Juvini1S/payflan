@@ -574,17 +574,17 @@ export function DashboardWorkspace(props: {
     setProdLicense(true);
     setProdLicensePrefix("PRO");
     setProdLicenseFormat("ed25519_pro");
-    setProdCategory("Payments");
-    setProdName("Payments Pro (Self-Hosted)");
+    setProdCategory("PayFlan");
+    setProdName("PayFlan Pro (Self-Hosted)");
     setProdSlug("payments-pro");
     setProdPrice("49.00");
     setProdCurrency("USD");
     setProdModel("one_time");
     setProdDescription(
-      "Desbloquea Multi-tienda ilimitada y Dominios Personalizados con verificación DNS TXT en tu propia instancia self-hosted de Payments. Entrega automática inmediata de token firmado Ed25519.",
+      "Desbloquea Multi-tienda ilimitada, Dominios Personalizados, White-label en recibos/correos, Visor de Seguridad, Alertas Discord/Slack y Editor de Correos en tu propia instancia self-hosted de PayFlan. Entrega automática inmediata de token firmado Ed25519.",
     );
     setProdDeliveryContent(
-      "Pasos para activar tu licencia Payments Pro:\n1. Inicia sesión en tu instancia self-hosted de Payments.\n2. Ve a Dashboard → Multi-tienda & Pro.\n3. Pega tu token PAYLIC1... y haz clic en Activar Licencia Pro.\n\n¡Listo! Multi-tienda y Dominios Personalizados quedan habilitados al instante sin depender de servidores externos.",
+      "Pasos para activar tu licencia PayFlan Pro:\n1. Inicia sesión en tu instancia self-hosted de PayFlan.\n2. Ve a Dashboard → Multi-tienda & Pro.\n3. Pega tu token PAYLIC1... y haz clic en Activar Licencia Pro.\n\n¡Listo! Todas las funciones Pro quedan habilitadas al instante sin depender de servidores externos.",
     );
     setProdLicensePlan("pro");
     setProdExternalId("");
@@ -2195,7 +2195,7 @@ export function DashboardWorkspace(props: {
                       Conecta una pasarela de pago para aceptar pagos
                     </p>
                     <p className="mt-0.5 text-xs text-slate-600">
-                      Tus clientes pagan directo a tu cuenta — Payments nunca retiene tus fondos.
+                      Tus clientes pagan directo a tu cuenta — PayFlan nunca retiene tus fondos.
                     </p>
                   </div>
                   <button
@@ -2445,7 +2445,7 @@ export function DashboardWorkspace(props: {
                         onClick={applyPaymentsProPreset}
                         className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
                       >
-                        + Payments Pro (Ed25519)
+                        + PayFlan Pro (Ed25519)
                       </button>
                     )}
                   </div>
@@ -2679,7 +2679,7 @@ export function DashboardWorkspace(props: {
                               {
                                 value: "ed25519_pro",
                                 label:
-                                  "Token firmado Ed25519 (PAYLIC1... para Payments Pro)",
+                                  "Token firmado Ed25519 (PAYLIC1... para PayFlan Pro)",
                               },
                             ]}
                           />
@@ -4218,7 +4218,7 @@ export function DashboardWorkspace(props: {
                 <strong className="text-slate-900">
                   {props.initialLicense.valid
                     ? `${props.initialLicense.holderEmail || props.initialLicense.keyPrefix} (máx. ${props.initialLicense.maxStores ?? "ilimitadas"} tiendas)`
-                    : "Plan Core (1 tienda · sello Powered by Payments activo)"}
+                    : "Plan Core (1 tienda · sello Powered by PayFlan activo)"}
                 </strong>
               </p>
 
@@ -4309,7 +4309,7 @@ export function DashboardWorkspace(props: {
                     </span>
                   </div>
                   <p className="text-xs text-slate-500">
-                    Genera tokens firmados `PAYLIC1...` manualmente, o vende en piloto automático creando un producto con la plantilla <strong>+ Payments Pro (Ed25519)</strong> en Productos.
+                    Genera tokens firmados `PAYLIC1...` manualmente, o vende en piloto automático creando un producto con la plantilla <strong>+ PayFlan Pro (Ed25519)</strong> en Productos.
                   </p>
                   <div className="grid grid-cols-3 gap-2">
                     <input

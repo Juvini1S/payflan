@@ -131,7 +131,7 @@ export async function runLicenseExpiryReminders(options?: {
 
       const customerEmail = customer?.email || order?.customerEmail || "";
       const customerName = customer?.name || order?.customerName || "";
-      const storeName = store?.name || "Payments";
+      const storeName = store?.name || "PayFlan";
       const productName = product?.name || "Licencia";
       const renewUrl = product
         ? `${appUrl}/buy/${product.slug}${store && !store.isDefault ? `?store=${encodeURIComponent(store.slug)}` : ""}`

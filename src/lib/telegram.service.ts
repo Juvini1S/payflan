@@ -185,7 +185,7 @@ export async function sendStoreTelegramAlert(
     const store = await db.query.stores.findFirst({
       where: eq(stores.id, storeId),
     });
-    storeName = store?.name || "Payments";
+    storeName = store?.name || "PayFlan";
   }
 
   const html = formatTelegramAlertHtml({ ...input, storeName });

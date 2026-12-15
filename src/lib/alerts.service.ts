@@ -61,7 +61,7 @@ export function buildSlackAlertPayload(input: TelegramAlertInput) {
         type: "section",
         text: {
           type: "mrkdwn",
-          text: lines.join("\n") || "Notificación de Payments",
+          text: lines.join("\n") || "Notificación de PayFlan",
         },
       },
     ],
@@ -146,7 +146,7 @@ export async function sendStoreMultichannelAlerts(
     const encKey = await requireEnv("ENCRYPTION_KEY");
     const enriched: TelegramAlertInput = {
       ...input,
-      storeName: input.storeName || store.name || "Payments",
+      storeName: input.storeName || store.name || "PayFlan",
     };
 
     const tasks: Promise<unknown>[] = [];

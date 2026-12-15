@@ -32,7 +32,7 @@ export const PLATFORM_PRO_FEATURE_LABELS: Record<
   white_label: {
     title: "White-label en recibos y correos",
     description:
-      "Oculta 'Powered by Payments' en recibos de orden y correos (permanece en tienda y checkout).",
+      "Oculta 'Powered by PayFlan' en recibos de orden y correos (permanece en tienda y checkout).",
   },
   security_audit: {
     title: "Visor de Seguridad y Auditoría",

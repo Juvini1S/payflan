@@ -1,4 +1,8 @@
-# Payments
+<p align="center">
+  <img src="public/brand/github-banner.webp" alt="PayFlan — Self-hosted online store platform" width="100%" />
+</p>
+
+# PayFlan
 
 **Motor self-hosted de pasarelas de pago y comercio digital para Guatemala, Latinoamérica y el mundo.**  
 Cobra directo en tu propia cuenta — **sin comisiones por transacción ni intermediarios** — desde un solo contenedor Docker o en Cloudflare Workers.
@@ -9,7 +13,7 @@ Cobra directo en tu propia cuenta — **sin comisiones por transacción ni inter
 
 ---
 
-## ¿Por qué Payments?
+## ¿Por qué PayFlan?
 
 - **100% tuyo, 0% comisión extra:** Tus compradores pagan directamente a tu cuenta de Stripe, PayPal, Recurrente, Mercado Pago o banco local.
 - **PCI-free por diseño:** Nunca toca ni almacena tarjetas en tu servidor (checkouts embebidos, Smart Buttons y flujos alojados oficiales).
@@ -17,9 +21,9 @@ Cobra directo en tu propia cuenta — **sin comisiones por transacción ni inter
 
 ---
 
-## Core (Gratis / Open-Source) vs Payments Pro
+## Core (Gratis / Open-Source) vs PayFlan Pro
 
-| Funcionalidad | Payments Core (Apache-2.0) | Payments Pro |
+| Funcionalidad | PayFlan Core (Apache-2.0) | PayFlan Pro |
 | --- | :---: | :---: |
 | **14 pasarelas activas** (Globales, Guatemala y LatAm) | ✅ | ✅ |
 | Productos digitales, archivos descargables y variantes (mensual/anual/vitalicia) | ✅ | ✅ |
@@ -33,10 +37,14 @@ Cobra directo en tu propia cuenta — **sin comisiones por transacción ni inter
 | Interfaz moderna con **Modo Día / Modo Noche** | ✅ | ✅ |
 | **Multi-tienda ilimitada** (catálogo, marca, pasarelas y webhooks aislados) | 1 tienda | ✅ Ilimitadas |
 | **Dominios personalizados por tienda** (verificación DNS TXT + routing `Host`) | ❌ | ✅ Ilimitados |
+| **White-label en recibos y correos** (oculta el sello en comprobantes y emails) | ❌ | ✅ |
+| **Visor de Seguridad y Auditoría** (logins fallidos, CSRF, rate limits, webhooks) | ❌ | ✅ |
+| **Alertas multicanal en Discord y Slack** (webhooks cifrados por tienda) | ❌ | ✅ |
+| **Editor de Correos por tienda** (asunto, bienvenida, firma y color) | ❌ | ✅ |
 | Validación offline criptográfica **Ed25519** (sin telemetría ni servidores externos) | — | ✅ |
 
-> **¿Necesitas Multi-tienda o Dominios Personalizados?**  
-> 👉 [**Obtener licencia Payments Pro**](https://pagos.dennis.gt/buy/payments-pro) — entrega instantánea de tu token oficial `PAYLIC1...` firmado con Ed25519. Actívalo en segundos desde **Dashboard → Multi-tienda & Pro**.
+> **¿Necesitas PayFlan Pro?**  
+> 👉 [**Obtener licencia PayFlan Pro**](https://pagos.dennis.gt/buy/payments-pro) — entrega instantánea de tu token oficial `PAYLIC1...` firmado con Ed25519. Actívalo en segundos desde **Dashboard → Multi-tienda & Pro**.
 
 ---
 

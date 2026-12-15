@@ -180,10 +180,10 @@ export function SecurityAuditPanel(props: {
       {!props.isPro ? (
         <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-6 text-center">
           <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-            FUNCIONALIDAD PAYMENTS PRO
+            FUNCIONALIDAD PAYFLAN PRO
           </p>
           <h3 className="mt-2 text-base font-bold text-slate-950">
-            Activa Payments Pro para inspeccionar el registro completo de eventos
+            Activa PayFlan Pro para inspeccionar el registro completo de eventos
           </h3>
           <p className="mx-auto mt-1.5 max-w-lg text-xs leading-5 text-slate-600">
             Todas las protecciones (CSRF, rate limiting, firmas HMAC y validación
@@ -195,7 +195,7 @@ export function SecurityAuditPanel(props: {
             onClick={props.onGoToPro}
             className="btn-primary mt-4 rounded-lg px-4 py-2 text-xs font-semibold transition"
           >
-            Activar Payments Pro →
+            Activar PayFlan Pro →
           </button>
         </div>
       ) : (

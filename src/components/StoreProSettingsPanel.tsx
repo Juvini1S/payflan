@@ -162,7 +162,7 @@ export function StoreProSettingsPanel(props: {
             White-label en recibos y correos
           </p>
           <p className="mt-0.5 text-xs text-slate-500">
-            Oculta el sello <strong>Powered by Payments</strong> en los recibos
+            Oculta el sello <strong>Powered by PayFlan</strong> en los recibos
             de orden y correos de compra (permanece visible en la tienda y el
             checkout).
           </p>

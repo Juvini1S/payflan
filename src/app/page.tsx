@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { gatewayConfigs, products, stores, users } from "@/db/schema";
+import { BRAND_NAME } from "@/lib/brand";
 import { requireSession } from "@/lib/auth";
 import { hasPlatformProFeature } from "@/lib/platform-license.service";
 import { resolveCustomDomainStore } from "@/lib/store-resolver";
@@ -28,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
     // Fall back to default metadata
   }
   return {
-    title: "Payments — Centro de tiendas y portal de pagos",
+    title: `${BRAND_NAME} — Centro de tiendas y portal de pagos`,
     description:
       "Explora nuestras tiendas digitales o consulta tus compras, licencias y descargas en el Portal de Clientes.",
   };

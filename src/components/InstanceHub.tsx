@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BRAND_NAME } from "@/lib/brand";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -107,7 +108,7 @@ export function InstanceHub(props: {
           <h1 className="mx-auto mt-4 max-w-2xl text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
             {hasStores
               ? "Explora nuestras tiendas digitales"
-              : "Tu instancia de Payments está lista"}
+              : `Tu instancia de ${BRAND_NAME} está lista`}
           </h1>
 
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">
@@ -382,7 +383,7 @@ export function InstanceHub(props: {
       {/* Minimal Footer */}
       <footer className="border-t border-slate-200/80 bg-white">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-5 py-5 text-xs text-slate-500 sm:flex-row sm:px-6">
-          <p>© {new Date().getFullYear()} Payments · Comercio digital seguro</p>
+          <p>© {new Date().getFullYear()} {BRAND_NAME} · Comercio digital seguro</p>
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/portal" className="hover:text-slate-800 hover:underline">
               Portal de Clientes

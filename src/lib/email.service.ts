@@ -65,7 +65,7 @@ export async function sendOrderReceiptEmail(
     : "";
   const poweredByHtml = input.whiteLabel
     ? ""
-    : `<p style="font-size: 11px; color: #94a3b8; margin-top: 24px; text-align: center;">Powered by <strong>Payments</strong></p>`;
+    : `<p style="font-size: 11px; color: #94a3b8; margin-top: 24px; text-align: center;">Powered by <strong>PayFlan</strong></p>`;
 
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #0f172a; line-height: 1.6;">
@@ -79,11 +79,11 @@ export async function sendOrderReceiptEmail(
       ${
         input.licenseKey
           ? `<div style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 12px; padding: 16px; margin: 20px 0;">
-              <p style="margin: 0 0 6px; font-size: 12px; text-transform: uppercase; color: #115e59; font-weight: 700;">${isProToken ? "Tu token oficial Payments Pro (Ed25519)" : "Tu llave de licencia"}</p>
+              <p style="margin: 0 0 6px; font-size: 12px; text-transform: uppercase; color: #115e59; font-weight: 700;">${isProToken ? "Tu token oficial PayFlan Pro (Ed25519)" : "Tu llave de licencia"}</p>
               <p style="margin: 0; font-family: monospace; font-size: ${isProToken ? "12px" : "18px"}; font-weight: 700; color: #134e4a; word-break: break-all;">${escapeHtml(input.licenseKey)}</p>
               ${
                 isProToken
-                  ? `<p style="margin: 12px 0 0; font-size: 12px; color: #0f766e;"><strong>Cómo activar:</strong> Abre tu instancia de Payments → <em>Dashboard → Multi-tienda &amp; Pro</em>, pega el token completo y haz clic en <strong>Activar Licencia Pro</strong>.</p>`
+                  ? `<p style="margin: 12px 0 0; font-size: 12px; color: #0f766e;"><strong>Cómo activar:</strong> Abre tu instancia de PayFlan → <em>Dashboard → Multi-tienda &amp; Pro</em>, pega el token completo y haz clic en <strong>Activar Licencia Pro</strong>.</p>`
                   : `<p style="margin: 10px 0 0; font-size: 12px; color: #0f766e;">Activación válida para 1 instancia activa a la vez (puedes desactivarla para moverla a otra instalación).</p>`
               }
             </div>`
@@ -236,7 +236,7 @@ export async function sendPasswordResetEmail(input: {
   const configuredProvider = (await getEnv("EMAIL_PROVIDER"))?.trim().toLowerCase();
   const provider = configuredProvider || (apiKey ? "resend" : "console");
   const from = (await getEnv("EMAIL_FROM")) || "no-reply@example.com";
-  const appName = input.appName || "Payments";
+  const appName = input.appName || "PayFlan";
   const support = input.supportEmail || "soporte@ejemplo.com";
   const safeName = input.userName.trim() ? escapeHtml(input.userName.trim()) : "";
   const greetingLine = safeName

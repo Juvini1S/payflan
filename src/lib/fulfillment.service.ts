@@ -302,7 +302,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     sendOrderReceiptEmail({
       toEmail: normalizedEmail,
       customerName: customer.name,
-      storeName: store?.name || "Payments Store",
+      storeName: store?.name || "PayFlan Store",
       supportEmail: store?.supportEmail,
       orderId: order.id,
       orderNumber: order.orderNumber,
@@ -320,7 +320,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     sendStoreTelegramAlert(order.storeId, {
       emoji: "💰",
       title: "Nueva venta confirmada",
-      storeName: store?.name || "Payments",
+      storeName: store?.name || "PayFlan",
       lines: [
         {
           label: "Producto",
