@@ -3,6 +3,7 @@ export type GatewayMode = "sandbox" | "live";
 export type Wave1GatewayId =
   | "stripe"
   | "paypal"
+  | "whop"
   | "recurrente"
   | "manual_bank_gt";
 

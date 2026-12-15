@@ -18,6 +18,7 @@ type PortalSection = "home" | "purchases" | "licenses" | "subscriptions" | "acco
 const GATEWAY_LABELS: Record<string, string> = {
   stripe: "Stripe",
   paypal: "PayPal",
+  whop: "Whop",
   recurrente: "Recurrente GT",
   manual_gt: "Transferencia bancaria",
   mercadopago: "Mercado Pago",

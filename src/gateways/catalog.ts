@@ -12,6 +12,7 @@ import { qpayProGateway } from "./qpaypro";
 import { recurrenteGateway } from "./recurrente";
 import { stripeGateway } from "./stripe";
 import { tilopayGateway } from "./tilopay";
+import { whopGateway } from "./whop";
 import type {
   GatewayMetadata,
   GatewayProviderId,
@@ -22,6 +23,7 @@ const adapterRegistry = new Map<GatewayProviderId, PaymentGatewayAdapter>([
   // Wave 1 (Global + Guatemala core)
   ["stripe", stripeGateway],
   ["paypal", paypalGateway],
+  ["whop", whopGateway],
   ["recurrente", recurrenteGateway],
   ["manual_bank_gt", manualBankGtGateway],
   // Wave 2 (Guatemala + LatAm)

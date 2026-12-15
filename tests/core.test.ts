@@ -33,6 +33,7 @@ import {
 import { verifyDlocalWebhookSignature } from "../src/gateways/dlocal";
 import { verifyNowPaymentsSignature } from "../src/gateways/crypto";
 import { listAllGateways, listImplementedGateways } from "../src/gateways/catalog";
+import { verifyWhopSignature, whopGateway } from "../src/gateways/whop";
 import {
   convertAmountCents,
   getAvailableCheckoutCurrencies,
@@ -398,7 +399,7 @@ test("SHA-256 licenseKeyHash and custom PREFIX-PLAN keys generate 8-4-4-8 format
   assert.equal(hash, await sha256Hex(proKey));
 });
 
-test("Gateway registry exposes all 14 implemented adapters across Waves 1, 2, and 3", () => {
+test("Gateway registry exposes all 15 implemented adapters across Waves 1, 2, and 3", () => {
   const implemented = listImplementedGateways().map((g) => g.id);
   assert.deepEqual(implemented.sort(), [
     "conekta",
@@ -415,8 +416,63 @@ test("Gateway registry exposes all 14 implemented adapters across Waves 1, 2, an
     "recurrente",
     "stripe",
     "tilopay",
+    "whop",
   ]);
-  assert.equal(listAllGateways().length, 14);
+  assert.equal(listAllGateways().length, 15);
+});
+
+test("Whop gateway verifies Standard Webhooks ws_ signatures and parses payment.succeeded", async () => {
+  const secret = "ws_test_whop_secret_1234567890abcdef";
+  const webhookId = "msg_whop_test_001";
+  const ts = String(Math.floor(Date.now() / 1000));
+  const rawBody = JSON.stringify({
+    id: webhookId,
+    type: "payment.succeeded",
+    data: {
+      id: "pay_whop_999",
+      final_amount: 29.99,
+      currency: "usd",
+      metadata: { orderId: "ord_whop_1", customerEmail: "buyer@example.com" },
+      checkout_configuration: { id: "ch_whop_123" },
+    },
+  });
+
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sigBytes = new Uint8Array(
+    await crypto.subtle.sign("HMAC", key, enc.encode(`${webhookId}.${ts}.${rawBody}`)),
+  );
+  let bin = "";
+  for (const b of sigBytes) bin += String.fromCharCode(b);
+  const sigHeader = `v1,${btoa(bin)}`;
+
+  const headers = new Headers({
+    "webhook-id": webhookId,
+    "webhook-timestamp": ts,
+    "webhook-signature": sigHeader,
+  });
+
+  assert.equal(await verifyWhopSignature(rawBody, headers, secret), true);
+  assert.equal(await verifyWhopSignature(rawBody + " ", headers, secret), false);
+  assert.equal(await verifyWhopSignature(rawBody, headers, "ws_wrong"), false);
+
+  const parsed = await whopGateway.verifyAndParseWebhook!(rawBody, headers, {
+    mode: "sandbox",
+    credentials: { apiKey: "apik_test", companyId: "biz_test", webhookSecret: secret },
+    publicConfig: {},
+  });
+  assert.equal(parsed?.type, "payment.succeeded");
+  assert.equal(parsed?.orderId, "ord_whop_1");
+  assert.equal(parsed?.gatewaySessionId, "ch_whop_123");
+  assert.equal(parsed?.gatewayPaymentId, "pay_whop_999");
+  assert.equal(parsed?.amountCents, 2999);
+  assert.equal(parsed?.currency, "USD");
 });
 
 test("Multi-currency conversion accurately converts USD <-> GTQ to the cent", () => {
