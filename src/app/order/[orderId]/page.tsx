@@ -23,7 +23,12 @@ export const dynamic = "force-dynamic";
 
 export default async function OrderStatusPage(props: {
   params: Promise<{ orderId: string }>;
-  searchParams: Promise<{ status?: string; token?: string; PayerID?: string }>;
+  searchParams: Promise<{
+    status?: string;
+    token?: string;
+    PayerID?: string;
+    payment?: string;
+  }>;
 }) {
   const { orderId } = await props.params;
   const search = await props.searchParams;
@@ -65,6 +70,40 @@ export default async function OrderStatusPage(props: {
       }
     } catch {
       // Leave order in current state if PayPal has not yet approved capture
+    }
+  }
+
+  // If the customer returned from Whop embedded checkout with a payment ID (`pay_...`), verify server-to-server
+  if (
+    order.status === "pending" &&
+    order.gatewayProvider === "whop" &&
+    search.payment &&
+    search.payment.startsWith("pay_")
+  ) {
+    try {
+      const { adapter, context } = await loadStoreGatewayRuntime(
+        order.storeId,
+        "whop",
+        order.gatewayMode as GatewayMode,
+      );
+      if (adapter.capturePayment) {
+        const verified = await adapter.capturePayment(
+          { gatewaySessionId: search.payment, orderId: order.id },
+          context,
+        );
+        if (verified.paid) {
+          await fulfillPaidOrder({
+            orderId: order.id,
+            gatewayPaymentId: verified.gatewayPaymentId,
+          });
+          const refreshed = await db.query.orders.findFirst({
+            where: eq(orders.id, order.id),
+          });
+          if (refreshed) order = refreshed;
+        }
+      }
+    } catch {
+      // Leave order in pending state if Whop payment is not yet settled
     }
   }
 
@@ -214,6 +253,31 @@ export default async function OrderStatusPage(props: {
         {order.status === "paid" && product?.deliveryContent && (
           <div className="mt-4 whitespace-pre-wrap rounded-xl border border-slate-200/70 bg-slate-50/80 p-4 text-sm text-slate-700">
             {product.deliveryContent}
+          </div>
+        )}
+
+        {order.status === "pending" && product && (
+          <div className="mt-5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-4 text-xs text-amber-900">
+            <p className="font-semibold">
+              Esta orden aún está pendiente de confirmación de pago.
+            </p>
+            <p className="mt-1 text-amber-800">
+              Si ya pagaste, espera unos segundos y recarga esta página. Si el pago fue cancelado o rechazado, puedes iniciar un nuevo intento seguro.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link
+                href={`/order/${order.id}${search.payment ? `?payment=${encodeURIComponent(search.payment)}` : ""}`}
+                className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-50"
+              >
+                ↻ Verificar estado
+              </Link>
+              <Link
+                href={`/buy/${product.slug}${store ? `?store=${encodeURIComponent(store.slug)}` : ""}`}
+                className="btn-primary rounded-lg px-3.5 py-1.5 font-semibold"
+              >
+                Reintentar pago →
+              </Link>
+            </div>
           </div>
         )}
 

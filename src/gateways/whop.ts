@@ -299,6 +299,48 @@ export const whopGateway: PaymentGatewayAdapter = {
     };
   },
 
+  async capturePayment(
+    input: { gatewaySessionId: string; orderId: string },
+    ctx: GatewayRuntimeContext,
+  ) {
+    const apiKey = ctx.credentials.apiKey?.trim();
+    if (!apiKey) throw new Error("Whop apiKey is required.");
+
+    const paymentId = input.gatewaySessionId.trim();
+    if (!paymentId.startsWith("pay_")) {
+      return { paid: false };
+    }
+
+    const payment = await whopRequest<{
+      id: string;
+      status?: string;
+      substatus?: string;
+      metadata?: Record<string, string>;
+    }>(
+      ctx.mode,
+      `/payments/${encodeURIComponent(paymentId)}`,
+      apiKey,
+      undefined,
+      "GET",
+    );
+
+    const metaOrderId = payment.metadata?.orderId;
+    if (metaOrderId && metaOrderId !== input.orderId) {
+      throw new Error("Whop payment metadata does not match this order.");
+    }
+
+    const paid =
+      payment.status === "paid" ||
+      payment.status === "succeeded" ||
+      payment.substatus === "succeeded";
+
+    return {
+      paid,
+      gatewayPaymentId: payment.id,
+      raw: payment,
+    };
+  },
+
   async verifyAndParseWebhook(
     rawBody: string,
     headers: Headers,

@@ -108,7 +108,10 @@ export function WhopEmbeddedCheckout(props: {
             onLoadingChange={(isLoading) => setLoading(isLoading)}
             onComplete={(payload) => {
               if (payload.result === "payment" && props.onSuccess) {
-                props.onSuccess(`/order/${props.orderId}?status=success`);
+                const payParam = payload.paymentId
+                  ? `&payment=${encodeURIComponent(payload.paymentId)}`
+                  : "";
+                props.onSuccess(`/order/${props.orderId}?status=success${payParam}`);
               }
             }}
           >
