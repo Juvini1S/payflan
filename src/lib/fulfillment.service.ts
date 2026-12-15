@@ -23,6 +23,7 @@ import {
 import { hasPlatformProFeature } from "./platform-license.service";
 import { formatMoney } from "./pricing";
 import { sendStoreTelegramAlert } from "./telegram.service";
+import { recordIssuedProLicense } from "./issued-pro-licenses.service";
 import { dispatchStoreWebhooks } from "./webhooks.service";
 
 export interface FulfillOrderInput {
@@ -205,13 +206,14 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
 
     let licenseKey = generateLicenseKey(prefix, product.licensePlan);
 
-    // Optional vendor autopilot: sign an Ed25519 Payments Pro token (`PAYLIC1...`)
+    // Optional vendor autopilot: sign an Ed25519 PayFlan Pro token (`PAYLIC1...`)
     if (product.licenseFormat === "ed25519_pro") {
       const issuerPrivateKey = await getEnv("LICENSE_ISSUER_PRIVATE_KEY");
       if (issuerPrivateKey) {
+        const proKeyId = generateLicenseKey("PRO");
         licenseKey = await signPlatformLicense(
           {
-            key: generateLicenseKey("PRO"),
+            key: proKeyId,
             plan: "pro",
             email: normalizedEmail,
             features: [...PLATFORM_PRO_FEATURES],
@@ -220,6 +222,22 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
             expiresAt: licenseExpiresAt,
           },
           issuerPrivateKey,
+        );
+        await recordIssuedProLicense({
+          licenseKey: proKeyId,
+          holderEmail: normalizedEmail,
+          holderName: order.customerName || "",
+          note: `Venta automática (${order.orderNumber})`,
+          source: "checkout",
+          orderId: order.id,
+          storeId: order.storeId,
+          token: licenseKey,
+          maxStores: seatLimit,
+          features: [...PLATFORM_PRO_FEATURES],
+          expiresAt: licenseExpiresAt,
+          issuedAt: now,
+        }).catch((err) =>
+          console.error("[Fulfillment] Failed to record issued Pro ledger:", err),
         );
       }
     }

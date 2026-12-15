@@ -22,6 +22,7 @@ export type OutboundWebhookEvent =
   | "subscription.created"
   | "subscription.renewed"
   | "subscription.cancelled"
+  | "pro_license.issued"
   | "auth.password_reset_requested";
 
 export async function dispatchStoreWebhooks(

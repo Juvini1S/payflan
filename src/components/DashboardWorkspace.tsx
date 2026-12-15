@@ -18,6 +18,7 @@ import {
 } from "@/lib/platform-license";
 import { CustomSelect } from "./CustomSelect";
 import { BrandLogo } from "./BrandLogo";
+import { IssuedProLedgerPanel } from "./IssuedProLedgerPanel";
 import { SecurityAuditPanel } from "./SecurityAuditPanel";
 import { StoreProSettingsPanel } from "./StoreProSettingsPanel";
 
@@ -4295,58 +4296,7 @@ export function DashboardWorkspace(props: {
                 </button>
               </form>
 
-              {props.isLicenseIssuer && (
-                <form
-                  onSubmit={handleIssueProLicense}
-                  className="space-y-3 border-t border-slate-200 pt-5"
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-bold text-slate-900">
-                      Emisor de Licencias Pro (Vendor)
-                    </h3>
-                    <span className="rounded bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
-                      Ed25519 Activo
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Genera tokens firmados `PAYLIC1...` manualmente, o vende en piloto automático creando un producto con la plantilla <strong>+ PayFlan Pro (Ed25519)</strong> en Productos.
-                  </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    <input
-                      type="email"
-                      required
-                      value={issueEmail}
-                      onChange={(e) => setIssueEmail(e.target.value)}
-                      placeholder="cliente@empresa.com"
-                      className="col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                    />
-                    <input
-                      type="number"
-                      min="1"
-                      value={issueMaxStores}
-                      onChange={(e) => setIssueMaxStores(e.target.value)}
-                      placeholder="Tiendas (∞)"
-                      className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="rounded-lg btn-primary px-4 py-2 text-xs font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
-                  >
-                    Emitir nueva licencia Pro
-                  </button>
-                  {issuedProToken && (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs">
-                      <p className="font-bold text-emerald-900">
-                        Token Pro firmado (entrégalo a tu cliente):
-                      </p>
-                      <p className="mt-1 select-all break-all font-mono text-[11px] text-emerald-950">
-                        {issuedProToken}
-                      </p>
-                    </div>
-                  )}
-                </form>
-              )}
+              {props.isLicenseIssuer && <IssuedProLedgerPanel />}
             </section>
 
             <section className="space-y-6 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">

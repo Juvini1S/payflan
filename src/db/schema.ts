@@ -495,3 +495,26 @@ export const securityEvents = sqliteTable(
     index("idx_security_events_event").on(t.event),
   ],
 );
+
+export const issuedProLicenses = sqliteTable(
+  "issued_pro_licenses",
+  {
+    id: text("id").primaryKey(),
+    licenseKey: text("license_key").notNull().unique(),
+    holderEmail: text("holder_email").notNull(),
+    holderName: text("holder_name").notNull().default(""),
+    note: text("note").notNull().default(""),
+    source: text("source").notNull().default("manual"), // manual | checkout
+    orderId: text("order_id"),
+    tokenPreview: text("token_preview").notNull(),
+    tokenEncrypted: text("token_encrypted").notNull(),
+    maxStores: integer("max_stores"),
+    featuresJson: text("features_json").notNull().default("[]"),
+    expiresAt: text("expires_at"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    index("idx_issued_pro_email").on(t.holderEmail),
+    index("idx_issued_pro_created").on(t.createdAt),
+  ],
+);
