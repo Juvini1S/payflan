@@ -402,3 +402,66 @@ export async function sendLicenseExpiryReminderEmail(
     `[Payments Email] Expiry reminder for ${input.toEmail} | ${input.productName} | ${input.licenseKey} | expires ${input.expiresAtFormatted}`,
   );
 }
+
+export async function sendPortalOtpEmail(input: {
+  toEmail: string;
+  code: string;
+  storeName?: string;
+}): Promise<boolean> {
+  const provider = (await getEnv("EMAIL_PROVIDER")) || "console";
+  const from = (await getEnv("EMAIL_FROM")) || "noreply@localhost";
+  const brand = input.storeName || "PayFlan";
+  const subject = `Tu código de acceso al Portal de Clientes (${input.code}) — ${brand}`;
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; color: #0f172a; line-height: 1.6;">
+      <h2 style="margin-bottom: 6px;">Código de acceso al Portal de Clientes</h2>
+      <p style="color: #475569; margin-top: 0;">Usa este código de 6 dígitos para consultar tus compras, descargas, licencias y suscripciones en <strong>${escapeHtml(brand)}</strong>.</p>
+      <div style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 14px; padding: 20px; margin: 22px 0; text-align: center;">
+        <p style="margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: #0f766e; font-weight: 700;">Tu código de verificación</p>
+        <p style="margin: 0; font-family: monospace; font-size: 32px; letter-spacing: 0.25em; font-weight: 800; color: #134e4a;">${escapeHtml(input.code)}</p>
+        <p style="margin: 10px 0 0; font-size: 12px; color: #0f766e;">Válido durante 15 minutos.</p>
+      </div>
+      <p style="font-size: 12px; color: #64748b;">Si no solicitaste este código, puedes ignorar este mensaje.</p>
+      <p style="font-size: 11px; color: #94a3b8; margin-top: 24px; text-align: center;">Powered by <strong>PayFlan</strong></p>
+    </div>
+  `;
+
+  if (provider === "resend") {
+    const apiKey = await getEnv("RESEND_API_KEY");
+    if (!apiKey) {
+      console.warn(
+        "[PayFlan Email] EMAIL_PROVIDER=resend but RESEND_API_KEY is missing.",
+      );
+      return false;
+    }
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.toEmail],
+        subject,
+        html,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      console.error(
+        "[PayFlan Email] Resend portal OTP error:",
+        res.status,
+        await res.text(),
+      );
+      return false;
+    }
+    return true;
+  }
+
+  console.log(
+    `[PayFlan Email] Portal OTP for ${input.toEmail} (${brand}): ${input.code}`,
+  );
+  return true;
+}

@@ -4,13 +4,16 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { customers, orders, subscriptions } from "@/db/schema";
 import type { GatewayMode, GatewayProviderId } from "@/gateways/types";
+import { getCustomerSession } from "@/lib/auth";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
 import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
 
-const cancelSchema = z.object({
-  email: z.string().email(),
-  orderNumber: z.string().min(3),
-});
+const cancelSchema = z
+  .object({
+    email: z.string().email().optional(),
+    orderNumber: z.string().min(3).optional(),
+  })
+  .optional();
 
 export async function POST(
   request: Request,
@@ -18,7 +21,8 @@ export async function POST(
 ) {
   try {
     const { subscriptionId } = await context.params;
-    const body = cancelSchema.parse(await request.json());
+    const rawBody = await request.json().catch(() => ({}));
+    const body = cancelSchema.parse(rawBody);
     const db = await getDb();
 
     const sub = await db.query.subscriptions.findFirst({
@@ -31,25 +35,42 @@ export async function POST(
       );
     }
 
-    // Verify customer ownership using email + verified paid order in the same store
-    const normalizedEmail = body.email.trim().toLowerCase();
-    const customer = await db.query.customers.findFirst({
-      where: and(
-        eq(customers.id, sub.customerId),
-        eq(customers.email, normalizedEmail),
-      ),
-    });
-    const order = await db.query.orders.findFirst({
-      where: and(
-        eq(orders.orderNumber, body.orderNumber.trim().toUpperCase()),
-        eq(orders.customerEmail, normalizedEmail),
-        eq(orders.storeId, sub.storeId),
-        eq(orders.status, "paid"),
-      ),
-    });
-    if (!customer || !order) {
+    // 1. Check authenticated HttpOnly customer portal session first
+    const session = await getCustomerSession();
+    let authorizedEmail: string | null = null;
+
+    if (
+      session &&
+      session.customerId === sub.customerId &&
+      session.storeId === sub.storeId
+    ) {
+      authorizedEmail = session.email;
+    } else if (body?.email && body?.orderNumber) {
+      // 2. Fallback: verify customer ownership using email + verified paid order in the same store
+      const normalizedEmail = body.email.trim().toLowerCase();
+      const customer = await db.query.customers.findFirst({
+        where: and(
+          eq(customers.id, sub.customerId),
+          eq(customers.email, normalizedEmail),
+        ),
+      });
+      const order = await db.query.orders.findFirst({
+        where: and(
+          eq(orders.orderNumber, body.orderNumber.trim().toUpperCase()),
+          eq(orders.customerEmail, normalizedEmail),
+          eq(orders.storeId, sub.storeId),
+          eq(orders.status, "paid"),
+        ),
+      });
+      if (customer && order) {
+        authorizedEmail = normalizedEmail;
+      }
+    }
+
+    if (!authorizedEmail) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
     }
+    const normalizedEmail = authorizedEmail;
 
     if (sub.status === "cancelled") {
       return NextResponse.json({ ok: true, status: "cancelled" });

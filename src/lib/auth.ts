@@ -10,7 +10,9 @@ import { getAppUrl, requireEnv } from "./env";
 
 const SESSION_COOKIE = "payments_session";
 const CUSTOMER_COOKIE = "payments_customer_session";
+const PORTAL_OTP_COOKIE = "payflan_portal_otp";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
+const PORTAL_OTP_TTL_SECONDS = 60 * 15;
 
 export interface SessionPayload {
   userId: string;
@@ -117,6 +119,78 @@ export async function createCustomerSessionCookie(
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   });
+}
+
+export async function clearCustomerSessionCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(CUSTOMER_COOKIE);
+}
+
+export interface PortalOtpChallenge {
+  email: string;
+  storeId: string;
+  customerId: string;
+  codeHash: string;
+  attempts: number;
+}
+
+export async function setPortalOtpCookie(
+  challenge: PortalOtpChallenge,
+): Promise<void> {
+  const token = await new SignJWT({
+    email: challenge.email,
+    storeId: challenge.storeId,
+    customerId: challenge.customerId,
+    codeHash: challenge.codeHash,
+    attempts: challenge.attempts,
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject("portal-otp")
+    .setIssuedAt()
+    .setExpirationTime(`${PORTAL_OTP_TTL_SECONDS}s`)
+    .sign(await getJwtKey());
+
+  const cookieStore = await cookies();
+  const isHttps = (await getAppUrl()).startsWith("https://");
+  cookieStore.set(PORTAL_OTP_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isHttps,
+    path: "/",
+    maxAge: PORTAL_OTP_TTL_SECONDS,
+  });
+}
+
+export async function getPortalOtpCookie(): Promise<PortalOtpChallenge | null> {
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(PORTAL_OTP_COOKIE)?.value;
+    if (!token) return null;
+    const { payload } = await jwtVerify(token, await getJwtKey());
+    if (
+      payload.sub !== "portal-otp" ||
+      typeof payload.email !== "string" ||
+      typeof payload.storeId !== "string" ||
+      typeof payload.customerId !== "string" ||
+      typeof payload.codeHash !== "string"
+    ) {
+      return null;
+    }
+    return {
+      email: payload.email,
+      storeId: payload.storeId,
+      customerId: payload.customerId,
+      codeHash: payload.codeHash,
+      attempts: typeof payload.attempts === "number" ? payload.attempts : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function clearPortalOtpCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(PORTAL_OTP_COOKIE);
 }
 
 export async function getCustomerSession(): Promise<CustomerSessionPayload | null> {

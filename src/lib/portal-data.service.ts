@@ -1,0 +1,278 @@
+import "server-only";
+
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { getDb } from "@/db";
+import {
+  licenseActivations,
+  orders,
+  productFiles,
+  productLicenses,
+  products,
+  productVariants,
+  stores,
+  subscriptions,
+} from "@/db/schema";
+
+export const VERIFIED_PORTAL_STATUSES = [
+  "paid",
+  "refunded",
+  "partially_refunded",
+] as const;
+
+export interface PortalDownloadItem {
+  id: string;
+  filename: string;
+  sizeBytes: number;
+  downloadUrl: string;
+}
+
+export interface PortalOrderItem {
+  id: string;
+  orderNumber: string;
+  status: string;
+  productName: string;
+  variantName: string | null;
+  gatewayProvider: string;
+  totalCents: number;
+  currency: string;
+  paidAt: string | null;
+  createdAt: string;
+  files: PortalDownloadItem[];
+}
+
+export interface PortalLicenseItem {
+  id: string;
+  licenseKey: string;
+  status: string;
+  productName: string;
+  variantName: string | null;
+  seatLimit: number | null;
+  expiresAt: string | null;
+  createdAt: string;
+  activeInstance: {
+    id: string;
+    instanceId: string;
+    instanceName: string;
+    activatedAt: string;
+    lastValidatedAt: string;
+  } | null;
+}
+
+export interface PortalSubscriptionItem {
+  id: string;
+  productName: string;
+  variantName: string | null;
+  gatewayProvider: string;
+  status: string;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  cancelledAt: string | null;
+  createdAt: string;
+}
+
+export interface PortalStoreBranding {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  primaryColor: string;
+  supportEmail: string | null;
+}
+
+export interface PortalDashboardData {
+  email: string;
+  store: PortalStoreBranding | null;
+  orders: PortalOrderItem[];
+  licenses: PortalLicenseItem[];
+  subscriptions: PortalSubscriptionItem[];
+  limitedSingleOrderMode: boolean;
+}
+
+export async function loadCustomerPortalData(input: {
+  customerId: string;
+  storeId: string;
+  email: string;
+}): Promise<PortalDashboardData> {
+  const db = await getDb();
+  const normalizedEmail = input.email.trim().toLowerCase();
+
+  const [storeRow, matchedOrders, matchedLicenses, matchedSubs] =
+    await Promise.all([
+      db.query.stores.findFirst({ where: eq(stores.id, input.storeId) }),
+      db.query.orders.findMany({
+        where: and(
+          eq(orders.customerEmail, normalizedEmail),
+          eq(orders.storeId, input.storeId),
+          inArray(orders.status, [...VERIFIED_PORTAL_STATUSES]),
+        ),
+        orderBy: [desc(orders.createdAt)],
+        limit: 40,
+      }),
+      db.query.productLicenses.findMany({
+        where: and(
+          eq(productLicenses.customerId, input.customerId),
+          eq(productLicenses.storeId, input.storeId),
+        ),
+        orderBy: [desc(productLicenses.createdAt)],
+        limit: 40,
+      }),
+      db.query.subscriptions.findMany({
+        where: and(
+          eq(subscriptions.customerId, input.customerId),
+          eq(subscriptions.storeId, input.storeId),
+        ),
+        orderBy: [desc(subscriptions.createdAt)],
+        limit: 40,
+      }),
+    ]);
+
+  const productIds = Array.from(
+    new Set([
+      ...matchedOrders.map((o) => o.productId),
+      ...matchedLicenses.map((l) => l.productId),
+      ...matchedSubs.map((s) => s.productId),
+    ]),
+  );
+  const variantIds = Array.from(
+    new Set(
+      [
+        ...matchedOrders.map((o) => o.variantId),
+        ...matchedLicenses.map((l) => l.variantId),
+        ...matchedSubs.map((s) => s.variantId),
+      ].filter((v): v is string => Boolean(v)),
+    ),
+  );
+  const licenseIds = matchedLicenses.map((l) => l.id);
+
+  const [productRows, variantRows, fileRows, activationRows] =
+    await Promise.all([
+      productIds.length > 0
+        ? db.query.products.findMany({
+            where: inArray(products.id, productIds),
+          })
+        : Promise.resolve([]),
+      variantIds.length > 0
+        ? db.query.productVariants.findMany({
+            where: inArray(productVariants.id, variantIds),
+          })
+        : Promise.resolve([]),
+      productIds.length > 0
+        ? db.query.productFiles.findMany({
+            where: inArray(productFiles.productId, productIds),
+          })
+        : Promise.resolve([]),
+      licenseIds.length > 0
+        ? db.query.licenseActivations.findMany({
+            where: and(
+              inArray(licenseActivations.licenseId, licenseIds),
+              isNull(licenseActivations.deactivatedAt),
+            ),
+            orderBy: [desc(licenseActivations.lastValidatedAt)],
+          })
+        : Promise.resolve([]),
+    ]);
+
+  const productMap = new Map(productRows.map((p) => [p.id, p]));
+  const variantMap = new Map(variantRows.map((v) => [v.id, v]));
+
+  const filesByProduct = new Map<string, Array<typeof productFiles.$inferSelect>>();
+  for (const f of fileRows) {
+    const list = filesByProduct.get(f.productId) ?? [];
+    list.push(f);
+    filesByProduct.set(f.productId, list);
+  }
+
+  const activeActivationByLicense = new Map<
+    string,
+    typeof licenseActivations.$inferSelect
+  >();
+  for (const act of activationRows) {
+    if (!activeActivationByLicense.has(act.licenseId)) {
+      activeActivationByLicense.set(act.licenseId, act);
+    }
+  }
+
+  return {
+    email: normalizedEmail,
+    store: storeRow
+      ? {
+          id: storeRow.id,
+          name: storeRow.name,
+          slug: storeRow.slug,
+          logoUrl: storeRow.logoUrl,
+          primaryColor: storeRow.primaryColor,
+          supportEmail: storeRow.supportEmail,
+        }
+      : null,
+    orders: matchedOrders.map((o) => {
+      const prod = productMap.get(o.productId);
+      const variant = o.variantId ? variantMap.get(o.variantId) : undefined;
+      const productFilesList = filesByProduct.get(o.productId) ?? [];
+      const eligibleFiles =
+        o.status === "paid"
+          ? productFilesList
+              .filter((f) => !f.variantId || f.variantId === o.variantId)
+              .map((f) => ({
+                id: f.id,
+                filename: f.filename,
+                sizeBytes: f.sizeBytes,
+                downloadUrl: `/api/downloads/${f.id}?orderId=${encodeURIComponent(o.id)}`,
+              }))
+          : [];
+
+      return {
+        id: o.id,
+        orderNumber: o.orderNumber,
+        status: o.status,
+        productName: prod?.name ?? "Producto digital",
+        variantName: variant?.name ?? null,
+        gatewayProvider: o.gatewayProvider,
+        totalCents: o.totalCents,
+        currency: o.currency,
+        paidAt: o.paidAt,
+        createdAt: o.createdAt,
+        files: eligibleFiles,
+      };
+    }),
+    licenses: matchedLicenses.map((l) => {
+      const prod = productMap.get(l.productId);
+      const variant = l.variantId ? variantMap.get(l.variantId) : undefined;
+      const act = activeActivationByLicense.get(l.id);
+      return {
+        id: l.id,
+        licenseKey: l.licenseKey,
+        status: l.status,
+        productName: prod?.name ?? "Licencia de software",
+        variantName: variant?.name ?? null,
+        seatLimit: l.seatLimit,
+        expiresAt: l.expiresAt,
+        createdAt: l.createdAt,
+        activeInstance: act
+          ? {
+              id: act.id,
+              instanceId: act.instanceId,
+              instanceName: act.instanceName,
+              activatedAt: act.activatedAt,
+              lastValidatedAt: act.lastValidatedAt,
+            }
+          : null,
+      };
+    }),
+    subscriptions: matchedSubs.map((s) => {
+      const prod = productMap.get(s.productId);
+      const variant = s.variantId ? variantMap.get(s.variantId) : undefined;
+      return {
+        id: s.id,
+        productName: prod?.name ?? "Suscripción",
+        variantName: variant?.name ?? null,
+        gatewayProvider: s.gatewayProvider,
+        status: s.status,
+        currentPeriodEnd: s.currentPeriodEnd,
+        cancelAtPeriodEnd: s.cancelAtPeriodEnd,
+        cancelledAt: s.cancelledAt,
+        createdAt: s.createdAt,
+      };
+    }),
+    limitedSingleOrderMode: false,
+  };
+}
