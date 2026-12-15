@@ -255,7 +255,9 @@ export const whopGateway: PaymentGatewayAdapter = {
     const variantPayload: Record<string, unknown> = {
       title: input.productName.slice(0, 120),
       billing_type: isSubscription ? "renewal" : "one_time",
-      initial_price: priceDecimal,
+      // For Whop renewal plans, first invoice charges `initial_price + renewal_price`.
+      // Keep `initial_price: 0` on subscriptions so the buyer is only charged once today.
+      initial_price: isSubscription ? 0 : priceDecimal,
       currency: currencyLower,
     };
 

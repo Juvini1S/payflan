@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BankAccountInstruction } from "@/gateways/types";
 import {
@@ -147,7 +147,9 @@ export function CheckoutForm(props: {
   } | null>(null);
   const [proofRef, setProofRef] = useState("");
   const [proofSubmitted, setProofSubmitted] = useState(false);
+  const lastAutoAttemptRef = useRef<string>("");
 
+  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const checkoutFingerprint = `${variantId}|${extraSeats}|${appliedCoupon ?? ""}|${selectedCurrency}|${props.product.pricingModel === "pwyw" ? customAmount : ""}`;
 
   // Invalidate active embedded session if the buyer changes price/seats/coupon/currency
@@ -451,19 +453,47 @@ export function CheckoutForm(props: {
     orderedGateways.find((g) => g.provider === selectedProvider) ??
     orderedGateways[0];
 
+  const handleGatewayClickRef = useRef(handleGatewayClick);
+  handleGatewayClickRef.current = handleGatewayClick;
+
+  // Auto-load & live-refresh embedded gateways (Whop & Recurrente) whenever
+  // the tab is active, email is valid, or price/seats/variant/currency changes.
+  useEffect(() => {
+    const provider = activeGateway?.provider;
+    if (provider !== "whop" && provider !== "recurrente") return;
+    if (totalCents <= 0 || !isEmailValid || busyProvider !== null) return;
+
+    const alreadySynced =
+      (provider === "whop" &&
+        embeddedWhop?.fingerprint === checkoutFingerprint) ||
+      (provider === "recurrente" &&
+        embeddedRecurrente?.fingerprint === checkoutFingerprint);
+    if (alreadySynced) return;
+
+    const attemptKey = `${provider}|${checkoutFingerprint}|${email.trim().toLowerCase()}`;
+    if (lastAutoAttemptRef.current === attemptKey) return;
+
+    const timer = window.setTimeout(() => {
+      lastAutoAttemptRef.current = attemptKey;
+      void handleGatewayClickRef.current(provider);
+    }, 450);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    activeGateway?.provider,
+    totalCents,
+    isEmailValid,
+    busyProvider,
+    embeddedWhop?.fingerprint,
+    embeddedRecurrente?.fingerprint,
+    checkoutFingerprint,
+    email,
+  ]);
+
   function handleSelectTab(provider: string) {
     setSelectedProvider(provider);
     setError("");
-    // If buyer already entered a valid email and picks Whop, load it seamlessly inline
-    const cleanEmail = email.trim();
-    if (
-      provider === "whop" &&
-      !embeddedWhop &&
-      busyProvider === null &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)
-    ) {
-      void handleGatewayClick("whop");
-    }
+    lastAutoAttemptRef.current = "";
   }
 
   return (
@@ -920,24 +950,31 @@ export function CheckoutForm(props: {
                           onSuccess={(redirectUrl) => router.push(redirectUrl)}
                           onCancel={() => setEmbeddedWhop(null)}
                         />
-                      ) : (
-                        <div className="space-y-3">
-                          <p className="text-xs text-slate-500">
-                            {getGatewayHelperText("whop")}
-                          </p>
+                      ) : !isEmailValid ? (
+                        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-5 text-center text-xs text-slate-500 dark:border-white/15 dark:bg-zinc-900/50 dark:text-zinc-400">
+                          Ingresa tu correo electrónico arriba para cargar el formulario seguro de <strong>Whop</strong>.
+                        </div>
+                      ) : error ? (
+                        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-xs text-slate-600 dark:border-white/15 dark:bg-zinc-900/50 dark:text-zinc-300">
+                          <span>No se pudo cargar Whop.</span>
                           <button
                             type="button"
-                            disabled={busyProvider !== null}
-                            onClick={() => void handleGatewayClick("whop")}
-                            className="flex w-full items-center justify-center gap-2 rounded-xl btn-primary px-4 py-3 text-sm font-semibold text-white transition disabled:opacity-60"
+                            onClick={() => {
+                              lastAutoAttemptRef.current = "";
+                              setError("");
+                              void handleGatewayClick("whop");
+                            }}
+                            className="font-semibold text-amber-700 hover:underline dark:text-amber-400"
                           >
-                            <GatewayBrandIcon provider="whop" />
-                            <span>
-                              {busyProvider === "whop"
-                                ? "Cargando formulario Whop..."
-                                : `Continuar con Whop · ${formatMoney(totalCents, activeCurrency)}`}
-                            </span>
+                            ↻ Reintentar
                           </button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center gap-2.5 py-10 text-xs text-slate-500">
+                          <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-amber-500" />
+                          <span>
+                            Cargando formulario seguro de Whop ({formatMoney(totalCents, activeCurrency)})...
+                          </span>
                         </div>
                       )
                     ) : activeGateway.provider === "paypal" ? (
@@ -1014,24 +1051,31 @@ export function CheckoutForm(props: {
                           onSuccess={(redirectUrl) => router.push(redirectUrl)}
                           onCancel={() => setEmbeddedRecurrente(null)}
                         />
-                      ) : (
-                        <div className="space-y-3">
-                          <p className="text-xs text-slate-500">
-                            {getGatewayHelperText("recurrente")}
-                          </p>
+                      ) : !isEmailValid ? (
+                        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-5 text-center text-xs text-slate-500 dark:border-white/15 dark:bg-zinc-900/50 dark:text-zinc-400">
+                          Ingresa tu correo electrónico arriba para cargar el formulario seguro de <strong>Recurrente</strong>.
+                        </div>
+                      ) : error ? (
+                        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-xs text-slate-600 dark:border-white/15 dark:bg-zinc-900/50 dark:text-zinc-300">
+                          <span>No se pudo cargar Recurrente.</span>
                           <button
                             type="button"
-                            disabled={busyProvider !== null}
-                            onClick={() => void handleGatewayClick("recurrente")}
-                            className="flex w-full items-center justify-center gap-2 rounded-xl btn-primary px-4 py-3 text-sm font-semibold text-white transition disabled:opacity-60"
+                            onClick={() => {
+                              lastAutoAttemptRef.current = "";
+                              setError("");
+                              void handleGatewayClick("recurrente");
+                            }}
+                            className="font-semibold text-amber-700 hover:underline dark:text-amber-400"
                           >
-                            <GatewayBrandIcon provider="recurrente" />
-                            <span>
-                              {busyProvider === "recurrente"
-                                ? "Cargando formulario Recurrente..."
-                                : `Continuar con Recurrente · ${formatMoney(totalCents, activeCurrency)}`}
-                            </span>
+                            ↻ Reintentar
                           </button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center gap-2.5 py-10 text-xs text-slate-500">
+                          <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-500" />
+                          <span>
+                            Cargando formulario seguro de Recurrente ({formatMoney(totalCents, activeCurrency)})...
+                          </span>
                         </div>
                       )
                     ) : activeGateway.provider === "manual_bank_gt" ? (
