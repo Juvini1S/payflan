@@ -1,8 +1,8 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { platformLicenses } from "@/db/schema";
+import { platformLicenses, stores } from "@/db/schema";
 import { decryptWithSecret, encryptWithSecret, sha256Hex } from "./crypto";
 import { getAppUrl, getEnv, requireEnv } from "./env";
 import {
@@ -73,9 +73,17 @@ export async function activatePlatformLicense(
   }
 
   // Enforce 1-instance active lock against the Pro License Authority
+  const db = await getDb();
   const apiUrl = await resolveProLicenseApiUrl();
   if (apiUrl && result.licenseKey) {
-    const { instanceId, instanceUrl } = await getInstallationInstanceId();
+    const [{ instanceId, instanceUrl }, primaryStore] = await Promise.all([
+      getInstallationInstanceId(),
+      db.query.stores.findFirst({
+        orderBy: [desc(stores.isDefault), desc(stores.createdAt)],
+        columns: { name: true, slug: true },
+      }),
+    ]);
+    const storeName = primaryStore?.name?.trim() || "";
     let res: Response;
     try {
       res = await fetch(`${apiUrl}/api/v1/payflan/activate`, {
@@ -86,6 +94,7 @@ export async function activatePlatformLicense(
           token: cleanToken,
           instanceId,
           instanceUrl,
+          storeName,
           email: result.holderEmail || "",
         }),
         signal: AbortSignal.timeout(10_000),
@@ -106,7 +115,6 @@ export async function activatePlatformLicense(
   }
 
   const now = new Date().toISOString();
-  const db = await getDb();
   const encrypted = await encryptWithSecret(cleanToken, encSecret);
 
   const values = {
