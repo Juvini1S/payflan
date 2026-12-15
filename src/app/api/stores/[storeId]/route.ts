@@ -32,6 +32,7 @@ const updateStoreSchema = z.object({
     .optional(),
   defaultCurrency: z.string().length(3).optional(),
   supportEmail: z.string().email().nullable().optional().or(z.literal("")),
+  licenseApiUrl: z.string().max(300).nullable().optional(),
   allowedRedirectDomains: z.array(z.string().max(253)).optional(),
   currencyRates: z.record(z.string().length(3), z.number().positive()).optional(),
   telegramBotToken: z.string().max(200).optional(),
@@ -189,6 +190,29 @@ export async function PATCH(
       cleanEmailCustomizationJson = JSON.stringify(cleanEmail);
     }
 
+    let cleanLicenseApiUrl: string | null | undefined;
+    if (body.licenseApiUrl !== undefined) {
+      const trimmed = (body.licenseApiUrl || "").trim();
+      if (!trimmed) {
+        cleanLicenseApiUrl = null;
+      } else {
+        const check = validateWebhookTargetUrl(trimmed, {
+          allowHttp: process.env.NODE_ENV !== "production",
+        });
+        if (!check.valid || !check.normalizedUrl) {
+          return NextResponse.json(
+            {
+              error:
+                check.reason ||
+                "La URL de la API de Licencias debe ser un enlace https:// válido.",
+            },
+            { status: 400 },
+          );
+        }
+        cleanLicenseApiUrl = check.normalizedUrl.replace(/\/+$/, "");
+      }
+    }
+
     let cleanRatesJson: string | undefined;
     if (body.currencyRates !== undefined) {
       const cleanRates: Record<string, number> = {};
@@ -218,6 +242,9 @@ export async function PATCH(
           : {}),
         ...(body.supportEmail !== undefined
           ? { supportEmail: body.supportEmail || null }
+          : {}),
+        ...(cleanLicenseApiUrl !== undefined
+          ? { licenseApiUrl: cleanLicenseApiUrl }
           : {}),
         ...(body.allowedRedirectDomains !== undefined
           ? {

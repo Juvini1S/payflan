@@ -175,6 +175,7 @@ export default async function DashboardPage(props: {
       key={activeStore?.id ?? "no-store"}
       user={{ name: auth.user.name, email: auth.user.email }}
       appUrl={appUrl}
+      defaultExternalLicenseApiUrl={(await getEnv("EXTERNAL_LICENSE_API_URL"))?.trim() || ""}
       activeStoreId={activeStore?.id ?? ""}
       initialTab={search.tab}
       stores={userStores.map((s) => ({
@@ -186,6 +187,7 @@ export default async function DashboardPage(props: {
         primaryColor: s.primaryColor,
         defaultCurrency: s.defaultCurrency,
         supportEmail: s.supportEmail,
+        licenseApiUrl: s.licenseApiUrl,
         allowedRedirectDomainsJson: s.allowedRedirectDomainsJson,
         currencyRatesJson: s.currencyRatesJson,
         telegramChatId: s.telegramChatId,

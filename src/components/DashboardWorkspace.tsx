@@ -31,6 +31,7 @@ interface StoreItem {
   primaryColor: string;
   defaultCurrency: string;
   supportEmail: string | null;
+  licenseApiUrl: string | null;
   allowedRedirectDomainsJson: string;
   currencyRatesJson: string;
   telegramChatId: string | null;
@@ -190,6 +191,7 @@ function formatFileSize(bytes: number): string {
 export function DashboardWorkspace(props: {
   user: { name: string; email: string };
   appUrl: string;
+  defaultExternalLicenseApiUrl?: string;
   activeStoreId: string;
   initialTab?: string;
   stores: StoreItem[];
@@ -379,6 +381,9 @@ export function DashboardWorkspace(props: {
   );
   const [storeSupportEdit, setStoreSupportEdit] = useState(
     activeStore?.supportEmail ?? "",
+  );
+  const [storeLicenseApiEdit, setStoreLicenseApiEdit] = useState(
+    activeStore?.licenseApiUrl ?? "",
   );
   const [storeDomainsAllowlist, setStoreDomainsAllowlist] = useState(() => {
     try {
@@ -1202,6 +1207,7 @@ export function DashboardWorkspace(props: {
         primaryColor: storeColorEdit,
         defaultCurrency: storeCurrencyEdit,
         supportEmail: storeSupportEdit || null,
+        licenseApiUrl: storeLicenseApiEdit.trim() || null,
         allowedRedirectDomains,
         currencyRates,
         telegramAlertsEnabled: storeTgEnabled,
@@ -4079,6 +4085,24 @@ export function DashboardWorkspace(props: {
                 placeholder="soporte@ejemplo.com"
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
               />
+            </div>
+            <div>
+              <label className="block text-sm font-medium">
+                API de Licencias externa (opcional)
+              </label>
+              <input
+                type="url"
+                value={storeLicenseApiEdit}
+                onChange={(e) => setStoreLicenseApiEdit(e.target.value)}
+                placeholder={
+                  props.defaultExternalLicenseApiUrl ||
+                  "https://licenses.tudominio.com"
+                }
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-xs"
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Si usas un servidor o Cloudflare Worker propio para validar licencias de tus productos (en lugar del integrado <code className="font-mono">/api/v1/licenses/*</code>), colócalo aquí o define <code className="font-mono">EXTERNAL_LICENSE_API_URL</code> en tu <code className="font-mono">.env</code>.
+              </p>
             </div>
             <div>
               <label className="block text-sm font-medium">

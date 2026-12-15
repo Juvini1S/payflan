@@ -31,6 +31,7 @@ export const stores = sqliteTable(
     primaryColor: text("primary_color").notNull().default("#0f766e"),
     defaultCurrency: text("default_currency").notNull().default("GTQ"),
     supportEmail: text("support_email"),
+    licenseApiUrl: text("license_api_url"),
     allowedRedirectDomainsJson: text("allowed_redirect_domains_json")
       .notNull()
       .default("[]"),

@@ -3,8 +3,8 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { platformLicenses } from "@/db/schema";
-import { decryptWithSecret, encryptWithSecret } from "./crypto";
-import { requireEnv } from "./env";
+import { decryptWithSecret, encryptWithSecret, sha256Hex } from "./crypto";
+import { getAppUrl, getEnv, requireEnv } from "./env";
 import {
   DEFAULT_LICENSE_PUBLIC_KEY,
   verifySignedPlatformLicense,
@@ -13,6 +13,30 @@ import {
 } from "./platform-license";
 
 const SINGLETON_ID = "default";
+const DEFAULT_PRO_LICENSE_API_URL = "https://licenses.dennis.gt";
+
+async function resolveProLicenseApiUrl(): Promise<string | null> {
+  const configured = (await getEnv("PRO_LICENSE_API_URL"))?.trim();
+  if (configured?.toLowerCase() === "off" || configured?.toLowerCase() === "none") {
+    return null;
+  }
+  return (configured || DEFAULT_PRO_LICENSE_API_URL).replace(/\/+$/, "");
+}
+
+async function getInstallationInstanceId(): Promise<{
+  instanceId: string;
+  instanceUrl: string;
+}> {
+  const [authSecret, appUrl] = await Promise.all([
+    requireEnv("AUTH_SECRET"),
+    getAppUrl(),
+  ]);
+  const hash = await sha256Hex(`payflan-instance:${authSecret}:${appUrl}`);
+  return {
+    instanceId: `pf_${hash.slice(0, 24)}`,
+    instanceUrl: appUrl,
+  };
+}
 
 export async function getPlatformLicenseStatus(): Promise<VerifiedLicenseResult> {
   const db = await getDb();
@@ -38,8 +62,9 @@ export async function activatePlatformLicense(
   token: string,
 ): Promise<VerifiedLicenseResult> {
   const encSecret = await requireEnv("ENCRYPTION_KEY");
+  const cleanToken = token.trim();
   const result = await verifySignedPlatformLicense(
-    token,
+    cleanToken,
     DEFAULT_LICENSE_PUBLIC_KEY,
   );
 
@@ -47,14 +72,47 @@ export async function activatePlatformLicense(
     throw new Error(result.error || "License could not be activated.");
   }
 
+  // Enforce 1-instance active lock against the Pro License Authority
+  const apiUrl = await resolveProLicenseApiUrl();
+  if (apiUrl && result.licenseKey) {
+    const { instanceId, instanceUrl } = await getInstallationInstanceId();
+    let res: Response;
+    try {
+      res = await fetch(`${apiUrl}/api/v1/payflan/activate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          licenseKey: result.licenseKey,
+          token: cleanToken,
+          instanceId,
+          instanceUrl,
+          email: result.holderEmail || "",
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      throw new Error(
+        "No se pudo contactar el servidor de licencias para validar la instancia activa. Verifica tu conexión a internet e intenta de nuevo.",
+      );
+    }
+
+    const payload = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      throw new Error(
+        payload.error ||
+          `No se pudo activar esta licencia en esta instancia (HTTP ${res.status}).`,
+      );
+    }
+  }
+
   const now = new Date().toISOString();
   const db = await getDb();
-  const encrypted = await encryptWithSecret(token.trim(), encSecret);
+  const encrypted = await encryptWithSecret(cleanToken, encSecret);
 
   const values = {
     id: SINGLETON_ID,
     licenseTokenEncrypted: encrypted,
-    licenseKeyPrefix: result.keyPrefix ?? token.trim().slice(0, 10),
+    licenseKeyPrefix: result.keyPrefix ?? cleanToken.slice(0, 10),
     plan: result.plan,
     status: result.status,
     featuresJson: JSON.stringify(result.features),
@@ -92,6 +150,41 @@ export async function activatePlatformLicense(
 
 export async function deactivatePlatformLicense(): Promise<void> {
   const db = await getDb();
+  const row = await db.query.platformLicenses.findFirst({
+    where: eq(platformLicenses.id, SINGLETON_ID),
+  });
+
+  if (row) {
+    try {
+      const apiUrl = await resolveProLicenseApiUrl();
+      if (apiUrl) {
+        const encSecret = await requireEnv("ENCRYPTION_KEY");
+        const token = await decryptWithSecret(
+          row.licenseTokenEncrypted,
+          encSecret,
+        );
+        const verified = await verifySignedPlatformLicense(
+          token,
+          DEFAULT_LICENSE_PUBLIC_KEY,
+        );
+        if (verified.licenseKey) {
+          const { instanceId } = await getInstallationInstanceId();
+          await fetch(`${apiUrl}/api/v1/payflan/deactivate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              licenseKey: verified.licenseKey,
+              instanceId,
+            }),
+            signal: AbortSignal.timeout(8_000),
+          });
+        }
+      }
+    } catch (err) {
+      console.error("[PayFlan Pro] Remote deactivation notice:", err);
+    }
+  }
+
   await db.delete(platformLicenses).where(eq(platformLicenses.id, SINGLETON_ID));
 }
 

@@ -85,6 +85,7 @@ export interface VerifiedLicenseResult {
   maxStores: number | null;
   holderEmail?: string;
   expiresAt?: string | null;
+  licenseKey?: string;
   keyPrefix?: string;
   error?: string;
 }
@@ -245,6 +246,7 @@ export async function verifySignedPlatformLicense(
         maxStores: 1,
         holderEmail: claims.email,
         expiresAt: claims.expiresAt,
+        licenseKey: claims.key,
         keyPrefix: claims.key.slice(0, 10),
         error: "License has expired.",
       };
@@ -258,6 +260,7 @@ export async function verifySignedPlatformLicense(
       maxStores: claims.maxStores ?? null,
       holderEmail: claims.email,
       expiresAt: claims.expiresAt,
+      licenseKey: claims.key,
       keyPrefix: claims.key.slice(0, 10),
     };
   } catch (error) {
