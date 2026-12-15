@@ -11,8 +11,14 @@ import { invalidateStoreWebhookPresetsCache } from "@/lib/webhook-presets.servic
 
 const createWebhookSchema = z.object({
   storeId: z.string().min(1),
+  name: z.string().trim().max(80).optional().default(""),
   url: z.string().url(),
   events: z.array(z.string()).min(1).default(["*"]),
+});
+
+const renameWebhookSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().max(80),
 });
 
 export async function GET(request: Request) {
@@ -46,6 +52,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     endpoints: endpoints.map((e) => ({
       id: e.id,
+      name: e.name || "",
       url: e.url,
       events: JSON.parse(e.eventsJson || '["*"]'),
       active: e.active,
@@ -88,6 +95,7 @@ export async function POST(request: Request) {
     await db.insert(webhookEndpoints).values({
       id,
       storeId: store.id,
+      name: body.name,
       url: urlCheck.normalizedUrl,
       secretEncrypted,
       eventsJson: JSON.stringify(body.events),
@@ -100,6 +108,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         id,
+        name: body.name,
         url: urlCheck.normalizedUrl,
         events: body.events,
         signingSecret,
@@ -109,6 +118,42 @@ export async function POST(request: Request) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Could not create webhook.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  const auth = await requireSession();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  try {
+    const body = renameWebhookSchema.parse(await request.json());
+    const db = await getDb();
+    const endpoint = await db.query.webhookEndpoints.findFirst({
+      where: eq(webhookEndpoints.id, body.id),
+    });
+    if (!endpoint) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    const store = await db.query.stores.findFirst({
+      where: and(
+        eq(stores.id, endpoint.storeId),
+        eq(stores.ownerId, auth.user.id),
+      ),
+    });
+    if (!store) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    await db
+      .update(webhookEndpoints)
+      .set({ name: body.name, updatedAt: new Date().toISOString() })
+      .where(eq(webhookEndpoints.id, endpoint.id));
+
+    return NextResponse.json({ ok: true, id: endpoint.id, name: body.name });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Could not rename webhook.";
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

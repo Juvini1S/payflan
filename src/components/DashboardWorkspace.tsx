@@ -121,6 +121,7 @@ interface ApiKeyItem {
 
 interface WebhookItem {
   id: string;
+  name: string;
   url: string;
   events: string[];
   active: boolean;
@@ -330,7 +331,10 @@ export function DashboardWorkspace(props: {
   // Developer tools forms
   const [apiKeyName, setApiKeyName] = useState("");
   const [createdRawKey, setCreatedRawKey] = useState("");
+  const [webhookName, setWebhookName] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
+  const [editingWebhookId, setEditingWebhookId] = useState<string | null>(null);
+  const [editingWebhookName, setEditingWebhookName] = useState("");
   const [createdWebhookSecret, setCreatedWebhookSecret] = useState("");
 
   // Pro forms
@@ -1088,6 +1092,7 @@ export function DashboardWorkspace(props: {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         storeId: selectedStoreId,
+        name: webhookName.trim(),
         url: webhookUrl,
         events: ["*"],
       }),
@@ -1100,8 +1105,26 @@ export function DashboardWorkspace(props: {
       setError(data.error || "No se pudo crear el webhook.");
       return;
     }
+    setWebhookName("");
     setWebhookUrl("");
     setCreatedWebhookSecret(data.signingSecret ?? "");
+    router.refresh();
+  }
+
+  async function handleRenameWebhook(id: string) {
+    setError("");
+    const res = await fetch("/api/webhooks/endpoints", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, name: editingWebhookName.trim() }),
+    });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      setError(data.error || "No se pudo renombrar el webhook.");
+      return;
+    }
+    setEditingWebhookId(null);
+    setEditingWebhookName("");
     router.refresh();
   }
 
@@ -3764,18 +3787,26 @@ export function DashboardWorkspace(props: {
               <h2 className="text-lg font-bold">
                 Webhooks salientes (HMAC-SHA256)
               </h2>
-              <form onSubmit={handleCreateWebhook} className="flex gap-2">
+              <form onSubmit={handleCreateWebhook} className="grid gap-2 sm:grid-cols-12">
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={webhookName}
+                  onChange={(e) => setWebhookName(e.target.value)}
+                  placeholder="Nombre (ej. Worker Cloudflare)"
+                  className="sm:col-span-4 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                />
                 <input
                   required
                   type="url"
                   value={webhookUrl}
                   onChange={(e) => setWebhookUrl(e.target.value)}
                   placeholder="https://tuapp.com/webhooks/payments"
-                  className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  className="sm:col-span-6 rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
                 <button
                   type="submit"
-                  className="rounded-lg btn-primary px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
+                  className="sm:col-span-2 rounded-lg btn-primary px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
                 >
                   Agregar
                 </button>
@@ -3794,23 +3825,72 @@ export function DashboardWorkspace(props: {
                 {props.initialWebhooks.map((w) => (
                   <div
                     key={w.id}
-                    className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs"
                   >
-                    <div className="truncate pr-2">
-                      <p className="truncate font-mono font-semibold text-slate-900">
+                    <div className="min-w-0 flex-1 pr-2">
+                      {editingWebhookId === w.id ? (
+                        <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                          <input
+                            type="text"
+                            maxLength={80}
+                            value={editingWebhookName}
+                            onChange={(e) => setEditingWebhookName(e.target.value)}
+                            placeholder="Nombre del webhook"
+                            className="w-48 rounded-lg border border-slate-200 px-2.5 py-1 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleRenameWebhook(w.id)}
+                            className="btn-primary rounded-md px-2.5 py-1 text-[11px] font-semibold"
+                          >
+                            Guardar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingWebhookId(null);
+                              setEditingWebhookName("");
+                            }}
+                            className="rounded-md border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      ) : (
+                        w.name && (
+                          <p className="truncate text-xs font-bold text-slate-900">
+                            {w.name}
+                          </p>
+                        )
+                      )}
+                      <p className="truncate font-mono font-semibold text-slate-700">
                         {w.url}
                       </p>
                       <p className="text-slate-500">
                         Eventos: {w.events.join(", ")}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteWebhook(w.id)}
-                      className="text-red-600 hover:underline"
-                    >
-                      Eliminar
-                    </button>
+                    <div className="flex shrink-0 items-center gap-3">
+                      {editingWebhookId !== w.id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingWebhookId(w.id);
+                            setEditingWebhookName(w.name || "");
+                          }}
+                          className="text-teal-700 hover:underline"
+                        >
+                          {w.name ? "Renombrar" : "Poner nombre"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteWebhook(w.id)}
+                        className="text-red-600 hover:underline"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

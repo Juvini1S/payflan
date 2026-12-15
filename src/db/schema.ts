@@ -430,6 +430,7 @@ export const webhookEndpoints = sqliteTable(
     storeId: text("store_id")
       .notNull()
       .references(() => stores.id, { onDelete: "cascade" }),
+    name: text("name").notNull().default(""),
     url: text("url").notNull(),
     secretEncrypted: text("secret_encrypted").notNull(),
     eventsJson: text("events_json").notNull().default('["*"]'),

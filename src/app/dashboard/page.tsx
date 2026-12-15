@@ -235,6 +235,7 @@ export default async function DashboardPage(props: {
       }))}
       initialWebhooks={storeWebhooks.map((w) => ({
         id: w.id,
+        name: w.name || "",
         url: w.url,
         events: JSON.parse(w.eventsJson || '["*"]') as string[],
         active: w.active,
