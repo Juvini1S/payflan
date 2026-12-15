@@ -271,6 +271,8 @@ export const whopGateway: PaymentGatewayAdapter = {
     const checkout = await whopRequest<{
       id: string;
       purchase_url?: string;
+      variant?: { id?: string };
+      plan?: { id?: string };
     }>(ctx.mode, "/checkout_configurations", apiKey, {
       account_id: accountId,
       mode: "payment",

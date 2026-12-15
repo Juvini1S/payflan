@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 function buildWhopEmbedUrl(params: {
   checkoutUrl: string;
   sessionId: string;
+  planId?: string;
   mode: "sandbox" | "live";
   theme: "light" | "dark";
   customerEmail?: string;
@@ -12,10 +13,14 @@ function buildWhopEmbedUrl(params: {
   const origin =
     params.mode === "sandbox" ? "https://sandbox.whop.com" : "https://whop.com";
 
-  // Extract plan_... ID from purchase_url if present (e.g. https://sandbox.whop.com/checkout/plan_xxx/?session=ch_yyy)
-  const planMatch = params.checkoutUrl.match(/plan_[A-Za-z0-9]+/);
-  const targetPath = planMatch
-    ? `/embedded/checkout/${planMatch[0]}/`
+  // Prefer the exact plan_... returned in checkout_configurations.variant.id
+  const planId =
+    params.planId?.trim() ||
+    params.checkoutUrl.match(/plan_[A-Za-z0-9]+/)?.[0] ||
+    "";
+
+  const targetPath = planId
+    ? `/embedded/checkout/${encodeURIComponent(planId)}/`
     : `/embedded/checkout/${encodeURIComponent(params.sessionId)}/`;
 
   const url = new URL(targetPath, origin);
@@ -32,6 +37,7 @@ function buildWhopEmbedUrl(params: {
 export function WhopEmbeddedCheckout(props: {
   orderId: string;
   sessionId: string;
+  planId?: string;
   checkoutUrl: string;
   mode: "sandbox" | "live";
   storeName: string;
@@ -61,6 +67,7 @@ export function WhopEmbeddedCheckout(props: {
       buildWhopEmbedUrl({
         checkoutUrl: props.checkoutUrl,
         sessionId: props.sessionId,
+        planId: props.planId,
         mode: props.mode,
         theme,
         customerEmail: props.customerEmail,
@@ -68,6 +75,7 @@ export function WhopEmbeddedCheckout(props: {
     [
       props.checkoutUrl,
       props.sessionId,
+      props.planId,
       props.mode,
       theme,
       props.customerEmail,

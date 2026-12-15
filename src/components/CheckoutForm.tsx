@@ -107,6 +107,7 @@ export function CheckoutForm(props: {
   const [embeddedWhop, setEmbeddedWhop] = useState<{
     orderId: string;
     sessionId: string;
+    planId?: string;
     checkoutUrl: string;
     mode: "sandbox" | "live";
   } | null>(null);
@@ -281,6 +282,7 @@ export function CheckoutForm(props: {
       orderId?: string;
       gatewayMode?: string;
       gatewaySessionId?: string;
+      gatewayPlanId?: string;
       checkoutUrl?: string;
       formPost?: {
         actionUrl: string;
@@ -329,6 +331,7 @@ export function CheckoutForm(props: {
           setEmbeddedWhop({
             orderId: data.orderId,
             sessionId: data.gatewaySessionId,
+            planId: data.gatewayPlanId,
             checkoutUrl: data.checkoutUrl,
             mode: data.gatewayMode === "sandbox" ? "sandbox" : "live",
           });
@@ -584,6 +587,7 @@ export function CheckoutForm(props: {
           <WhopEmbeddedCheckout
             orderId={embeddedWhop.orderId}
             sessionId={embeddedWhop.sessionId}
+            planId={embeddedWhop.planId}
             checkoutUrl={embeddedWhop.checkoutUrl}
             mode={embeddedWhop.mode}
             storeName={props.storeName}

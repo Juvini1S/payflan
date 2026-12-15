@@ -286,12 +286,19 @@ export async function POST(request: Request) {
       })
       .where(eq(orders.id, orderId));
 
+    const rawResult = result.raw as
+      | { variant?: { id?: string }; plan?: { id?: string }; plan_id?: string }
+      | undefined;
+    const gatewayPlanId =
+      rawResult?.variant?.id || rawResult?.plan?.id || rawResult?.plan_id;
+
     return NextResponse.json({
       orderId,
       orderNumber,
       flow: result.flow,
       gatewayMode: context.mode,
       gatewaySessionId: result.gatewaySessionId,
+      gatewayPlanId,
       checkoutUrl: result.checkoutUrl,
       formPost: result.formPost,
       instructions: result.instructions,
