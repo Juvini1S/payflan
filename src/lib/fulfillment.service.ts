@@ -210,7 +210,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     if (product.licenseFormat === "ed25519_pro") {
       const issuerPrivateKey = await getEnv("LICENSE_ISSUER_PRIVATE_KEY");
       if (issuerPrivateKey) {
-        const proKeyId = generateLicenseKey("PRO");
+        const proKeyId = generateLicenseKey("PROFLAN");
         licenseKey = await signPlatformLicense(
           {
             key: proKeyId,

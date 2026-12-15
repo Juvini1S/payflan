@@ -67,42 +67,86 @@ export async function sendOrderReceiptEmail(
     ? ""
     : `<p style="font-size: 11px; color: #94a3b8; margin-top: 24px; text-align: center;">Powered by <strong>PayFlan</strong></p>`;
 
-  const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #0f172a; line-height: 1.6;">
-      <h2 style="margin-bottom: 4px;">¡Gracias por tu compra, ${escapeHtml(input.customerName || "cliente")}!</h2>
-      <p style="color: #64748b; margin-top: 0;">Orden <strong>${escapeHtml(input.orderNumber)}</strong> en <strong>${escapeHtml(input.storeName)}</strong></p>
-      ${customIntroHtml}
-      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin: 20px 0;">
-        <p style="margin: 0 0 6px;"><strong>Producto:</strong> ${escapeHtml(input.productName)}</p>
-        <p style="margin: 0;"><strong>Total pagado:</strong> ${escapeHtml(amountLabel)}</p>
-      </div>
-      ${
-        input.licenseKey
-          ? `<div style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 12px; padding: 16px; margin: 20px 0;">
-              <p style="margin: 0 0 6px; font-size: 12px; text-transform: uppercase; color: #115e59; font-weight: 700;">${isProToken ? "Tu token oficial PayFlan Pro (Ed25519)" : "Tu llave de licencia"}</p>
-              <p style="margin: 0; font-family: monospace; font-size: ${isProToken ? "12px" : "18px"}; font-weight: 700; color: #134e4a; word-break: break-all;">${escapeHtml(input.licenseKey)}</p>
+  const logoUrl = `${appUrl}/brand/favicon.png`;
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="padding:24px 28px 18px;border-bottom:1px solid #f4f4f5;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td>
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td valign="middle" style="padding-right:10px;">
+                          <img src="${escapeHtml(logoUrl)}" alt="" width="28" height="28" style="display:block;border:0;border-radius:6px;" />
+                        </td>
+                        <td valign="middle" style="font-size:18px;font-weight:800;letter-spacing:-0.02em;color:#09090b;">
+                          ${escapeHtml(input.storeName)}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td align="right">
+                    <span style="display:inline-block;background-color:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;">
+                      &#10003; Pago confirmado
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:26px 28px 28px;color:#0f172a;line-height:1.6;">
+              <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;color:#09090b;">¡Gracias por tu compra, ${escapeHtml(input.customerName || "cliente")}!</h2>
+              <p style="color:#64748b;margin:0 0 18px;font-size:13px;">Orden <strong>${escapeHtml(input.orderNumber)}</strong> en <strong>${escapeHtml(input.storeName)}</strong></p>
+              ${customIntroHtml}
+              <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:18px 0;">
+                <p style="margin:0 0 6px;font-size:14px;"><strong>Producto:</strong> ${escapeHtml(input.productName)}</p>
+                <p style="margin:0;font-size:14px;"><strong>Total pagado:</strong> ${escapeHtml(amountLabel)}</p>
+              </div>
               ${
-                isProToken
-                  ? `<p style="margin: 12px 0 0; font-size: 12px; color: #0f766e;"><strong>Cómo activar:</strong> Abre tu instancia de PayFlan → <em>Dashboard → Multi-tienda &amp; Pro</em>, pega el token completo y haz clic en <strong>Activar Licencia Pro</strong>.</p>`
-                  : `<p style="margin: 10px 0 0; font-size: 12px; color: #0f766e;">Activación válida para 1 instancia activa a la vez (puedes desactivarla para moverla a otra instalación).</p>`
+                input.licenseKey
+                  ? `<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:16px;margin:18px 0;">
+                      <p style="margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#115e59;font-weight:700;">${isProToken ? "Tu token oficial PayFlan Pro (Ed25519)" : "Tu llave de licencia"}</p>
+                      <p style="margin:0;font-family:monospace;font-size:${isProToken ? "12px" : "17px"};font-weight:700;color:#134e4a;word-break:break-all;">${escapeHtml(input.licenseKey)}</p>
+                      ${
+                        isProToken
+                          ? `<p style="margin:12px 0 0;font-size:12px;color:#0f766e;"><strong>Cómo activar:</strong> Abre tu instancia de PayFlan → <em>Dashboard → Multi-tienda &amp; Pro</em>, pega el token completo y haz clic en <strong>Activar Licencia Pro</strong>.</p>`
+                          : `<p style="margin:10px 0 0;font-size:12px;color:#0f766e;">Activación válida para 1 instancia activa a la vez (puedes desactivarla para moverla a otra instalación).</p>`
+                      }
+                    </div>`
+                  : ""
               }
-            </div>`
-          : ""
-      }
-      <p>
-        <a href="${escapeHtml(orderUrl)}" style="display: inline-block; background: ${escapeHtml(accent)}; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 10px;">
-          Ver mi orden y descargas
-        </a>
-      </p>
-      ${
-        input.supportEmail
-          ? `<p style="font-size: 12px; color: #64748b; margin-top: 24px;">¿Necesitas ayuda? Responde a ${escapeHtml(input.supportEmail)}</p>`
-          : ""
-      }
-      ${customFooterHtml}
-      ${poweredByHtml}
-    </div>
-  `.trim();
+              <p style="margin:22px 0 0;">
+                <a href="${escapeHtml(orderUrl)}" style="display:inline-block;background:${escapeHtml(accent)};color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 22px;border-radius:10px;">
+                  Ver mi orden y descargas
+                </a>
+              </p>
+              ${
+                input.supportEmail
+                  ? `<p style="font-size:12px;color:#64748b;margin-top:22px;">¿Necesitas ayuda? Responde a ${escapeHtml(input.supportEmail)}</p>`
+                  : ""
+              }
+              ${customFooterHtml}
+              ${poweredByHtml}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`.trim();
 
   if (provider === "resend") {
     if (!apiKey) {

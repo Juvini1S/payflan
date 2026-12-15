@@ -127,7 +127,7 @@ export async function POST(request: Request) {
 
   try {
     const body = issueSchema.parse(await request.json());
-    const key = generateLicenseKey("PRO");
+    const key = generateLicenseKey("PROFLAN");
     const email = body.email.trim().toLowerCase();
     const issuedAt = new Date().toISOString();
 
