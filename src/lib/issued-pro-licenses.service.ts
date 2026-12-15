@@ -68,31 +68,42 @@ export async function recordIssuedProLicense(input: {
 
   // Sync to any external control panel via signed HMAC webhook (`pro_license.issued`)
   try {
-    let targetStoreId = input.storeId ?? null;
-    if (!targetStoreId) {
-      const defaultStore = await db.query.stores.findFirst({
-        orderBy: [desc(stores.isDefault), desc(stores.createdAt)],
-        columns: { id: true },
-      });
-      targetStoreId = defaultStore?.id ?? null;
-    }
+    const payload = {
+      id,
+      licenseKey: input.licenseKey,
+      token: input.token,
+      tokenPreview: buildTokenPreview(input.token),
+      holderEmail: normalizedEmail,
+      holderName: (input.holderName || "").trim(),
+      note: (input.note || "").trim(),
+      source: input.source,
+      orderId: input.orderId ?? null,
+      maxStores: input.maxStores,
+      features: input.features,
+      expiresAt: input.expiresAt,
+      issuedAt: now,
+    };
 
-    if (targetStoreId) {
-      await dispatchStoreWebhooks(targetStoreId, "pro_license.issued", {
-        id,
-        licenseKey: input.licenseKey,
-        token: input.token,
-        tokenPreview: buildTokenPreview(input.token),
-        holderEmail: normalizedEmail,
-        holderName: (input.holderName || "").trim(),
-        note: (input.note || "").trim(),
-        source: input.source,
-        orderId: input.orderId ?? null,
-        maxStores: input.maxStores,
-        features: input.features,
-        expiresAt: input.expiresAt,
-        issuedAt: now,
+    if (input.storeId) {
+      await dispatchStoreWebhooks(input.storeId, "pro_license.issued", payload);
+    } else {
+      // Manual emission: dispatch to PayFlan store if present, otherwise all stores with active webhooks
+      const allStores = await db.query.stores.findMany({
+        orderBy: [desc(stores.isDefault), desc(stores.createdAt)],
+        columns: { id: true, slug: true, name: true },
       });
+      const payflanStore = allStores.find(
+        (s) =>
+          s.slug.toLowerCase().includes("payflan") ||
+          s.slug.toLowerCase().includes("pay-flan") ||
+          s.name.toLowerCase().includes("payflan"),
+      );
+      const targets = payflanStore ? [payflanStore.id] : allStores.map((s) => s.id);
+      await Promise.allSettled(
+        targets.map((sid) =>
+          dispatchStoreWebhooks(sid, "pro_license.issued", payload),
+        ),
+      );
     }
   } catch (err) {
     console.error("[PayFlan Pro Ledger] Webhook dispatch error:", err);
