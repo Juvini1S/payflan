@@ -6,6 +6,13 @@ export const metadata: Metadata = {
   title: `${BRAND_NAME} — ${BRAND_TAGLINE}`,
   description:
     "Orquestador modular de pasarelas globales, LatAm y Guatemala con checkout universal, licencias, suscripciones, multi-tienda y dominios personalizados.",
+  icons: {
+    icon: [
+      { url: "/brand/isotipo.svg", type: "image/svg+xml" },
+      { url: "/brand/favicon.png", type: "image/png", sizes: "512x512" },
+    ],
+    shortcut: "/brand/favicon.png",
+  },
   openGraph: {
     title: `${BRAND_NAME} — ${BRAND_TAGLINE}`,
     description:
