@@ -42,11 +42,20 @@ export const whopMetadata: GatewayMetadata = {
     },
     {
       key: "companyId",
-      label: "Company ID (biz_...)",
+      label: "Account / Company ID (biz_...)",
       type: "text",
       required: true,
       placeholder: "biz_xxxxxxxxxxxxxx",
-      helpText: "El identificador biz_... de tu empresa en Whop.",
+      helpText: "El identificador biz_... de tu cuenta/empresa en Whop.",
+    },
+    {
+      key: "productId",
+      label: "Product ID de Whop (opcional, prod_...)",
+      type: "text",
+      required: false,
+      placeholder: "prod_xxxxxxxxxxxxxx",
+      helpText:
+        "Opcional: si deseas vincular los cobros dinámicos a un producto específico creado en Whop.",
     },
     {
       key: "webhookSecret",
@@ -233,8 +242,9 @@ export const whopGateway: PaymentGatewayAdapter = {
     ctx: GatewayRuntimeContext,
   ): Promise<GatewayCheckoutResult> {
     const apiKey = ctx.credentials.apiKey?.trim();
-    const companyId = ctx.credentials.companyId?.trim();
-    if (!apiKey || !companyId) {
+    const accountId = ctx.credentials.companyId?.trim();
+    const productId = ctx.credentials.productId?.trim();
+    if (!apiKey || !accountId) {
       throw new Error("Whop apiKey and companyId (biz_...) are required.");
     }
 
@@ -242,23 +252,27 @@ export const whopGateway: PaymentGatewayAdapter = {
     const priceDecimal = Number((input.amountCents / 100).toFixed(2));
     const currencyLower = input.currency.toLowerCase();
 
-    const planPayload: Record<string, unknown> = {
-      company_id: companyId,
+    const variantPayload: Record<string, unknown> = {
       title: input.productName.slice(0, 120),
-      currency: currencyLower,
-      plan_type: isSubscription ? "renewal" : "one_time",
+      billing_type: isSubscription ? "renewal" : "one_time",
       initial_price: priceDecimal,
+      currency: currencyLower,
     };
 
+    if (productId) {
+      variantPayload.product_id = productId;
+    }
+
     if (isSubscription) {
-      planPayload.renewal_price = priceDecimal;
-      planPayload.billing_period = input.billingInterval === "year" ? 365 : 30;
+      variantPayload.renewal_price = priceDecimal;
+      variantPayload.billing_period = input.billingInterval === "year" ? 365 : 30;
     }
 
     const checkout = await whopRequest<{
       id: string;
       purchase_url?: string;
     }>(ctx.mode, "/checkout_configurations", apiKey, {
+      account_id: accountId,
       mode: "payment",
       redirect_url: input.successUrl,
       metadata: {
@@ -268,7 +282,7 @@ export const whopGateway: PaymentGatewayAdapter = {
         customerEmail: input.customerEmail,
         ...(input.metadata ?? {}),
       },
-      plan: planPayload,
+      variant: variantPayload,
     });
 
     if (!checkout.purchase_url) {
