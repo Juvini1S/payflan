@@ -211,6 +211,19 @@ export function CustomerPortalWorkspace(props: {
 
   // Workspace navigation & interactive state
   const [section, setSection] = useState<PortalSection>("home");
+  const [accountSubTab, setAccountSubTab] = useState<"profile" | "support">(
+    "profile",
+  );
+  const [profileName, setProfileName] = useState(
+    props.initialPortal?.customerName ?? "",
+  );
+  const [profilePhone, setProfilePhone] = useState(
+    props.initialPortal?.customerPhone ?? "",
+  );
+  const [profileCountry, setProfileCountry] = useState(
+    props.initialPortal?.customerCountry ?? "",
+  );
+  const [savingProfile, setSavingProfile] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeactivateId, setConfirmDeactivateId] = useState<string | null>(
     null,
@@ -249,6 +262,9 @@ export function CustomerPortalWorkspace(props: {
         throw new Error(data.error || "No pudimos verificar tu orden.");
       }
       setPortal(data.portal);
+      setProfileName(data.portal.customerName || "");
+      setProfilePhone(data.portal.customerPhone || "");
+      setProfileCountry(data.portal.customerCountry || "");
       setSection("home");
     } catch (err) {
       setError(
@@ -340,6 +356,49 @@ export function CustomerPortalWorkspace(props: {
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingProfile(true);
+    setActionBanner(null);
+    try {
+      const res = await fetch("/api/portal/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: profileName.trim(),
+          phone: profilePhone.trim(),
+          country: profileCountry.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "No se pudo guardar el perfil.");
+      }
+      setPortal((prev) =>
+        prev
+          ? {
+              ...prev,
+              customerName: data.profile.name,
+              customerPhone: data.profile.phone,
+              customerCountry: data.profile.country,
+            }
+          : prev,
+      );
+      setActionBanner({
+        type: "ok",
+        text: "Perfil actualizado correctamente.",
+      });
+    } catch (err) {
+      setActionBanner({
+        type: "err",
+        text:
+          err instanceof Error ? err.message : "Error guardando el perfil.",
+      });
+    } finally {
+      setSavingProfile(false);
     }
   }
 
@@ -840,7 +899,10 @@ export function CustomerPortalWorkspace(props: {
   const activeSubsCount = portal.subscriptions.filter(
     (s) => s.status === "active" || s.status === "trialing",
   ).length;
-  const userInitial = portal.email.slice(0, 1).toUpperCase();
+  const displayName = portal.customerName?.trim() || "Cliente verificado";
+  const userInitial = (portal.customerName?.trim() || portal.email)
+    .slice(0, 1)
+    .toUpperCase();
 
   const navItems: Array<{
     key: PortalSection;
@@ -975,7 +1037,7 @@ export function CustomerPortalWorkspace(props: {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-bold text-slate-900">
-                  Cliente verificado
+                  {displayName}
                 </p>
                 <p className="truncate text-[11px] text-slate-500">
                   {portal.email}
@@ -1479,61 +1541,204 @@ export function CustomerPortalWorkspace(props: {
 
           {/* ======================== ACCOUNT ======================== */}
           {section === "account" && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-6">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Tu sesión
-                </p>
-                <p className="mt-2 text-base font-bold text-slate-950">
-                  {portal.email}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Sesión segura con cookie cifrada HttpOnly.
-                </p>
+            <div className="grid items-start gap-5 lg:grid-cols-12">
+              {/* Main Account Card */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs lg:col-span-8 sm:p-7">
+                {accountSubTab === "profile" ? (
+                  <form onSubmit={handleSaveProfile} className="space-y-6">
+                    <div>
+                      <h2 className="text-base font-bold text-slate-950">
+                        Detalles del perfil
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Tu nombre aparece en el portal de clientes y en futuros comprobantes.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-4 border-b border-slate-100 pb-5">
+                      <span className="btn-primary inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-xl font-extrabold shadow-xs">
+                        {userInitial}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-slate-950">
+                          {displayName}
+                        </p>
+                        <p className="truncate text-xs text-slate-500">
+                          {portal.email}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                          Nombre
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={80}
+                          value={profileName}
+                          onChange={(e) => setProfileName(e.target.value)}
+                          placeholder="Tu nombre completo"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+                        />
+                        <p className="mt-1.5 text-[11px] text-slate-400">
+                          Tu correo está vinculado a tu historial de compras y no puede cambiarse.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                          Correo electrónico
+                        </label>
+                        <input
+                          type="email"
+                          disabled
+                          value={portal.email}
+                          className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100/80 px-3.5 py-2.5 text-sm text-slate-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                          Teléfono (opcional)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={32}
+                          value={profilePhone}
+                          onChange={(e) => setProfilePhone(e.target.value)}
+                          placeholder="+502 0000-0000"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                          País (opcional)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={64}
+                          value={profileCountry}
+                          onChange={(e) => setProfileCountry(e.target.value)}
+                          placeholder="Guatemala"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end pt-2">
+                      <button
+                        type="submit"
+                        disabled={savingProfile}
+                        className="btn-primary rounded-full px-5 py-2.5 text-xs font-semibold transition disabled:opacity-60"
+                      >
+                        {savingProfile ? "Guardando..." : "Guardar perfil"}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="text-base font-bold text-slate-950">
+                        Soporte y políticas
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Canales de contacto y condiciones aplicables a tus compras.
+                      </p>
+                    </div>
+
+                    {activeStore?.supportEmail ? (
+                      <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
+                        <p className="text-xs font-semibold text-slate-700">
+                          ¿Necesitas ayuda con un pago, factura o licencia?
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Escríbenos directamente indicando tu número de orden para atención prioritaria.
+                        </p>
+                        <a
+                          href={`mailto:${activeStore.supportEmail}`}
+                          className="btn-primary mt-4 inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold"
+                        >
+                          Escribir a {activeStore.supportEmail}
+                        </a>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-500">
+                        Consulta los términos y políticas vigentes para tus compras:
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap gap-3 border-t border-slate-100 pt-4 text-xs font-medium text-slate-600">
+                      <Link
+                        href="/terms"
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50 hover:text-slate-950"
+                      >
+                        Términos de Servicio
+                      </Link>
+                      <Link
+                        href="/refunds"
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50 hover:text-slate-950"
+                      >
+                        Política de Reembolsos
+                      </Link>
+                      <Link
+                        href="/privacy"
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50 hover:text-slate-950"
+                      >
+                        Privacidad
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Right Mini Menu Card */}
+              <aside className="rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-2xs lg:col-span-4">
+                <button
+                  type="button"
+                  onClick={() => setAccountSubTab("profile")}
+                  className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                    accountSubTab === "profile"
+                      ? "bg-slate-100 text-slate-950"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  <NavIcon name="account" />
+                  <span>Detalles del perfil</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccountSubTab("support")}
+                  className={`mt-1 flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                    accountSubTab === "support"
+                      ? "bg-slate-100 text-slate-950"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                    <path d="M12 17h.01" />
+                  </svg>
+                  <span>Soporte y políticas</span>
+                </button>
+                <div className="my-2 border-t border-slate-100" />
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="mt-5 rounded-xl border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold text-red-600 transition hover:bg-red-50"
                 >
-                  Cerrar sesión en este dispositivo
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                  </svg>
+                  <span>Cerrar sesión</span>
                 </button>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-6">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Soporte y políticas
-                </p>
-                {activeStore?.supportEmail ? (
-                  <>
-                    <p className="mt-2 text-sm text-slate-600">
-                      ¿Necesitas ayuda con un pago, factura o licencia?
-                    </p>
-                    <a
-                      href={`mailto:${activeStore.supportEmail}`}
-                      className="btn-primary mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold"
-                    >
-                      Escribir a {activeStore.supportEmail}
-                    </a>
-                  </>
-                ) : (
-                  <p className="mt-2 text-sm text-slate-500">
-                    Consulta las políticas legales de tu compra:
-                  </p>
-                )}
-                <div className="mt-5 flex flex-wrap gap-3 text-xs text-slate-500">
-                  <Link href="/terms" className="hover:text-slate-900 hover:underline">
-                    Términos
-                  </Link>
-                  <span>·</span>
-                  <Link href="/refunds" className="hover:text-slate-900 hover:underline">
-                    Reembolsos
-                  </Link>
-                  <span>·</span>
-                  <Link href="/privacy" className="hover:text-slate-900 hover:underline">
-                    Privacidad
-                  </Link>
-                </div>
-              </div>
+              </aside>
             </div>
           )}
         </main>

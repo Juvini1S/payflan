@@ -3,6 +3,7 @@ import "server-only";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
+  customers,
   licenseActivations,
   orders,
   productFiles,
@@ -81,6 +82,9 @@ export interface PortalStoreBranding {
 
 export interface PortalDashboardData {
   email: string;
+  customerName: string;
+  customerPhone: string;
+  customerCountry: string;
   store: PortalStoreBranding | null;
   orders: PortalOrderItem[];
   licenses: PortalLicenseItem[];
@@ -96,9 +100,15 @@ export async function loadCustomerPortalData(input: {
   const db = await getDb();
   const normalizedEmail = input.email.trim().toLowerCase();
 
-  const [storeRow, matchedOrders, matchedLicenses, matchedSubs] =
+  const [storeRow, customerRow, matchedOrders, matchedLicenses, matchedSubs] =
     await Promise.all([
       db.query.stores.findFirst({ where: eq(stores.id, input.storeId) }),
+      db.query.customers.findFirst({
+        where: and(
+          eq(customers.id, input.customerId),
+          eq(customers.storeId, input.storeId),
+        ),
+      }),
       db.query.orders.findMany({
         where: and(
           eq(orders.customerEmail, normalizedEmail),
@@ -194,6 +204,12 @@ export async function loadCustomerPortalData(input: {
 
   return {
     email: normalizedEmail,
+    customerName:
+      customerRow?.name?.trim() ||
+      matchedOrders.find((o) => o.customerName?.trim())?.customerName?.trim() ||
+      "",
+    customerPhone: customerRow?.phone?.trim() || "",
+    customerCountry: customerRow?.country?.trim() || "",
     store: storeRow
       ? {
           id: storeRow.id,
