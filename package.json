@@ -23,6 +23,8 @@
   "dependencies": {
     "@libsql/client": "^0.18.0",
     "@opennextjs/cloudflare": "^1.19.9",
+    "@whop/elements": "^1.10.0",
+    "@whop/elements-react": "^1.10.0",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.2",
     "jose": "^6.2.4",

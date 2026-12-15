@@ -1,38 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { loadWhop } from "@whop/elements";
+import {
+  Checkout,
+  CheckoutElement,
+  WhopElements,
+} from "@whop/elements-react";
 
-function buildWhopEmbedUrl(params: {
-  checkoutUrl: string;
-  sessionId: string;
-  planId?: string;
-  mode: "sandbox" | "live";
-  theme: "light" | "dark";
-  customerEmail?: string;
-}): string {
-  const origin =
-    params.mode === "sandbox" ? "https://sandbox.whop.com" : "https://whop.com";
-
-  // Prefer the exact plan_... returned in checkout_configurations.variant.id
-  const planId =
-    params.planId?.trim() ||
-    params.checkoutUrl.match(/plan_[A-Za-z0-9]+/)?.[0] ||
-    "";
-
-  const targetPath = planId
-    ? `/embedded/checkout/${encodeURIComponent(planId)}/`
-    : `/embedded/checkout/${encodeURIComponent(params.sessionId)}/`;
-
-  const url = new URL(targetPath, origin);
-  if (params.sessionId) {
-    url.searchParams.set("session", params.sessionId);
-  }
-  url.searchParams.set("theme", params.theme);
-  if (params.customerEmail) {
-    url.searchParams.set("email", params.customerEmail);
-  }
-  return url.toString();
-}
+const whopLoaderPromise = typeof window !== "undefined" ? loadWhop() : null;
 
 export function WhopEmbeddedCheckout(props: {
   orderId: string;
@@ -42,10 +18,12 @@ export function WhopEmbeddedCheckout(props: {
   mode: "sandbox" | "live";
   storeName: string;
   customerEmail?: string;
+  onSuccess?: (redirectUrl: string) => void;
   onCancel: () => void;
 }) {
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     const syncTheme = () => {
@@ -62,25 +40,12 @@ export function WhopEmbeddedCheckout(props: {
     return () => observer.disconnect();
   }, []);
 
-  const embedUrl = useMemo(
-    () =>
-      buildWhopEmbedUrl({
-        checkoutUrl: props.checkoutUrl,
-        sessionId: props.sessionId,
-        planId: props.planId,
-        mode: props.mode,
-        theme,
-        customerEmail: props.customerEmail,
-      }),
-    [
-      props.checkoutUrl,
-      props.sessionId,
-      props.planId,
-      props.mode,
-      theme,
-      props.customerEmail,
-    ],
-  );
+  const returnUrl = useMemo(() => {
+    if (typeof window === "undefined") {
+      return `/order/${props.orderId}?status=success`;
+    }
+    return `${window.location.origin}/order/${props.orderId}?status=success`;
+  }, [props.orderId]);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -103,21 +68,56 @@ export function WhopEmbeddedCheckout(props: {
         </button>
       </div>
 
-      <div className="relative min-h-[640px]">
-        {!loaded && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white/90 p-8 text-sm text-slate-500">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-teal-700" />
-            <span>Cargando checkout embebido de Whop...</span>
+      {loadError && (
+        <div className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-800">
+          {loadError}
+        </div>
+      )}
+
+      <div className="relative min-h-[420px] p-4">
+        {loading && !loadError && (
+          <div className="flex flex-col items-center justify-center gap-3 py-14 text-sm text-slate-500">
+            <div className="h-7 w-7 animate-spin rounded-full border-2 border-slate-200 border-t-teal-700" />
+            <span>Cargando formulario seguro de Whop...</span>
           </div>
         )}
-        <iframe
-          key={embedUrl}
-          src={embedUrl}
-          title="Pago seguro Whop"
-          allow="payment *"
-          onLoad={() => setLoaded(true)}
-          className="h-[680px] w-full border-0"
-        />
+
+        <WhopElements
+          elements={whopLoaderPromise}
+          environment={props.mode === "sandbox" ? "sandbox" : "production"}
+          locale="es"
+          appearance={{
+            theme: {
+              appearance: theme,
+              accentColor: "jade",
+              grayColor: "slate",
+            },
+          }}
+          onLoadError={(err) => {
+            setLoading(false);
+            setLoadError(
+              err.message ||
+                "No se pudo cargar el formulario embebido de Whop.",
+            );
+          }}
+        >
+          <Checkout
+            key={props.sessionId}
+            checkoutConfiguration={props.sessionId}
+            returnUrl={returnUrl}
+            onLoadingChange={(isLoading) => setLoading(isLoading)}
+            onComplete={(payload) => {
+              if (payload.result === "payment" && props.onSuccess) {
+                props.onSuccess(`/order/${props.orderId}?status=success`);
+              }
+            }}
+          >
+            <CheckoutElement
+              buyerEmail={props.customerEmail || ""}
+              className="w-full"
+            />
+          </Checkout>
+        </WhopElements>
       </div>
 
       <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-5 py-3 text-[11px] text-slate-500">

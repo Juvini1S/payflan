@@ -592,6 +592,7 @@ export function CheckoutForm(props: {
             mode={embeddedWhop.mode}
             storeName={props.storeName}
             customerEmail={email.trim() || undefined}
+            onSuccess={(redirectUrl) => router.push(redirectUrl)}
             onCancel={() => setEmbeddedWhop(null)}
           />
         ) : manualOrder ? (
