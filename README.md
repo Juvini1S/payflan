@@ -63,7 +63,7 @@ Cobra directo en tu propia cuenta — **sin comisiones por transacción ni inter
 Corre como un solo contenedor en cualquier VPS, Coolify, Dokploy o Portainer, con SQLite auto-migrado y archivos persistidos en `/data`.
 
 ```bash
-git clone https://github.com/Juvini1S/payments && cd payments
+git clone https://github.com/Juvini1S/payflan && cd payflan
 cp .env.docker.example .env.docker
 # Edita APP_URL en .env.docker (AUTH_SECRET y ENCRYPTION_KEY se generan solos en /data/.secrets.env)
 docker compose -f docker-compose.image.yml up -d
@@ -85,7 +85,7 @@ docker compose -f docker-compose.image.yml pull && docker compose -f docker-comp
 
 ## API de Licencias de Software
 
-Cualquier app (desktop, SaaS self-hosted, plugins, CLI) puede validar licencias emitidas por Payments con 3 endpoints públicos (regla estricta de **1 instancia activa a la vez**, con soporte para desactivar y mover de servidor):
+Cualquier app (desktop, SaaS self-hosted, plugins, CLI) puede validar licencias emitidas por PayFlan con 3 endpoints públicos (regla estricta de **1 instancia activa a la vez**, con soporte para desactivar y mover de servidor):
 
 ```bash
 # 1. Activar licencia en una instancia
@@ -113,7 +113,7 @@ Cada evento (`order.paid`, `order.refunded`, `subscription.renewed`, `subscripti
 ## Desarrollo local
 
 ```bash
-git clone https://github.com/Juvini1S/payments && cd payments
+git clone https://github.com/Juvini1S/payflan && cd payflan
 cp .env.example .env.local
 npm install
 npm run dev

@@ -1,6 +1,6 @@
 services:
   payments:
-    image: ghcr.io/juvini1s/payments:latest
+    image: ghcr.io/juvini1s/payflan:latest
     container_name: payments
     restart: unless-stopped
     ports:
