@@ -7,12 +7,26 @@ import { requireSession } from "@/lib/auth";
 import { getPlatformLicenseStatus } from "@/lib/platform-license.service";
 
 const createStoreSchema = z.object({
-  name: z.string().min(2).max(100),
+  name: z.string().trim().min(2, "El nombre debe tener al menos 2 caracteres.").max(100),
   slug: z
     .string()
-    .min(2)
-    .max(50)
-    .regex(/^[a-z0-9-]+$/),
+    .trim()
+    .transform((v) =>
+      v
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/^-+|-+$/g, ""),
+    )
+    .pipe(
+      z
+        .string()
+        .min(2, "El slug debe tener al menos 2 caracteres.")
+        .max(50, "El slug no puede superar 50 caracteres.")
+        .regex(
+          /^[a-z0-9-]+$/,
+          "El slug solo puede usar letras minúsculas, números y guiones (ej. pay-flan).",
+        ),
+    ),
   description: z.string().max(500).default(""),
   defaultCurrency: z.string().length(3).default("GTQ"),
   primaryColor: z.string().default("#0f766e"),
@@ -92,6 +106,12 @@ export async function POST(request: Request) {
     const created = await db.query.stores.findFirst({ where: eq(stores.id, id) });
     return NextResponse.json({ store: created }, { status: 201 });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { error: error.issues[0]?.message || "Datos inválidos para crear la tienda." },
+        { status: 400 },
+      );
+    }
     const message = error instanceof Error ? error.message : "Could not create store.";
     return NextResponse.json({ error: message }, { status: 400 });
   }
