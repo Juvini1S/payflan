@@ -67,7 +67,7 @@ function applySecurityHeaders(
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set(
     "Permissions-Policy",
-    'camera=(), microphone=(), geolocation=(), payment=(self "https://www.paypal.com" "https://app.recurrente.com")',
+    'camera=(), microphone=(), geolocation=(), payment=(self "https://www.paypal.com" "https://app.recurrente.com" "https://whop.com" "https://sandbox.whop.com")',
   );
   // Leave route-specific sandbox CSP untouched on binary/image endpoints
   const hasOwnSandboxCsp =

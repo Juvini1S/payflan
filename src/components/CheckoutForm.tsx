@@ -11,6 +11,7 @@ import {
 import { formatMoney } from "@/lib/pricing";
 import { PayPalSmartButton } from "./PayPalSmartButton";
 import { RecurrenteEmbeddedCheckout } from "./RecurrenteEmbeddedCheckout";
+import { WhopEmbeddedCheckout } from "./WhopEmbeddedCheckout";
 
 interface PreviewPricing {
   unitPriceCents: number;
@@ -102,6 +103,12 @@ export function CheckoutForm(props: {
   const [embeddedRecurrente, setEmbeddedRecurrente] = useState<{
     orderId: string;
     checkoutUrl: string;
+  } | null>(null);
+  const [embeddedWhop, setEmbeddedWhop] = useState<{
+    orderId: string;
+    sessionId: string;
+    checkoutUrl: string;
+    mode: "sandbox" | "live";
   } | null>(null);
 
   // Manual Guatemala bank transfer state
@@ -272,6 +279,7 @@ export function CheckoutForm(props: {
       error?: string;
       flow?: string;
       orderId?: string;
+      gatewayMode?: string;
       gatewaySessionId?: string;
       checkoutUrl?: string;
       formPost?: {
@@ -314,6 +322,15 @@ export function CheckoutForm(props: {
           setEmbeddedRecurrente({
             orderId: data.orderId,
             checkoutUrl: data.checkoutUrl,
+          });
+          return;
+        }
+        if (provider === "whop" && data.orderId && data.gatewaySessionId) {
+          setEmbeddedWhop({
+            orderId: data.orderId,
+            sessionId: data.gatewaySessionId,
+            checkoutUrl: data.checkoutUrl,
+            mode: data.gatewayMode === "sandbox" ? "sandbox" : "live",
           });
           return;
         }
@@ -562,6 +579,16 @@ export function CheckoutForm(props: {
             storeName={props.storeName}
             onSuccess={(redirectUrl) => router.push(redirectUrl)}
             onCancel={() => setEmbeddedRecurrente(null)}
+          />
+        ) : embeddedWhop ? (
+          <WhopEmbeddedCheckout
+            orderId={embeddedWhop.orderId}
+            sessionId={embeddedWhop.sessionId}
+            checkoutUrl={embeddedWhop.checkoutUrl}
+            mode={embeddedWhop.mode}
+            storeName={props.storeName}
+            customerEmail={email.trim() || undefined}
+            onCancel={() => setEmbeddedWhop(null)}
           />
         ) : manualOrder ? (
           <div className="space-y-5 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6 shadow-sm">

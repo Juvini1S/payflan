@@ -380,6 +380,7 @@ export function buildContentSecurityPolicy(isDev: boolean): string {
     "https://www.paypal.com",
     "https://www.sandbox.paypal.com",
     "https://*.paypalobjects.com",
+    "https://js.whop.com",
   ].join(" ");
 
   return [
@@ -388,8 +389,8 @@ export function buildContentSecurityPolicy(isDev: boolean): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data: https:",
-    "connect-src 'self' https://www.paypal.com https://www.sandbox.paypal.com https://*.paypal.com https://api-m.paypal.com https://api-m.sandbox.paypal.com",
-    "frame-src 'self' https://www.paypal.com https://www.sandbox.paypal.com https://*.paypal.com https://app.recurrente.com https://checkout.recurrente.com https://js.stripe.com https://hooks.stripe.com",
+    "connect-src 'self' https://www.paypal.com https://www.sandbox.paypal.com https://*.paypal.com https://api-m.paypal.com https://api-m.sandbox.paypal.com https://whop.com https://sandbox.whop.com https://*.whop.com https://js.whop.com",
+    "frame-src 'self' https://www.paypal.com https://www.sandbox.paypal.com https://*.paypal.com https://app.recurrente.com https://checkout.recurrente.com https://js.stripe.com https://hooks.stripe.com https://whop.com https://sandbox.whop.com https://*.whop.com",
     "object-src 'none'",
     "base-uri 'self'",
     "frame-ancestors 'self'",
