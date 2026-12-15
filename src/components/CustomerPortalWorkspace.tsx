@@ -4,16 +4,16 @@ import Link from "next/link";
 import { useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
-import { RecoverLicensesForm } from "@/components/RecoverLicensesForm";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { formatMoney } from "@/lib/pricing";
 import type {
   PortalDashboardData,
+  PortalOrderItem,
   PortalStoreBranding,
 } from "@/lib/portal-data.service";
 
-type AuthMode = "order" | "otp";
-type PortalTab = "orders" | "licenses" | "subscriptions";
+type AuthMode = "order" | "otp" | "recover";
+type PortalSection = "home" | "purchases" | "licenses" | "subscriptions" | "account";
 
 const GATEWAY_LABELS: Record<string, string> = {
   stripe: "Stripe",
@@ -147,6 +147,48 @@ function subscriptionStatusBadge(status: string): {
   }
 }
 
+function NavIcon({ name }: { name: PortalSection }) {
+  switch (name) {
+    case "home":
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+        </svg>
+      );
+    case "purchases":
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+          <path d="m3.3 7 8.7 5 8.7-5" />
+          <path d="M12 22V12" />
+        </svg>
+      );
+    case "licenses":
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
+        </svg>
+      );
+    case "subscriptions":
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 16h5v5" />
+        </svg>
+      );
+    case "account":
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M20 21a8 8 0 0 0-16 0" />
+        </svg>
+      );
+  }
+}
+
 export function CustomerPortalWorkspace(props: {
   initialPortal: PortalDashboardData | null;
   storeBranding: PortalStoreBranding | null;
@@ -167,8 +209,8 @@ export function CustomerPortalWorkspace(props: {
   const [pendingOrderUrl, setPendingOrderUrl] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState("");
 
-  // Dashboard UI state
-  const [activeTab, setActiveTab] = useState<PortalTab>("orders");
+  // Workspace navigation & interactive state
+  const [section, setSection] = useState<PortalSection>("home");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeactivateId, setConfirmDeactivateId] = useState<string | null>(
     null,
@@ -207,7 +249,7 @@ export function CustomerPortalWorkspace(props: {
         throw new Error(data.error || "No pudimos verificar tu orden.");
       }
       setPortal(data.portal);
-      setActiveTab("orders");
+      setSection("home");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Error al consultar tus compras.",
@@ -263,10 +305,38 @@ export function CustomerPortalWorkspace(props: {
       setPortal(data.portal);
       setOtpCode("");
       setOtpSent(false);
-      setActiveTab("orders");
+      setSection("home");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Error verificando el código.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleRecoverLicenses(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    setInfoMessage("");
+    try {
+      const res = await fetch("/api/portal/recover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "No pudimos reenviar tus licencias.");
+      }
+      setInfoMessage(
+        data.message ||
+          "Si tienes licencias activas con ese correo, te las enviamos ahora.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Error reenviando licencias.",
       );
     } finally {
       setLoading(false);
@@ -287,7 +357,7 @@ export function CustomerPortalWorkspace(props: {
       setCopiedId(id);
       setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
     } catch {
-      // Fallback ignored
+      // Ignore clipboard permission failures
     }
   }
 
@@ -380,21 +450,90 @@ export function CustomerPortalWorkspace(props: {
     }
   }
 
-  const paidOrdersCount =
-    portal?.orders.filter((o) => o.status === "paid").length ?? 0;
-  const activeLicensesCount =
-    portal?.licenses.filter((l) => l.status === "active").length ?? 0;
-  const activeSubsCount =
-    portal?.subscriptions.filter(
-      (s) => s.status === "active" || s.status === "trialing",
-    ).length ?? 0;
+  function renderOrderCard(order: PortalOrderItem) {
+    const badge = orderStatusBadge(order.status);
+    const gwLabel =
+      GATEWAY_LABELS[order.gatewayProvider] ?? order.gatewayProvider;
+    return (
+      <article
+        key={order.id}
+        className="card-interactive rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-950 sm:text-base">
+                {order.productName}
+              </h3>
+              {order.variantName && (
+                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                  {order.variantName}
+                </span>
+              )}
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}
+              >
+                {badge.label}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              <span className="font-mono font-semibold text-teal-700">
+                {order.orderNumber}
+              </span>
+              {" · "}
+              {formatDateEs(order.paidAt ?? order.createdAt)}
+              {" · "}
+              {gwLabel}
+            </p>
+          </div>
 
-  return (
-    <div className="flex min-h-screen flex-col bg-[#fafafa] text-slate-900">
-      {/* Top Sticky Header */}
-      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-5 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="text-right">
+            <p className="text-base font-extrabold text-slate-950 tabular-nums">
+              {formatMoney(order.totalCents, order.currency)}
+            </p>
+            <Link
+              href={`/order/${order.id}`}
+              className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
+            >
+              Ver recibo →
+            </Link>
+          </div>
+        </div>
+
+        {order.files.length > 0 && (
+          <div className="mt-4 border-t border-slate-100 pt-3.5">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Archivos descargables
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {order.files.map((file) => (
+                <a
+                  key={file.id}
+                  href={file.downloadUrl}
+                  className="inline-flex items-center gap-2 rounded-xl border border-teal-200/80 bg-emerald-50/50 px-3 py-1.5 text-xs font-semibold text-teal-900 transition hover:bg-emerald-100/70"
+                >
+                  <span>↓</span>
+                  <span className="max-w-[220px] truncate">{file.filename}</span>
+                  <span className="text-[10px] font-medium text-teal-700">
+                    ({formatBytes(file.sizeBytes)})
+                  </span>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  /* =========================================================================
+     SIGNED-OUT ACCESS VIEW (Clean, Minimalist, Zero Dark-Mode Glitches)
+     ========================================================================= */
+  if (!portal) {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#fafafa] text-slate-900">
+        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-3.5 sm:px-6">
             <Link href={backHref} className="inline-flex items-center gap-2.5 shrink-0">
               {activeStore ? (
                 <>
@@ -412,64 +551,234 @@ export function CustomerPortalWorkspace(props: {
                       {activeStore.name.slice(0, 1).toUpperCase()}
                     </span>
                   )}
-                  <div className="leading-tight">
-                    <p className="truncate text-sm font-bold text-slate-950">
-                      {activeStore.name}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Portal de Clientes
-                    </p>
-                  </div>
+                  <span className="text-sm font-bold text-slate-950">
+                    {activeStore.name}
+                  </span>
                 </>
               ) : (
                 <BrandLogo size="sm" />
               )}
             </Link>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <Link
-              href={backHref}
-              className="hidden rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:inline-flex"
-            >
-              ← Volver a la tienda
-            </Link>
-            <ThemeToggle variant="icon" />
-            {portal && (
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+            <div className="flex items-center gap-2">
+              <Link
+                href={backHref}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
               >
-                Salir
-              </button>
-            )}
+                ← Volver a la tienda
+              </Link>
+              <ThemeToggle variant="icon" />
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Content */}
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-5 py-8 sm:px-6 sm:py-10">
-        {!portal ? (
-          /* ===================== SIGNED-OUT ACCESS VIEW ===================== */
-          <div className="mx-auto w-full max-w-xl space-y-6">
-            <section className="overflow-hidden rounded-[26px] border border-slate-200/80 bg-white shadow-[0_12px_36px_-22px_rgba(15,23,42,0.14)]">
-              <div className="landing-hero-surface border-b border-slate-200/80 px-6 py-7 sm:px-8">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-white/90 px-3 py-1 text-[11px] font-semibold text-emerald-800 shadow-2xs">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  Autoservicio 24/7
-                </span>
-                <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
-                  Portal de Clientes
-                </h1>
-                <p className="mt-1.5 text-sm leading-6 text-slate-600">
-                  Consulta tus recibos, descarga tus archivos digitales, administra tus llaves de licencia y controla tus suscripciones.
-                </p>
+        <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-12">
+          <section className="overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_14px_38px_-24px_rgba(15,23,42,0.16)]">
+            <div className="landing-hero-surface border-b border-slate-200/80 px-6 py-6 sm:px-7">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Portal de Clientes
+              </span>
+              <h1 className="mt-3 text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl">
+                Accede a tus compras
+              </h1>
+              <p className="mt-1 text-xs leading-5 text-slate-600">
+                Revisa recibos, descarga archivos, gestiona licencias y controla tus suscripciones.
+              </p>
+            </div>
+
+            <div className="p-6 sm:p-7">
+              {/* Clean 2-tab switcher */}
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200/80 bg-slate-100 p-1 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("order");
+                    setError("");
+                    setInfoMessage("");
+                  }}
+                  className={`rounded-lg py-2 transition ${
+                    authMode === "order"
+                      ? "bg-white text-slate-950 shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Correo + # orden
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("otp");
+                    setError("");
+                    setInfoMessage("");
+                  }}
+                  className={`rounded-lg py-2 transition ${
+                    authMode === "otp"
+                      ? "bg-white text-slate-950 shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Código por correo
+                </button>
               </div>
 
-              <div className="p-6 sm:p-8">
-                {/* Auth Mode Switcher */}
-                <div className="grid grid-cols-2 rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 text-xs font-semibold">
+              {authMode === "order" && (
+                <form onSubmit={handleOrderSignIn} className="mt-5 space-y-4">
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Correo de compra
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="tu@correo.com"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Número de orden
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={orderNumber}
+                      onChange={(e) => setOrderNumber(e.target.value)}
+                      placeholder="ORD-XXXXXX-XXXX"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 font-mono text-sm uppercase outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="btn-primary w-full rounded-xl py-2.5 text-sm font-semibold transition disabled:opacity-60"
+                  >
+                    {loading ? "Verificando..." : "Entrar a mi portal →"}
+                  </button>
+                </form>
+              )}
+
+              {authMode === "otp" && !otpSent && (
+                <form onSubmit={handleRequestOtp} className="mt-5 space-y-4">
+                  <p className="text-xs leading-5 text-slate-500">
+                    Te enviaremos un código de 6 dígitos a tu correo para iniciar sesión sin necesitar tu número de orden.
+                  </p>
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Correo de compra
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="tu@correo.com"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="btn-primary w-full rounded-xl py-2.5 text-sm font-semibold transition disabled:opacity-60"
+                  >
+                    {loading ? "Enviando código..." : "Enviar código de 6 dígitos"}
+                  </button>
+                </form>
+              )}
+
+              {authMode === "otp" && otpSent && (
+                <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Código enviado a {email}
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="\d{6}"
+                      maxLength={6}
+                      required
+                      value={otpCode}
+                      onChange={(e) =>
+                        setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                      }
+                      placeholder="000000"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-3 text-center font-mono text-xl font-bold tracking-[0.35em] outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading || otpCode.length !== 6}
+                    className="btn-primary w-full rounded-xl py-2.5 text-sm font-semibold transition disabled:opacity-60"
+                  >
+                    {loading ? "Verificando..." : "Verificar y entrar"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpSent(false);
+                      setOtpCode("");
+                      setError("");
+                    }}
+                    className="w-full text-center text-xs font-medium text-slate-500 hover:text-slate-800"
+                  >
+                    ← Cambiar correo o reenviar
+                  </button>
+                </form>
+              )}
+
+              {authMode === "recover" && (
+                <form onSubmit={handleRecoverLicenses} className="mt-5 space-y-4">
+                  <p className="text-xs leading-5 text-slate-500">
+                    Ingresa el correo de tu compra y te reenviaremos tus llaves de licencia activas y enlaces de descarga.
+                  </p>
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Correo de compra
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="tu@correo.com"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="btn-primary w-full rounded-xl py-2.5 text-sm font-semibold transition disabled:opacity-60"
+                  >
+                    {loading ? "Enviando..." : "Reenviar mis licencias"}
+                  </button>
+                </form>
+              )}
+
+              {infoMessage && (
+                <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+                  {infoMessage}
+                </div>
+              )}
+
+              {error && (
+                <div className="mt-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+                  <p>{error}</p>
+                  {pendingOrderUrl && (
+                    <Link
+                      href={pendingOrderUrl}
+                      className="inline-flex items-center gap-1 font-bold text-teal-800 underline"
+                    >
+                      Ver estado de mi comprobante →
+                    </Link>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-5 border-t border-slate-100 pt-4 text-center">
+                {authMode === "recover" ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -477,513 +786,500 @@ export function CustomerPortalWorkspace(props: {
                       setError("");
                       setInfoMessage("");
                     }}
-                    className={`rounded-lg py-2 transition ${
-                      authMode === "order"
-                        ? "bg-white text-slate-950 shadow-2xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
+                    className="text-xs font-semibold text-teal-700 hover:underline"
                   >
-                    Correo + # de orden
+                    ← Volver al inicio de sesión
                   </button>
+                ) : (
                   <button
                     type="button"
                     onClick={() => {
-                      setAuthMode("otp");
+                      setAuthMode("recover");
                       setError("");
                       setInfoMessage("");
                     }}
-                    className={`rounded-lg py-2 transition ${
-                      authMode === "otp"
-                        ? "bg-white text-slate-950 shadow-2xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
+                    className="text-xs font-medium text-slate-500 hover:text-teal-700 hover:underline"
                   >
-                    Código por correo
+                    ¿Solo quieres recibir tus llaves de licencia por correo?
                   </button>
+                )}
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <footer className="border-t border-slate-200/80 bg-white py-5">
+          <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-5 sm:flex-row sm:px-6">
+            <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-slate-500">
+              <Link href="/terms" className="hover:text-slate-900 hover:underline">
+                Términos
+              </Link>
+              <span>·</span>
+              <Link href="/refunds" className="hover:text-slate-900 hover:underline">
+                Reembolsos
+              </Link>
+              <span>·</span>
+              <Link href="/privacy" className="hover:text-slate-900 hover:underline">
+                Privacidad
+              </Link>
+            </div>
+            <PoweredByBadge />
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
+  /* =========================================================================
+     SIGNED-IN WORKSPACE VIEW (Executive Left Sidebar + Clean Main Area)
+     ========================================================================= */
+  const paidOrdersCount = portal.orders.filter((o) => o.status === "paid").length;
+  const activeLicensesCount = portal.licenses.filter(
+    (l) => l.status === "active",
+  ).length;
+  const activeSubsCount = portal.subscriptions.filter(
+    (s) => s.status === "active" || s.status === "trialing",
+  ).length;
+  const userInitial = portal.email.slice(0, 1).toUpperCase();
+
+  const navItems: Array<{
+    key: PortalSection;
+    label: string;
+    count?: number;
+  }> = [
+    { key: "home", label: "Inicio" },
+    { key: "purchases", label: "Compras", count: portal.orders.length },
+    { key: "licenses", label: "Licencias", count: portal.licenses.length },
+    {
+      key: "subscriptions",
+      label: "Suscripciones",
+      count: portal.subscriptions.length,
+    },
+    { key: "account", label: "Mi cuenta" },
+  ];
+
+  const sectionTitles: Record<PortalSection, { title: string; subtitle: string }> = {
+    home: {
+      title: "Portal de Clientes",
+      subtitle:
+        "Revisa tus pagos, descarga tus archivos digitales y administra los beneficios incluidos en tus compras.",
+    },
+    purchases: {
+      title: "Compras y Descargas",
+      subtitle:
+        "Historial completo de tus órdenes confirmadas, recibos imprimibles y archivos digitales.",
+    },
+    licenses: {
+      title: "Licencias",
+      subtitle:
+        "Copia tus llaves de licencia y libera dispositivos activos cuando necesites cambiar de servidor o equipo.",
+    },
+    subscriptions: {
+      title: "Suscripciones",
+      subtitle:
+        "Consulta tus planes recurrentes, próximas fechas de renovación y cancela en cualquier momento.",
+    },
+    account: {
+      title: "Mi cuenta",
+      subtitle:
+        "Detalles de tu sesión activa, canales de soporte y enlaces legales de la tienda.",
+    },
+  };
+
+  return (
+    <div className="flex min-h-screen bg-[#fafafa] text-slate-900">
+      {/* LEFT SIDEBAR (Desktop) */}
+      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-slate-200/80 bg-white lg:flex">
+        <div className="p-5">
+          {/* Brand Header */}
+          <Link href={backHref} className="inline-flex items-center gap-2.5">
+            {activeStore ? (
+              <>
+                {activeStore.logoUrl ? (
+                  <img
+                    src={activeStore.logoUrl}
+                    alt={activeStore.name}
+                    className="h-8 w-8 rounded-xl border border-slate-200/80 object-cover"
+                  />
+                ) : (
+                  <span
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-xs font-extrabold text-white"
+                    style={{ backgroundColor: activeStore.primaryColor }}
+                  >
+                    {activeStore.name.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span className="truncate text-sm font-extrabold tracking-tight text-slate-950">
+                  {activeStore.name}
+                </span>
+              </>
+            ) : (
+              <BrandLogo size="sm" />
+            )}
+          </Link>
+
+          {/* Navigation */}
+          <p className="mt-8 px-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+            Portal de clientes
+          </p>
+          <nav className="mt-2 space-y-1">
+            {navItems.map((item) => {
+              const active = section === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setSection(item.key)}
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
+                    active
+                      ? "bg-slate-100 text-slate-950"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <span className={active ? "text-teal-700" : "text-slate-400"}>
+                      <NavIcon name={item.key} />
+                    </span>
+                    <span>{item.label}</span>
+                  </span>
+                  {typeof item.count === "number" && item.count > 0 && (
+                    <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 tabular-nums">
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="mt-6 border-t border-slate-100 pt-4">
+            <Link
+              href={backHref}
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-500 transition hover:bg-slate-50 hover:text-slate-900"
+            >
+              <span>←</span>
+              <span>Volver a la tienda</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Sidebar Footer: Signed-in User + Powered by PayFlan */}
+        <div className="border-t border-slate-200/80 p-4 space-y-4">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+              Sesión iniciada
+            </p>
+            <div className="mt-2 flex items-center gap-2.5">
+              <span className="btn-primary inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+                {userInitial}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-bold text-slate-900">
+                  Cliente verificado
+                </p>
+                <p className="truncate text-[11px] text-slate-500">
+                  {portal.email}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-1">
+            <PoweredByBadge />
+          </div>
+        </div>
+      </aside>
+
+      {/* RIGHT WORKSPACE COLUMN */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Utility Bar */}
+        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-3.5 sm:px-8">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="lg:hidden">
+                <BrandLogo size="sm" />
+              </div>
+              <h1 className="hidden truncate text-lg font-extrabold tracking-tight text-slate-950 lg:block">
+                {sectionTitles[section].title}
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="hidden rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 sm:inline-flex">
+                {portal.email}
+              </span>
+              <ThemeToggle variant="icon" />
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+              >
+                Salir
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile Horizontal Nav */}
+          <div className="flex gap-1.5 overflow-x-auto border-t border-slate-100 px-5 py-2 lg:hidden">
+            {navItems.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setSection(item.key)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  section === item.key
+                    ? "btn-primary"
+                    : "border border-slate-200 bg-white text-slate-600"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </header>
+
+        {/* Main Workspace Body */}
+        <main className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-5 py-7 sm:px-8 sm:py-9">
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-slate-950 lg:hidden">
+              {sectionTitles[section].title}
+            </h1>
+            <p className="text-sm text-slate-500">
+              {sectionTitles[section].subtitle}
+            </p>
+          </div>
+
+          {actionBanner && (
+            <div
+              className={`rounded-2xl border px-4 py-3 text-xs font-semibold ${
+                actionBanner.type === "ok"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-red-200 bg-red-50 text-red-700"
+              }`}
+            >
+              {actionBanner.text}
+            </div>
+          )}
+
+          {/* ======================== HOME OVERVIEW ======================== */}
+          {section === "home" && (
+            <>
+              {/* 3 Clean KPI Cards */}
+              <div className="grid gap-4 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => setSection("purchases")}
+                  className="card-interactive flex items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-2xs"
+                >
+                  <div>
+                    <p className="text-xs font-medium text-slate-500">
+                      Compras confirmadas
+                    </p>
+                    <p className="mt-3 text-3xl font-extrabold text-slate-950 tabular-nums">
+                      {paidOrdersCount}
+                    </p>
+                  </div>
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-teal-700 ring-1 ring-emerald-200/70">
+                    <NavIcon name="purchases" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSection("licenses")}
+                  className="card-interactive flex items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-2xs"
+                >
+                  <div>
+                    <p className="text-xs font-medium text-slate-500">
+                      Licencias activas
+                    </p>
+                    <p className="mt-3 text-3xl font-extrabold text-slate-950 tabular-nums">
+                      {activeLicensesCount}
+                    </p>
+                  </div>
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-200/70">
+                    <NavIcon name="licenses" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSection("subscriptions")}
+                  className="card-interactive flex items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-2xs"
+                >
+                  <div>
+                    <p className="text-xs font-medium text-slate-500">
+                      Suscripciones activas
+                    </p>
+                    <p className="mt-3 text-3xl font-extrabold text-slate-950 tabular-nums">
+                      {activeSubsCount}
+                    </p>
+                  </div>
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-sky-200/70">
+                    <NavIcon name="subscriptions" />
+                  </span>
+                </button>
+              </div>
+
+              {/* Purchase Summary Section */}
+              <section className="space-y-4">
+                <div className="flex items-end justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-950">
+                      Resumen de compras
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Selecciona una compra para descargar tus archivos o abrir el recibo completo.
+                    </p>
+                  </div>
+                  <span className="text-xs font-medium text-slate-400 tabular-nums">
+                    {portal.orders.length} en total
+                  </span>
                 </div>
 
-                {authMode === "order" ? (
-                  <form onSubmit={handleOrderSignIn} className="mt-5 space-y-4">
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Correo de compra
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="tu@correo.com"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Número de orden
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={orderNumber}
-                        onChange={(e) => setOrderNumber(e.target.value)}
-                        placeholder="ORD-XXXXXX-XXXX"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 font-mono text-sm uppercase outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="btn-primary w-full rounded-xl py-2.5 text-sm font-semibold transition disabled:opacity-60"
-                    >
-                      {loading ? "Verificando..." : "Entrar a mi portal →"}
-                    </button>
-                  </form>
-                ) : !otpSent ? (
-                  <form onSubmit={handleRequestOtp} className="mt-5 space-y-4">
-                    <p className="text-xs leading-5 text-slate-500">
-                      ¿No tienes a mano tu número de orden? Te enviaremos un código de 6 dígitos a tu correo para entrar de forma segura.
+                {portal.orders.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-12 text-center">
+                    <span className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
+                      <NavIcon name="purchases" />
+                    </span>
+                    <p className="mt-3 text-sm font-bold text-slate-900">
+                      Sin compras registradas
                     </p>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Correo de compra
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="tu@correo.com"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="btn-primary w-full rounded-xl py-2.5 text-sm font-semibold transition disabled:opacity-60"
-                    >
-                      {loading
-                        ? "Enviando código..."
-                        : "Enviar código de 6 dígitos"}
-                    </button>
-                  </form>
-                ) : (
-                  <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Código de 6 dígitos enviado a {email}
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        pattern="\d{6}"
-                        maxLength={6}
-                        required
-                        value={otpCode}
-                        onChange={(e) =>
-                          setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
-                        }
-                        placeholder="000000"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-3 text-center font-mono text-xl font-bold tracking-[0.35em] outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={loading || otpCode.length !== 6}
-                      className="btn-primary w-full rounded-xl py-2.5 text-sm font-semibold transition disabled:opacity-60"
-                    >
-                      {loading ? "Verificando código..." : "Verificar y entrar"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtpSent(false);
-                        setOtpCode("");
-                        setError("");
-                      }}
-                      className="w-full text-center text-xs font-medium text-slate-500 hover:text-slate-800"
-                    >
-                      ← Usar otro correo o reenviar
-                    </button>
-                  </form>
-                )}
-
-                {infoMessage && (
-                  <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
-                    {infoMessage}
+                    <p className="mt-1 text-xs text-slate-500">
+                      Las compras completadas con este correo aparecerán aquí.
+                    </p>
                   </div>
-                )}
-
-                {error && (
-                  <div className="mt-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
-                    <p>{error}</p>
-                    {pendingOrderUrl && (
-                      <Link
-                        href={pendingOrderUrl}
-                        className="inline-flex items-center gap-1 font-bold text-teal-800 underline"
+                ) : (
+                  <div className="space-y-3">
+                    {portal.orders.slice(0, 5).map(renderOrderCard)}
+                    {portal.orders.length > 5 && (
+                      <button
+                        type="button"
+                        onClick={() => setSection("purchases")}
+                        className="text-xs font-semibold text-teal-700 hover:underline"
                       >
-                        Ver estado de mi comprobante →
-                      </Link>
+                        Ver todas las compras ({portal.orders.length}) →
+                      </button>
                     )}
                   </div>
                 )}
-              </div>
-            </section>
+              </section>
 
-            <RecoverLicensesForm />
-          </div>
-        ) : (
-          /* ===================== SIGNED-IN PORTAL VIEW ===================== */
-          <div className="space-y-6">
-            {/* Customer Welcome & KPI Strip */}
-            <section className="landing-hero-surface rounded-[26px] border border-slate-200/80 p-6 shadow-[0_8px_28px_-20px_rgba(15,23,42,0.12)] sm:p-7">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
-                    Sesión verificada
-                  </p>
-                  <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-950">
-                    Tus compras y licencias
-                  </h1>
-                  <p className="mt-0.5 text-sm text-slate-600">{portal.email}</p>
+              {/* Subscriptions Quick Section */}
+              <section className="space-y-4">
+                <div className="flex items-end justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-950">
+                      Suscripciones
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Tus planes recurrentes y su estado actual.
+                    </p>
+                  </div>
+                  {portal.subscriptions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSection("subscriptions")}
+                      className="text-xs font-semibold text-teal-700 hover:underline"
+                    >
+                      Administrar →
+                    </button>
+                  )}
                 </div>
-                {activeStore?.supportEmail && (
-                  <a
-                    href={`mailto:${activeStore.supportEmail}`}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-teal-300 hover:text-teal-800"
-                  >
-                    <span>✉</span>
-                    <span>Soporte: {activeStore.supportEmail}</span>
-                  </a>
-                )}
-              </div>
 
-              <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl border border-slate-200/80 bg-white/90 px-4 py-3.5 shadow-2xs">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Compras confirmadas
-                  </p>
-                  <p className="mt-1 text-2xl font-extrabold text-slate-950 tabular-nums">
-                    {paidOrdersCount}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-slate-200/80 bg-white/90 px-4 py-3.5 shadow-2xs">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Licencias activas
-                  </p>
-                  <p className="mt-1 text-2xl font-extrabold text-emerald-700 tabular-nums">
-                    {activeLicensesCount}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-slate-200/80 bg-white/90 px-4 py-3.5 shadow-2xs">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Suscripciones activas
-                  </p>
-                  <p className="mt-1 text-2xl font-extrabold text-slate-950 tabular-nums">
-                    {activeSubsCount}
-                  </p>
-                </div>
-              </div>
-            </section>
-
-            {actionBanner && (
-              <div
-                className={`rounded-2xl border px-4 py-3 text-xs font-semibold ${
-                  actionBanner.type === "ok"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                    : "border-red-200 bg-red-50 text-red-700"
-                }`}
-              >
-                {actionBanner.text}
-              </div>
-            )}
-
-            {/* Navigation Tabs */}
-            <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 pb-3">
-              {(
-                [
-                  ["orders", "Órdenes y Descargas", portal.orders.length],
-                  ["licenses", "Licencias", portal.licenses.length],
-                  ["subscriptions", "Suscripciones", portal.subscriptions.length],
-                ] as const
-              ).map(([tabKey, label, count]) => (
-                <button
-                  key={tabKey}
-                  type="button"
-                  onClick={() => setActiveTab(tabKey)}
-                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${
-                    activeTab === tabKey
-                      ? "btn-primary"
-                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                  }`}
-                >
-                  <span>{label}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                      activeTab === tabKey
-                        ? "bg-white/20 text-white"
-                        : "bg-slate-100 text-slate-600"
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            {/* TAB 1: ORDERS & DOWNLOADS */}
-            {activeTab === "orders" && (
-              <div className="space-y-4">
-                {portal.orders.length === 0 ? (
-                  <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-500">
-                    Aún no tienes órdenes confirmadas en esta tienda.
+                {portal.subscriptions.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-10 text-center">
+                    <p className="text-sm font-semibold text-slate-700">
+                      No tienes suscripciones activas
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Tus planes mensuales o anuales aparecerán aquí cuando actives uno.
+                    </p>
                   </div>
                 ) : (
-                  portal.orders.map((order) => {
-                    const badge = orderStatusBadge(order.status);
-                    const gwLabel =
-                      GATEWAY_LABELS[order.gatewayProvider] ??
-                      order.gatewayProvider;
-                    return (
-                      <article
-                        key={order.id}
-                        className="card-interactive rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-3">
+                    {portal.subscriptions.slice(0, 3).map((sub) => {
+                      const badge = subscriptionStatusBadge(sub.status);
+                      return (
+                        <div
+                          key={sub.id}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-4"
+                        >
                           <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h2 className="text-base font-bold text-slate-950">
-                                {order.productName}
-                              </h2>
-                              {order.variantName && (
-                                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                                  {order.variantName}
-                                </span>
-                              )}
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-bold text-slate-950">
+                                {sub.productName}
+                              </p>
                               <span
                                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}
                               >
                                 {badge.label}
                               </span>
                             </div>
-                            <p className="mt-1 text-xs text-slate-500">
-                              <span className="font-mono font-semibold text-teal-800">
-                                {order.orderNumber}
-                              </span>
-                              {" · "}
-                              {formatDateEs(order.paidAt ?? order.createdAt)}
-                              {" · "}
-                              {gwLabel}
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {GATEWAY_LABELS[sub.gatewayProvider] ??
+                                sub.gatewayProvider}
+                              {sub.currentPeriodEnd &&
+                              sub.status !== "cancelled"
+                                ? ` · Próxima renovación: ${formatDateEs(sub.currentPeriodEnd)}`
+                                : ""}
                             </p>
                           </div>
-
-                          <div className="text-right">
-                            <p className="text-base font-extrabold text-slate-950 tabular-nums">
-                              {formatMoney(order.totalCents, order.currency)}
-                            </p>
-                            <Link
-                              href={`/order/${order.id}`}
-                              className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
-                            >
-                              Ver recibo / imprimir →
-                            </Link>
-                          </div>
-                        </div>
-
-                        {order.files.length > 0 && (
-                          <div className="mt-4 border-t border-slate-100 pt-3.5">
-                            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                              Descargas incluidas
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                              {order.files.map((file) => (
-                                <a
-                                  key={file.id}
-                                  href={file.downloadUrl}
-                                  className="inline-flex items-center gap-2 rounded-xl border border-teal-200/80 bg-emerald-50/50 px-3 py-2 text-xs font-semibold text-teal-900 transition hover:bg-emerald-100/70"
-                                >
-                                  <span>↓</span>
-                                  <span className="max-w-[220px] truncate">
-                                    {file.filename}
-                                  </span>
-                                  <span className="text-[10px] font-medium text-teal-700">
-                                    ({formatBytes(file.sizeBytes)})
-                                  </span>
-                                </a>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })
-                )}
-              </div>
-            )}
-
-            {/* TAB 2: LICENSES */}
-            {activeTab === "licenses" && (
-              <div className="space-y-4">
-                {portal.licenses.length === 0 ? (
-                  <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-500">
-                    No tienes llaves de licencia emitidas en esta tienda.
-                  </div>
-                ) : (
-                  portal.licenses.map((lic) => {
-                    const badge = licenseStatusBadge(lic.status);
-                    const isCopied = copiedId === lic.id;
-                    const isConfirming = confirmDeactivateId === lic.id;
-                    return (
-                      <article
-                        key={lic.id}
-                        className="card-interactive rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h2 className="text-base font-bold text-slate-950">
-                                {lic.productName}
-                              </h2>
-                              {lic.variantName && (
-                                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                                  {lic.variantName}
-                                </span>
-                              )}
-                              <span
-                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}
-                              >
-                                {badge.label}
-                              </span>
-                            </div>
-                            <p className="mt-1 text-xs text-slate-500">
-                              Asientos:{" "}
-                              <strong className="text-slate-700">
-                                {lic.seatLimit ?? "Ilimitados"}
-                              </strong>
-                              {" · "}
-                              Vigencia:{" "}
-                              <strong className="text-slate-700">
-                                {lic.expiresAt
-                                  ? `Vence ${formatDateEs(lic.expiresAt)}`
-                                  : "Vitalicia"}
-                              </strong>
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* License Key Copy Box */}
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200/80 bg-emerald-50/50 px-4 py-3">
-                          <code className="select-all break-all font-mono text-xs font-bold text-slate-900 sm:text-sm">
-                            {lic.licenseKey}
-                          </code>
                           <button
                             type="button"
-                            onClick={() =>
-                              handleCopyLicense(lic.id, lic.licenseKey)
-                            }
-                            className="shrink-0 rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs font-semibold text-teal-800 transition hover:bg-emerald-50"
+                            onClick={() => setSection("subscriptions")}
+                            className="text-xs font-semibold text-teal-700 hover:underline"
                           >
-                            {isCopied ? "✓ Copiada" : "Copiar clave"}
+                            Gestionar →
                           </button>
                         </div>
-
-                        {/* Active Instance Management */}
-                        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-xs">
-                          {lic.activeInstance ? (
-                            <>
-                              <div className="flex items-center gap-2.5">
-                                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                                <div>
-                                  <p className="font-semibold text-slate-900">
-                                    Activa en:{" "}
-                                    <span>{lic.activeInstance.instanceName}</span>
-                                  </p>
-                                  <p className="text-[11px] text-slate-500">
-                                    Última validación:{" "}
-                                    {formatDateEs(
-                                      lic.activeInstance.lastValidatedAt,
-                                    )}
-                                  </p>
-                                </div>
-                              </div>
-
-                              {isConfirming ? (
-                                <div className="flex items-center gap-2">
-                                  <span className="text-[11px] font-medium text-amber-800">
-                                    ¿Liberar dispositivo?
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={deactivatingId === lic.id}
-                                    onClick={() =>
-                                      handleDeactivateInstance(lic.id)
-                                    }
-                                    className="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-                                  >
-                                    {deactivatingId === lic.id
-                                      ? "Liberando..."
-                                      : "Confirmar"}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeactivateId(null)}
-                                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
-                                  >
-                                    Cancelar
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeactivateId(lic.id)}
-                                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800"
-                                >
-                                  Liberar instancia
-                                </button>
-                              )}
-                            </>
-                          ) : (
-                            <p className="text-slate-500">
-                              Sin dispositivo activo actualmente — lista para activar en tu servidor o app.
-                            </p>
-                          )}
-                        </div>
-                      </article>
-                    );
-                  })
-                )}
-              </div>
-            )}
-
-            {/* TAB 3: SUBSCRIPTIONS */}
-            {activeTab === "subscriptions" && (
-              <div className="space-y-4">
-                {portal.subscriptions.length === 0 ? (
-                  <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-500">
-                    No tienes suscripciones activas o anteriores en esta tienda.
+                      );
+                    })}
                   </div>
-                ) : (
-                  portal.subscriptions.map((sub) => {
-                    const badge = subscriptionStatusBadge(sub.status);
-                    const gwLabel =
-                      GATEWAY_LABELS[sub.gatewayProvider] ??
-                      sub.gatewayProvider;
-                    const canCancel =
-                      sub.status !== "cancelled" && sub.status !== "expired";
-                    const isConfirming = confirmCancelSubId === sub.id;
+                )}
+              </section>
+            </>
+          )}
 
-                    return (
-                      <article
-                        key={sub.id}
-                        className="card-interactive flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs"
-                      >
+          {/* ======================== PURCHASES ======================== */}
+          {section === "purchases" && (
+            <div className="space-y-4">
+              {portal.orders.length === 0 ? (
+                <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-12 text-center text-sm text-slate-500">
+                  Aún no tienes órdenes confirmadas en esta tienda.
+                </div>
+              ) : (
+                portal.orders.map(renderOrderCard)
+              )}
+            </div>
+          )}
+
+          {/* ======================== LICENSES ======================== */}
+          {section === "licenses" && (
+            <div className="space-y-4">
+              {portal.licenses.length === 0 ? (
+                <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-12 text-center text-sm text-slate-500">
+                  No tienes llaves de licencia emitidas en esta tienda.
+                </div>
+              ) : (
+                portal.licenses.map((lic) => {
+                  const badge = licenseStatusBadge(lic.status);
+                  const isCopied = copiedId === lic.id;
+                  const isConfirming = confirmDeactivateId === lic.id;
+                  return (
+                    <article
+                      key={lic.id}
+                      className="card-interactive rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-base font-bold text-slate-950">
-                              {sub.productName}
-                            </h2>
-                            {sub.variantName && (
+                            <h3 className="text-base font-bold text-slate-950">
+                              {lic.productName}
+                            </h3>
+                            {lic.variantName && (
                               <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                                {sub.variantName}
+                                {lic.variantName}
                               </span>
                             )}
                             <span
@@ -993,89 +1289,255 @@ export function CustomerPortalWorkspace(props: {
                             </span>
                           </div>
                           <p className="mt-1 text-xs text-slate-500">
-                            Pasarela: {gwLabel}
-                            {sub.currentPeriodEnd && canCancel
-                              ? ` · Próxima renovación: ${formatDateEs(sub.currentPeriodEnd)}`
-                              : ""}
-                            {sub.cancelledAt
-                              ? ` · Cancelada el ${formatDateEs(sub.cancelledAt)}`
-                              : ""}
+                            Asientos:{" "}
+                            <strong className="text-slate-700">
+                              {lic.seatLimit ?? "Ilimitados"}
+                            </strong>
+                            {" · "}
+                            Vigencia:{" "}
+                            <strong className="text-slate-700">
+                              {lic.expiresAt
+                                ? `Vence ${formatDateEs(lic.expiresAt)}`
+                                : "Vitalicia"}
+                            </strong>
                           </p>
                         </div>
+                      </div>
 
-                        {canCancel && (
-                          <div>
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200/80 bg-emerald-50/50 px-4 py-3">
+                        <code className="select-all break-all font-mono text-xs font-bold text-slate-900 sm:text-sm">
+                          {lic.licenseKey}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyLicense(lic.id, lic.licenseKey)
+                          }
+                          className="shrink-0 rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs font-semibold text-teal-800 transition hover:bg-emerald-50"
+                        >
+                          {isCopied ? "✓ Copiada" : "Copiar clave"}
+                        </button>
+                      </div>
+
+                      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-xs">
+                        {lic.activeInstance ? (
+                          <>
+                            <div className="flex items-center gap-2.5">
+                              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                              <div>
+                                <p className="font-semibold text-slate-900">
+                                  Activa en:{" "}
+                                  <span>{lic.activeInstance.instanceName}</span>
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  Última validación:{" "}
+                                  {formatDateEs(
+                                    lic.activeInstance.lastValidatedAt,
+                                  )}
+                                </p>
+                              </div>
+                            </div>
+
                             {isConfirming ? (
                               <div className="flex items-center gap-2">
-                                <span className="text-xs font-medium text-red-700">
-                                  ¿Cancelar renovación?
+                                <span className="text-[11px] font-medium text-amber-800">
+                                  ¿Liberar dispositivo?
                                 </span>
                                 <button
                                   type="button"
-                                  disabled={cancellingSubId === sub.id}
+                                  disabled={deactivatingId === lic.id}
                                   onClick={() =>
-                                    handleCancelSubscription(sub.id)
+                                    handleDeactivateInstance(lic.id)
                                   }
-                                  className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                                  className="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-60"
                                 >
-                                  {cancellingSubId === sub.id
-                                    ? "Cancelando..."
-                                    : "Sí, cancelar"}
+                                  {deactivatingId === lic.id
+                                    ? "Liberando..."
+                                    : "Confirmar"}
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setConfirmCancelSubId(null)}
-                                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                                  onClick={() => setConfirmDeactivateId(null)}
+                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
                                 >
-                                  No
+                                  Cancelar
                                 </button>
                               </div>
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => setConfirmCancelSubId(sub.id)}
-                                className="rounded-lg border border-red-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50"
+                                onClick={() => setConfirmDeactivateId(lic.id)}
+                                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800"
                               >
-                                Cancelar suscripción
+                                Liberar instancia
                               </button>
                             )}
-                          </div>
+                          </>
+                        ) : (
+                          <p className="text-slate-500">
+                            Sin dispositivo activo actualmente — lista para activar en tu servidor o app.
+                          </p>
                         )}
-                      </article>
-                    );
-                  })
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </main>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+          )}
 
-      {/* Clean Footer */}
-      <footer className="mt-10 border-t border-slate-200/80 bg-white/70 py-6">
-        <div className="mx-auto flex max-w-4xl flex-col items-center justify-between gap-4 px-5 sm:flex-row sm:px-6">
-          <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-slate-500">
-            <Link href="/terms" className="hover:text-slate-900 hover:underline">
-              Términos de Servicio
-            </Link>
-            <span>·</span>
-            <Link
-              href="/refunds"
-              className="hover:text-slate-900 hover:underline"
-            >
-              Política de Reembolsos
-            </Link>
-            <span>·</span>
-            <Link
-              href="/privacy"
-              className="hover:text-slate-900 hover:underline"
-            >
-              Privacidad
-            </Link>
-          </div>
-          <PoweredByBadge />
-        </div>
-      </footer>
+          {/* ======================== SUBSCRIPTIONS ======================== */}
+          {section === "subscriptions" && (
+            <div className="space-y-4">
+              {portal.subscriptions.length === 0 ? (
+                <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-12 text-center text-sm text-slate-500">
+                  No tienes suscripciones activas o anteriores en esta tienda.
+                </div>
+              ) : (
+                portal.subscriptions.map((sub) => {
+                  const badge = subscriptionStatusBadge(sub.status);
+                  const gwLabel =
+                    GATEWAY_LABELS[sub.gatewayProvider] ?? sub.gatewayProvider;
+                  const canCancel =
+                    sub.status !== "cancelled" && sub.status !== "expired";
+                  const isConfirming = confirmCancelSubId === sub.id;
+
+                  return (
+                    <article
+                      key={sub.id}
+                      className="card-interactive flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-bold text-slate-950">
+                            {sub.productName}
+                          </h3>
+                          {sub.variantName && (
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                              {sub.variantName}
+                            </span>
+                          )}
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Pasarela: {gwLabel}
+                          {sub.currentPeriodEnd && canCancel
+                            ? ` · Próxima renovación: ${formatDateEs(sub.currentPeriodEnd)}`
+                            : ""}
+                          {sub.cancelledAt
+                            ? ` · Cancelada el ${formatDateEs(sub.cancelledAt)}`
+                            : ""}
+                        </p>
+                      </div>
+
+                      {canCancel && (
+                        <div>
+                          {isConfirming ? (
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-medium text-red-700">
+                                ¿Cancelar renovación?
+                              </span>
+                              <button
+                                type="button"
+                                disabled={cancellingSubId === sub.id}
+                                onClick={() => handleCancelSubscription(sub.id)}
+                                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                              >
+                                {cancellingSubId === sub.id
+                                  ? "Cancelando..."
+                                  : "Sí, cancelar"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmCancelSubId(null)}
+                                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                              >
+                                No
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmCancelSubId(sub.id)}
+                              className="rounded-lg border border-red-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50"
+                            >
+                              Cancelar suscripción
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {/* ======================== ACCOUNT ======================== */}
+          {section === "account" && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-6">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Tu sesión
+                </p>
+                <p className="mt-2 text-base font-bold text-slate-950">
+                  {portal.email}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Sesión segura con cookie cifrada HttpOnly.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="mt-5 rounded-xl border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50"
+                >
+                  Cerrar sesión en este dispositivo
+                </button>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-6">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Soporte y políticas
+                </p>
+                {activeStore?.supportEmail ? (
+                  <>
+                    <p className="mt-2 text-sm text-slate-600">
+                      ¿Necesitas ayuda con un pago, factura o licencia?
+                    </p>
+                    <a
+                      href={`mailto:${activeStore.supportEmail}`}
+                      className="btn-primary mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold"
+                    >
+                      Escribir a {activeStore.supportEmail}
+                    </a>
+                  </>
+                ) : (
+                  <p className="mt-2 text-sm text-slate-500">
+                    Consulta las políticas legales de tu compra:
+                  </p>
+                )}
+                <div className="mt-5 flex flex-wrap gap-3 text-xs text-slate-500">
+                  <Link href="/terms" className="hover:text-slate-900 hover:underline">
+                    Términos
+                  </Link>
+                  <span>·</span>
+                  <Link href="/refunds" className="hover:text-slate-900 hover:underline">
+                    Reembolsos
+                  </Link>
+                  <span>·</span>
+                  <Link href="/privacy" className="hover:text-slate-900 hover:underline">
+                    Privacidad
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

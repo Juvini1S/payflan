@@ -177,6 +177,8 @@ html.dark .bg-slate-50\/40 {
 
 html.dark .bg-white,
 html.dark .bg-white\/90,
+html.dark .bg-white\/80,
+html.dark .bg-white\/70,
 html.dark .lg\:bg-white {
   background-color: #222226 !important;
 }
