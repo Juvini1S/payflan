@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BankAccountInstruction } from "@/gateways/types";
 import {
@@ -9,6 +9,11 @@ import {
   type CurrencyRatesMap,
 } from "@/lib/currency";
 import { formatMoney } from "@/lib/pricing";
+import {
+  GatewayBrandIcon,
+  getGatewayHelperText,
+  getGatewayShortName,
+} from "./GatewayBrandIcon";
 import { PayPalSmartButton } from "./PayPalSmartButton";
 import { RecurrenteEmbeddedCheckout } from "./RecurrenteEmbeddedCheckout";
 import { WhopEmbeddedCheckout } from "./WhopEmbeddedCheckout";
@@ -100,9 +105,26 @@ export function CheckoutForm(props: {
   );
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const orderedGateways = useMemo(() => {
+    const priority: Record<string, number> = {
+      whop: 1,
+      paypal: 2,
+      stripe: 3,
+      recurrente: 4,
+      mercadopago: 5,
+      manual_bank_gt: 99,
+    };
+    return [...props.gateways].sort(
+      (a, b) => (priority[a.provider] ?? 50) - (priority[b.provider] ?? 50),
+    );
+  }, [props.gateways]);
+  const [selectedProvider, setSelectedProvider] = useState<string>(
+    () => orderedGateways[0]?.provider ?? "",
+  );
   const [embeddedRecurrente, setEmbeddedRecurrente] = useState<{
     orderId: string;
     checkoutUrl: string;
+    fingerprint: string;
   } | null>(null);
   const [embeddedWhop, setEmbeddedWhop] = useState<{
     orderId: string;
@@ -110,6 +132,7 @@ export function CheckoutForm(props: {
     planId?: string;
     checkoutUrl: string;
     mode: "sandbox" | "live";
+    fingerprint: string;
   } | null>(null);
 
   // Manual Guatemala bank transfer state
@@ -120,9 +143,29 @@ export function CheckoutForm(props: {
     currency: string;
     bankAccounts: BankAccountInstruction[];
     notes?: string;
+    fingerprint: string;
   } | null>(null);
   const [proofRef, setProofRef] = useState("");
   const [proofSubmitted, setProofSubmitted] = useState(false);
+
+  const checkoutFingerprint = `${variantId}|${extraSeats}|${appliedCoupon ?? ""}|${selectedCurrency}|${props.product.pricingModel === "pwyw" ? customAmount : ""}`;
+
+  // Invalidate active embedded session if the buyer changes price/seats/coupon/currency
+  useEffect(() => {
+    if (embeddedWhop && embeddedWhop.fingerprint !== checkoutFingerprint) {
+      setEmbeddedWhop(null);
+    }
+    if (
+      embeddedRecurrente &&
+      embeddedRecurrente.fingerprint !== checkoutFingerprint
+    ) {
+      setEmbeddedRecurrente(null);
+    }
+    if (manualOrder && manualOrder.fingerprint !== checkoutFingerprint) {
+      setManualOrder(null);
+      setProofSubmitted(false);
+    }
+  }, [checkoutFingerprint, embeddedWhop, embeddedRecurrente, manualOrder]);
 
   const selectedVariant = props.variants.find((v) => v.id === variantId);
   const sourceCurrency = (
@@ -324,6 +367,7 @@ export function CheckoutForm(props: {
           setEmbeddedRecurrente({
             orderId: data.orderId,
             checkoutUrl: data.checkoutUrl,
+            fingerprint: checkoutFingerprint,
           });
           return;
         }
@@ -334,6 +378,7 @@ export function CheckoutForm(props: {
             planId: data.gatewayPlanId,
             checkoutUrl: data.checkoutUrl,
             mode: data.gatewayMode === "sandbox" ? "sandbox" : "live",
+            fingerprint: checkoutFingerprint,
           });
           return;
         }
@@ -363,6 +408,7 @@ export function CheckoutForm(props: {
         setManualOrder({
           orderId: data.orderId,
           ...data.instructions,
+          fingerprint: checkoutFingerprint,
         });
         return;
       }
@@ -401,8 +447,24 @@ export function CheckoutForm(props: {
     }
   }
 
-  const paypalGateway = props.gateways.find((g) => g.provider === "paypal");
-  const otherGateways = props.gateways.filter((g) => g.provider !== "paypal");
+  const activeGateway =
+    orderedGateways.find((g) => g.provider === selectedProvider) ??
+    orderedGateways[0];
+
+  function handleSelectTab(provider: string) {
+    setSelectedProvider(provider);
+    setError("");
+    // If buyer already entered a valid email and picks Whop, load it seamlessly inline
+    const cleanEmail = email.trim();
+    if (
+      provider === "whop" &&
+      !embeddedWhop &&
+      busyProvider === null &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)
+    ) {
+      void handleGatewayClick("whop");
+    }
+  }
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-12">
@@ -573,265 +635,161 @@ export function CheckoutForm(props: {
         )}
       </section>
 
-      {/* RIGHT COLUMN — PCI-Free Payment Panel */}
+      {/* RIGHT COLUMN — Unified PCI-Free Payment Panel */}
       <aside className="lg:sticky lg:top-8 lg:col-span-5">
-        {embeddedRecurrente ? (
-          <RecurrenteEmbeddedCheckout
-            orderId={embeddedRecurrente.orderId}
-            checkoutUrl={embeddedRecurrente.checkoutUrl}
-            storeName={props.storeName}
-            onSuccess={(redirectUrl) => router.push(redirectUrl)}
-            onCancel={() => setEmbeddedRecurrente(null)}
-          />
-        ) : embeddedWhop ? (
-          <WhopEmbeddedCheckout
-            orderId={embeddedWhop.orderId}
-            sessionId={embeddedWhop.sessionId}
-            planId={embeddedWhop.planId}
-            checkoutUrl={embeddedWhop.checkoutUrl}
-            mode={embeddedWhop.mode}
-            storeName={props.storeName}
-            customerEmail={email.trim() || undefined}
-            onSuccess={(redirectUrl) => router.push(redirectUrl)}
-            onCancel={() => setEmbeddedWhop(null)}
-          />
-        ) : manualOrder ? (
-          <div className="space-y-5 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6 shadow-sm">
-            <div className="rounded-xl bg-teal-50 p-4">
-              <p className="text-xs font-semibold uppercase text-teal-800">
-                Transferencia / Depósito Bancario
-              </p>
-              <p className="mt-1 text-2xl font-extrabold text-teal-950">
-                {formatMoney(manualOrder.amountCents, manualOrder.currency)}
-              </p>
-              <p className="mt-1 text-sm text-teal-900">
-                Referencia obligatoria:{" "}
-                <strong className="font-mono">{manualOrder.referenceCode}</strong>
-              </p>
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.05)]">
+          {/* SECTION 1 — Buyer Info & Discount Code */}
+          <div className="space-y-4 p-6">
+            <div>
+              <label className="block text-sm font-medium text-slate-800">
+                Correo electrónico <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError("");
+                }}
+                placeholder="tu@correo.com"
+                className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/15"
+              />
             </div>
 
-            <div className="space-y-3">
-              {manualOrder.bankAccounts.map((acc, idx) => (
-                <div
-                  key={`${acc.bankName}-${idx}`}
-                  className="rounded-xl border border-slate-200 p-4 text-sm"
-                >
-                  <p className="font-bold text-slate-900">
-                    {acc.bankName} ({acc.currency})
-                  </p>
-                  <p className="text-slate-600">
-                    {acc.accountType}:{" "}
-                    <strong className="font-mono">{acc.accountNumber}</strong>
-                  </p>
-                  <p className="text-slate-600">Titular: {acc.accountHolder}</p>
-                </div>
-              ))}
+            <div>
+              <label className="block text-sm font-medium text-slate-800">
+                Nombre <span className="font-normal text-slate-400">(opcional)</span>
+              </label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Tu nombre"
+                className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/15"
+              />
             </div>
 
-            {manualOrder.notes && (
-              <p className="text-xs text-slate-500">{manualOrder.notes}</p>
+            {props.product.pricingModel === "pwyw" && (
+              <div>
+                <label className="block text-sm font-medium text-slate-800">
+                  Monto a pagar ({activeCurrency})
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={(props.product.minPriceCents / 100).toFixed(2)}
+                  value={customAmount}
+                  onChange={(e) => setCustomAmount(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                />
+              </div>
             )}
 
-            {proofSubmitted ? (
-              <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
-                ¡Comprobante registrado! En cuanto el comercio valide tu depósito recibirás tu entrega.{" "}
+            <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-600">
+              <input
+                type="checkbox"
+                checked={marketingOptIn}
+                onChange={(e) => setMarketingOptIn(e.target.checked)}
+                className="mt-0.5 rounded border-slate-300 accent-amber-500"
+              />
+              <span>
+                Enviarme actualizaciones del producto y novedades de {props.storeName}.
+              </span>
+            </label>
+
+            {/* Collapsible Discount Code */}
+            <div>
+              {!showCouponInput && !appliedCoupon ? (
                 <button
                   type="button"
-                  onClick={() => router.push(`/order/${manualOrder.orderId}`)}
-                  className="font-semibold underline"
+                  onClick={() => setShowCouponInput(true)}
+                  className="text-xs font-semibold text-amber-700 hover:text-amber-800 hover:underline"
                 >
-                  Ver estado de mi orden
+                  Agregar código de descuento
                 </button>
-              </div>
-            ) : (
-              <form
-                onSubmit={handleSubmitProof}
-                className="space-y-3 border-t border-slate-200 pt-4"
-              >
-                <label className="block text-sm font-medium">
-                  Número de boleta o autorización bancaria
-                </label>
-                <input
-                  required
-                  value={proofRef}
-                  onChange={(e) => setProofRef(e.target.value)}
-                  placeholder="Ej. BI-98451234"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
-                />
-                {error && <p className="text-sm text-red-600">{error}</p>}
-                <button
-                  type="submit"
-                  disabled={busyProvider === "proof"}
-                  className="w-full rounded-xl btn-primary transition py-2.5 text-sm font-semibold text-white"
-                >
-                  {busyProvider === "proof"
-                    ? "Enviando..."
-                    : "Ya realicé la transferencia"}
-                </button>
-              </form>
-            )}
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6 shadow-sm">
-            {/* Buyer Info */}
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-800">
-                  Correo electrónico
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (error) setError("");
-                  }}
-                  placeholder="tu@correo.com"
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-800">
-                  Nombre <span className="font-normal text-slate-400">(opcional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Tu nombre"
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
-                />
-              </div>
-
-              {props.product.pricingModel === "pwyw" && (
-                <div>
-                  <label className="block text-sm font-medium text-slate-800">
-                    Monto a pagar ({activeCurrency})
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min={(props.product.minPriceCents / 100).toFixed(2)}
-                    value={customAmount}
-                    onChange={(e) => setCustomAmount(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
-                  />
-                </div>
-              )}
-
-              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-600">
-                <input
-                  type="checkbox"
-                  checked={marketingOptIn}
-                  onChange={(e) => setMarketingOptIn(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-200 accent-teal-700"
-                />
-                <span>
-                  Enviarme actualizaciones del producto y novedades de {props.storeName}.
-                </span>
-              </label>
-
-              {/* Collapsible Discount Code */}
-              <div>
-                {!showCouponInput && !appliedCoupon ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowCouponInput(true)}
-                    className="text-xs font-semibold text-amber-700 hover:text-amber-800 hover:underline"
-                  >
-                    Agregar código de descuento
-                  </button>
-                ) : (
-                  <div className="space-y-1.5">
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={couponInput}
-                        onChange={(e) =>
-                          setCouponInput(e.target.value.toUpperCase())
-                        }
-                        placeholder="CODIGO20"
-                        className="flex-1 rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs uppercase"
-                      />
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) =>
+                        setCouponInput(e.target.value.toUpperCase())
+                      }
+                      placeholder="CODIGO20"
+                      className="flex-1 rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs uppercase"
+                    />
+                    <button
+                      type="button"
+                      disabled={couponLoading || !couponInput.trim()}
+                      onClick={() => void refreshPreview(couponInput)}
+                      className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      {couponLoading ? "..." : "Aplicar"}
+                    </button>
+                  </div>
+                  {appliedCoupon && (
+                    <div className="flex items-center justify-between text-xs text-emerald-700">
+                      <span>Cupón {appliedCoupon} aplicado</span>
                       <button
                         type="button"
-                        disabled={couponLoading || !couponInput.trim()}
-                        onClick={() => void refreshPreview(couponInput)}
-                        className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        onClick={() => {
+                          setCouponInput("");
+                          setAppliedCoupon(null);
+                          setPreview(null);
+                        }}
+                        className="underline"
                       >
-                        {couponLoading ? "..." : "Aplicar"}
+                        Quitar
                       </button>
                     </div>
-                    {appliedCoupon && (
-                      <div className="flex items-center justify-between text-xs text-emerald-700">
-                        <span>Cupón {appliedCoupon} aplicado</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCouponInput("");
-                            setAppliedCoupon(null);
-                            setPreview(null);
-                          }}
-                          className="underline"
-                        >
-                          Quitar
-                        </button>
-                      </div>
-                    )}
-                    {couponError && (
-                      <p className="text-xs text-red-600">{couponError}</p>
-                    )}
-                  </div>
+                  )}
+                  {couponError && (
+                    <p className="text-xs text-red-600">{couponError}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* SECTION 2 — Order Summary */}
+          <div className="space-y-3 border-t border-slate-200/80 px-6 py-5 text-sm">
+            <p className="font-semibold text-slate-900">Resumen de orden</p>
+            <div className="flex items-center justify-between gap-2 text-slate-600">
+              <span className="truncate">
+                {selectedVariant
+                  ? `${props.product.name} (${selectedVariant.name})`
+                  : props.product.name}
+                {baseSeats !== null && (
+                  <span className="ml-1.5 text-xs text-slate-400">
+                    ({baseSeats} base)
+                  </span>
                 )}
-              </div>
+              </span>
+              <span className="shrink-0 font-medium tabular-nums text-slate-900">
+                {formatMoney(activeUnitCents, activeCurrency)}
+              </span>
             </div>
 
-            {/* Order Summary */}
-            <div className="mt-6 space-y-3 border-t border-slate-200 pt-5 text-sm">
-              <p className="font-semibold text-slate-900">Resumen de orden</p>
-              <div className="flex items-center justify-between text-slate-600">
-                <span className="truncate pr-2">
-                  {selectedVariant
-                    ? `${props.product.name} (${selectedVariant.name})`
-                    : props.product.name}
-                  {baseSeats !== null && (
-                    <span className="ml-1.5 text-xs text-slate-400">
-                      ({baseSeats} base)
-                    </span>
-                  )}
-                </span>
-                <span className="font-medium text-slate-900">
-                  {formatMoney(activeUnitCents, activeCurrency)}
-                </span>
-              </div>
-
-              {props.product.allowExtraSeats && (
-                <div className="space-y-2 pt-0.5">
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span>
-                      {props.product.extraSeatLabel || "Cuentas extra"}
-                      <span className="ml-1.5 text-xs text-slate-400">
-                        ({formatMoney(activeExtraSeatUnitCents, activeCurrency)} c/u)
-                      </span>
-                    </span>
-                    <span className="font-medium text-slate-900">
-                      {formatMoney(extraSeatsTotalCents, activeCurrency)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div className="inline-flex items-center gap-3">
+            {props.product.allowExtraSeats && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2 text-slate-600">
+                  <span className="truncate">
+                    {props.product.extraSeatLabel || "Cuentas extra"}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <div className="inline-flex items-center gap-2">
                       <button
                         type="button"
                         aria-label="Restar cuenta extra"
                         disabled={extraSeats <= 0}
                         onClick={() => updateExtraSeats(-1)}
-                        className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-base font-bold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-40"
+                        className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-sm font-bold text-slate-700 transition hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800 disabled:opacity-40"
                       >
                         −
                       </button>
-                      <span className="min-w-5 text-center font-semibold text-slate-900">
+                      <span className="min-w-4 text-center font-semibold tabular-nums text-slate-900">
                         {extraSeats}
                       </span>
                       <button
@@ -839,107 +797,186 @@ export function CheckoutForm(props: {
                         aria-label="Agregar cuenta extra"
                         disabled={extraSeats >= maxExtraCap}
                         onClick={() => updateExtraSeats(1)}
-                        className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-base font-bold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-40"
+                        className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-sm font-bold text-slate-700 transition hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800 disabled:opacity-40"
                       >
                         +
                       </button>
                     </div>
-                    {totalSeatsIncluded !== null && (
-                      <span className="text-xs font-medium text-teal-700">
-                        Total: {totalSeatsIncluded}
-                        {props.product.maxExtraSeats !== null && baseSeats !== null
-                          ? ` / ${baseSeats + props.product.maxExtraSeats}`
-                          : ""}{" "}
-                        cuentas
-                      </span>
-                    )}
+                    <span className="min-w-[60px] text-right font-medium tabular-nums text-slate-900">
+                      {formatMoney(extraSeatsTotalCents, activeCurrency)}
+                    </span>
                   </div>
                 </div>
-              )}
+                {totalSeatsIncluded !== null && (
+                  <p className="text-[11px] text-slate-400">
+                    {formatMoney(activeExtraSeatUnitCents, activeCurrency)} c/u · Total:{" "}
+                    {totalSeatsIncluded}
+                    {props.product.maxExtraSeats !== null && baseSeats !== null
+                      ? ` / ${baseSeats + props.product.maxExtraSeats}`
+                      : ""}{" "}
+                    cuentas
+                  </p>
+                )}
+              </div>
+            )}
 
-              {discountCents > 0 && (
-                <div className="flex items-center justify-between text-emerald-700">
-                  <span>Descuento ({appliedCoupon})</span>
-                  <span>-{formatMoney(discountCents, activeCurrency)}</span>
-                </div>
-              )}
-              <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-base font-bold text-slate-950">
-                <span>Total</span>
-                <span>
-                  {formatMoney(totalCents, activeCurrency)}
-                  {billingSuffix && (
-                    <span className="ml-1 text-xs font-normal text-slate-500">
-                      {billingSuffix}
-                    </span>
-                  )}
+            {discountCents > 0 && (
+              <div className="flex items-center justify-between text-emerald-700">
+                <span>Descuento ({appliedCoupon})</span>
+                <span className="tabular-nums">
+                  -{formatMoney(discountCents, activeCurrency)}
                 </span>
               </div>
-            </div>
+            )}
 
+            <div className="flex items-center justify-between pt-2 text-base font-bold text-slate-950">
+              <span>Total</span>
+              <span className="tabular-nums">
+                {formatMoney(totalCents, activeCurrency)}
+                {billingSuffix && (
+                  <span className="ml-1 text-xs font-normal text-slate-500">
+                    {billingSuffix}
+                  </span>
+                )}
+              </span>
+            </div>
+          </div>
+
+          {/* SECTION 3 — Uniform Gateway Selector Tabs + Inline Active Gateway */}
+          <div className="space-y-4 border-t border-slate-200/80 px-6 py-5">
             {error && (
-              <div className="mt-4 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+              <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
                 {error}
               </div>
             )}
 
-            {/* Direct PCI-Free Gateway Payment Buttons */}
-            <div className="mt-5 space-y-3">
-              {totalCents === 0 ? (
-                <button
-                  type="button"
-                  disabled={busyProvider !== null}
-                  onClick={() => void handleGatewayClick("free")}
-                  className="w-full rounded-xl btn-primary transition py-3 text-sm font-semibold text-white disabled:opacity-60"
+            {totalCents === 0 ? (
+              <button
+                type="button"
+                disabled={busyProvider !== null}
+                onClick={() => void handleGatewayClick("free")}
+                className="w-full rounded-xl btn-primary py-3 text-sm font-semibold text-white transition disabled:opacity-60"
+              >
+                {busyProvider === "free"
+                  ? "Procesando..."
+                  : "Completar gratis ahora"}
+              </button>
+            ) : orderedGateways.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-600">
+                Este comercio aún no ha conectado un método de pago. Un código de descuento del 100% aún puede completar la orden gratis.
+              </div>
+            ) : (
+              <>
+                {/* Uniform Gateway Selector Buttons */}
+                <div
+                  className={`grid gap-2.5 ${
+                    orderedGateways.length === 1 ? "grid-cols-1" : "grid-cols-2"
+                  }`}
                 >
-                  {busyProvider === "free"
-                    ? "Procesando..."
-                    : "Completar gratis ahora"}
-                </button>
-              ) : props.gateways.length === 0 ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-600">
-                  Este comercio aún no ha conectado un método de pago. Un código de descuento del 100% aún puede completar la orden gratis.
-                </div>
-              ) : (
-                <>
-                  {/* PayPal Official Smart Buttons (PCI SAQ-A iframe: PayPal + Debit/Credit + Pay Later) */}
-                  {paypalGateway &&
-                    (!PAYPAL_SUPPORTED_CURRENCIES.has(activeCurrency) ? (
-                      availableCurrencies.includes("USD") ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedCurrency("USD");
-                            if (appliedCoupon) {
-                              void refreshPreview(
-                                appliedCoupon,
-                                variantId,
-                                extraSeats,
-                                "USD",
-                              );
-                            }
-                          }}
-                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FFC439] px-4 py-3 text-sm font-bold text-[#003087] shadow-xs transition hover:bg-[#f5ba2e]"
-                        >
-                          <span>Pagar con PayPal</span>
-                          <span className="rounded bg-[#003087]/10 px-1.5 py-0.5 text-[11px] font-semibold">
-                            Cambiar a USD
+                  {orderedGateways.map((gw) => {
+                    const isSelected = activeGateway?.provider === gw.provider;
+                    const shortName = getGatewayShortName(
+                      gw.provider,
+                      gw.displayName,
+                    );
+                    return (
+                      <button
+                        key={gw.provider}
+                        type="button"
+                        onClick={() => handleSelectTab(gw.provider)}
+                        aria-pressed={isSelected}
+                        className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${
+                          isSelected
+                            ? "border-amber-400 bg-amber-50/40 text-slate-950 ring-2 ring-amber-400/25 shadow-2xs dark:border-amber-400/80 dark:bg-amber-500/15 dark:text-zinc-100"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50/70 dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-white/25 dark:hover:bg-zinc-800"
+                        }`}
+                      >
+                        <GatewayBrandIcon provider={gw.provider} />
+                        <span className="truncate">{shortName}</span>
+                        {gw.mode === "sandbox" && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700">
+                            Test
                           </span>
-                        </button>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Inline Active Gateway Panel */}
+                {activeGateway && (
+                  <div className="pt-1">
+                    {activeGateway.provider === "whop" ? (
+                      embeddedWhop ? (
+                        <WhopEmbeddedCheckout
+                          inline
+                          orderId={embeddedWhop.orderId}
+                          sessionId={embeddedWhop.sessionId}
+                          planId={embeddedWhop.planId}
+                          checkoutUrl={embeddedWhop.checkoutUrl}
+                          mode={embeddedWhop.mode}
+                          storeName={props.storeName}
+                          customerEmail={email.trim() || undefined}
+                          onSuccess={(redirectUrl) => router.push(redirectUrl)}
+                          onCancel={() => setEmbeddedWhop(null)}
+                        />
                       ) : (
-                        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-center text-xs text-slate-500">
-                          PayPal requiere cobrar en USD/EUR/MXN (activa USD en{" "}
-                          <strong>Monedas aceptadas</strong> de tu tienda).
-                        </p>
+                        <div className="space-y-3">
+                          <p className="text-xs text-slate-500">
+                            {getGatewayHelperText("whop")}
+                          </p>
+                          <button
+                            type="button"
+                            disabled={busyProvider !== null}
+                            onClick={() => void handleGatewayClick("whop")}
+                            className="flex w-full items-center justify-center gap-2 rounded-xl btn-primary px-4 py-3 text-sm font-semibold text-white transition disabled:opacity-60"
+                          >
+                            <GatewayBrandIcon provider="whop" />
+                            <span>
+                              {busyProvider === "whop"
+                                ? "Cargando formulario Whop..."
+                                : `Continuar con Whop · ${formatMoney(totalCents, activeCurrency)}`}
+                            </span>
+                          </button>
+                        </div>
                       )
-                    ) : props.paypalClientId ? (
-                      <div className="space-y-1">
+                    ) : activeGateway.provider === "paypal" ? (
+                      !PAYPAL_SUPPORTED_CURRENCIES.has(activeCurrency) ? (
+                        availableCurrencies.includes("USD") ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedCurrency("USD");
+                              if (appliedCoupon) {
+                                void refreshPreview(
+                                  appliedCoupon,
+                                  variantId,
+                                  extraSeats,
+                                  "USD",
+                                );
+                              }
+                            }}
+                            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FFC439] px-4 py-3 text-sm font-bold text-[#003087] shadow-xs transition hover:bg-[#f5ba2e]"
+                          >
+                            <span>Pagar con PayPal</span>
+                            <span className="rounded bg-[#003087]/10 px-1.5 py-0.5 text-[11px] font-semibold">
+                              Cambiar a USD
+                            </span>
+                          </button>
+                        ) : (
+                          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-center text-xs text-slate-500">
+                            PayPal requiere cobrar en USD/EUR/MXN (activa USD en{" "}
+                            <strong>Monedas aceptadas</strong> de tu tienda).
+                          </p>
+                        )
+                      ) : props.paypalClientId ? (
                         <PayPalSmartButton
                           key={activeCurrency}
                           clientId={props.paypalClientId}
                           currency={activeCurrency}
                           disabled={busyProvider !== null}
                           busy={busyProvider === "paypal"}
-                          isSandbox={paypalGateway.mode === "sandbox"}
+                          isSandbox={activeGateway.mode === "sandbox"}
                           onBeforeOpen={() => validateBuyerEmail()}
                           onCreateOrder={async () => {
                             const created = await createOrderForProvider("paypal");
@@ -955,77 +992,188 @@ export function CheckoutForm(props: {
                           onError={(msg) => setError(msg)}
                           onFallbackClick={() => void handleGatewayClick("paypal")}
                         />
-                      </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busyProvider !== null}
+                          onClick={() => void handleGatewayClick("paypal")}
+                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FFC439] py-3 text-sm font-bold text-[#003087] hover:bg-[#f5ba2e] disabled:opacity-60"
+                        >
+                          {busyProvider === "paypal"
+                            ? "Abriendo PayPal..."
+                            : `Pagar con PayPal · ${formatMoney(totalCents, activeCurrency)}`}
+                        </button>
+                      )
+                    ) : activeGateway.provider === "recurrente" ? (
+                      embeddedRecurrente ? (
+                        <RecurrenteEmbeddedCheckout
+                          inline
+                          orderId={embeddedRecurrente.orderId}
+                          checkoutUrl={embeddedRecurrente.checkoutUrl}
+                          storeName={props.storeName}
+                          onSuccess={(redirectUrl) => router.push(redirectUrl)}
+                          onCancel={() => setEmbeddedRecurrente(null)}
+                        />
+                      ) : (
+                        <div className="space-y-3">
+                          <p className="text-xs text-slate-500">
+                            {getGatewayHelperText("recurrente")}
+                          </p>
+                          <button
+                            type="button"
+                            disabled={busyProvider !== null}
+                            onClick={() => void handleGatewayClick("recurrente")}
+                            className="flex w-full items-center justify-center gap-2 rounded-xl btn-primary px-4 py-3 text-sm font-semibold text-white transition disabled:opacity-60"
+                          >
+                            <GatewayBrandIcon provider="recurrente" />
+                            <span>
+                              {busyProvider === "recurrente"
+                                ? "Cargando formulario Recurrente..."
+                                : `Continuar con Recurrente · ${formatMoney(totalCents, activeCurrency)}`}
+                            </span>
+                          </button>
+                        </div>
+                      )
+                    ) : activeGateway.provider === "manual_bank_gt" ? (
+                      manualOrder ? (
+                        <div className="space-y-4">
+                          <div className="rounded-xl bg-teal-50 p-4">
+                            <p className="text-xs font-semibold uppercase text-teal-800">
+                              Transferencia / Depósito Bancario
+                            </p>
+                            <p className="mt-1 text-xl font-extrabold text-teal-950">
+                              {formatMoney(manualOrder.amountCents, manualOrder.currency)}
+                            </p>
+                            <p className="mt-1 text-xs text-teal-900">
+                              Referencia obligatoria:{" "}
+                              <strong className="font-mono">
+                                {manualOrder.referenceCode}
+                              </strong>
+                            </p>
+                          </div>
+
+                          <div className="space-y-2.5">
+                            {manualOrder.bankAccounts.map((acc, idx) => (
+                              <div
+                                key={`${acc.bankName}-${idx}`}
+                                className="rounded-xl border border-slate-200 p-3.5 text-xs"
+                              >
+                                <p className="font-bold text-slate-900">
+                                  {acc.bankName} ({acc.currency})
+                                </p>
+                                <p className="text-slate-600">
+                                  {acc.accountType}:{" "}
+                                  <strong className="font-mono">
+                                    {acc.accountNumber}
+                                  </strong>
+                                </p>
+                                <p className="text-slate-600">
+                                  Titular: {acc.accountHolder}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+
+                          {manualOrder.notes && (
+                            <p className="text-xs text-slate-500">
+                              {manualOrder.notes}
+                            </p>
+                          )}
+
+                          {proofSubmitted ? (
+                            <div className="rounded-xl bg-emerald-50 p-3.5 text-xs text-emerald-800">
+                              ¡Comprobante registrado! En cuanto el comercio valide tu depósito recibirás tu entrega.{" "}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  router.push(`/order/${manualOrder.orderId}`)
+                                }
+                                className="font-semibold underline"
+                              >
+                                Ver estado de mi orden
+                              </button>
+                            </div>
+                          ) : (
+                            <form
+                              onSubmit={handleSubmitProof}
+                              className="space-y-2.5 border-t border-slate-200 pt-3.5"
+                            >
+                              <label className="block text-xs font-medium text-slate-700">
+                                Número de boleta o autorización bancaria
+                              </label>
+                              <input
+                                required
+                                value={proofRef}
+                                onChange={(e) => setProofRef(e.target.value)}
+                                placeholder="Ej. BI-98451234"
+                                className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+                              />
+                              <button
+                                type="submit"
+                                disabled={busyProvider === "proof"}
+                                className="w-full rounded-xl btn-primary py-2.5 text-sm font-semibold text-white transition disabled:opacity-60"
+                              >
+                                {busyProvider === "proof"
+                                  ? "Enviando..."
+                                  : "Ya realicé la transferencia"}
+                              </button>
+                            </form>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <p className="text-xs text-slate-500">
+                            {getGatewayHelperText("manual_bank_gt")}
+                          </p>
+                          <button
+                            type="button"
+                            disabled={busyProvider !== null}
+                            onClick={() =>
+                              void handleGatewayClick("manual_bank_gt")
+                            }
+                            className="flex w-full items-center justify-center gap-2 rounded-xl btn-primary px-4 py-3 text-sm font-semibold text-white transition disabled:opacity-60"
+                          >
+                            <GatewayBrandIcon provider="manual_bank_gt" />
+                            <span>
+                              {busyProvider === "manual_bank_gt"
+                                ? "Generando referencia..."
+                                : `Ver cuentas bancarias · ${formatMoney(totalCents, activeCurrency)}`}
+                            </span>
+                          </button>
+                        </div>
+                      )
                     ) : (
-                      <button
-                        type="button"
-                        disabled={busyProvider !== null}
-                        onClick={() => void handleGatewayClick("paypal")}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FFC439] py-3 text-sm font-bold text-[#003087] hover:bg-[#f5ba2e] disabled:opacity-60"
-                      >
-                        {busyProvider === "paypal"
-                          ? "Abriendo PayPal..."
-                          : "Pagar con PayPal"}
-                      </button>
-                    ))}
-
-                  {/* Direct buttons for Stripe, Recurrente GT, Manual Bank GT, etc. */}
-                  {otherGateways.map((gw) => {
-                    const isStripe = gw.provider === "stripe";
-                    const isRecurrente = gw.provider === "recurrente";
-                    const isBank = gw.provider === "manual_bank_gt";
-                    const isMp = gw.provider === "mercadopago";
-
-                    const btnStyle = isStripe
-                      ? "bg-[#635BFF] text-white hover:bg-[#534be8]"
-                      : isMp
-                        ? "bg-[#009EE3] text-white hover:bg-[#0089c7]"
-                        : isRecurrente
-                          ? "btn-primary"
-                          : isBank
-                            ? "border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
-                            : "btn-primary";
-
-                    const label = isStripe
-                      ? "Pagar con Tarjeta · Apple Pay · Google Pay (Stripe)"
-                      : isRecurrente
-                        ? "Pagar con Tarjeta · Apple Pay · GPay (Recurrente GT)"
-                        : isMp
-                          ? "Pagar con Mercado Pago"
-                          : isBank
-                            ? "Transferencia Bancaria / Depósito / QR (Guatemala)"
-                            : `Pagar con ${gw.displayName}`;
-
-                    return (
-                      <button
-                        key={gw.provider}
-                        type="button"
-                        disabled={busyProvider !== null}
-                        onClick={() => void handleGatewayClick(gw.provider)}
-                        className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:opacity-60 ${btnStyle}`}
-                      >
-                        <span>
-                          {busyProvider === gw.provider
-                            ? "Conectando con pasarela..."
-                            : label}
-                        </span>
-                        {gw.mode === "sandbox" && (
-                          <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-bold uppercase">
-                            Test
+                      <div className="space-y-3">
+                        <p className="text-xs text-slate-500">
+                          {getGatewayHelperText(activeGateway.provider)}
+                        </p>
+                        <button
+                          type="button"
+                          disabled={busyProvider !== null}
+                          onClick={() =>
+                            void handleGatewayClick(activeGateway.provider)
+                          }
+                          className="flex w-full items-center justify-center gap-2 rounded-xl btn-primary px-4 py-3 text-sm font-semibold text-white transition disabled:opacity-60"
+                        >
+                          <GatewayBrandIcon provider={activeGateway.provider} />
+                          <span>
+                            {busyProvider === activeGateway.provider
+                              ? "Conectando con pasarela..."
+                              : `Pagar ${formatMoney(totalCents, activeCurrency)} con ${getGatewayShortName(activeGateway.provider, activeGateway.displayName)} →`}
                           </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </>
-              )}
-            </div>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
 
-            <p className="mt-4 text-center text-[11px] text-slate-400">
+            <p className="pt-1 text-center text-[11px] text-slate-400">
               Ningún dato de tarjeta se almacena ni procesa en {props.storeName}.
             </p>
           </div>
-        )}
+        </div>
       </aside>
     </div>
   );

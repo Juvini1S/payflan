@@ -18,8 +18,9 @@ export function WhopEmbeddedCheckout(props: {
   mode: "sandbox" | "live";
   storeName: string;
   customerEmail?: string;
+  inline?: boolean;
   onSuccess?: (redirectUrl: string) => void;
-  onCancel: () => void;
+  onCancel?: () => void;
 }) {
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [loading, setLoading] = useState(true);
@@ -48,36 +49,46 @@ export function WhopEmbeddedCheckout(props: {
   }, [props.orderId]);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-teal-700">
-            {props.storeName} · Pago seguro (Whop)
-          </p>
-          <p className="text-[11px] text-slate-500">
-            Sin salir de esta página · Protegido PCI
-            {props.mode === "sandbox" ? " · Modo Sandbox" : ""}
-          </p>
+    <div
+      className={
+        props.inline
+          ? "overflow-hidden"
+          : "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      }
+    >
+      {!props.inline && (
+        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-teal-700">
+              {props.storeName} · Pago seguro (Whop)
+            </p>
+            <p className="text-[11px] text-slate-500">
+              Sin salir de esta página · Protegido PCI
+              {props.mode === "sandbox" ? " · Modo Sandbox" : ""}
+            </p>
+          </div>
+          {props.onCancel && (
+            <button
+              type="button"
+              onClick={props.onCancel}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              ← Cambiar método
+            </button>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={props.onCancel}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          ← Cambiar método
-        </button>
-      </div>
+      )}
 
       {loadError && (
-        <div className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-800">
+        <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
           {loadError}
         </div>
       )}
 
-      <div className="relative min-h-[420px] p-4">
+      <div className={props.inline ? "relative min-h-[340px]" : "relative min-h-[420px] p-4"}>
         {loading && !loadError && (
-          <div className="flex flex-col items-center justify-center gap-3 py-14 text-sm text-slate-500">
-            <div className="h-7 w-7 animate-spin rounded-full border-2 border-slate-200 border-t-teal-700" />
+          <div className="flex flex-col items-center justify-center gap-3 py-12 text-xs text-slate-500">
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-amber-500" />
             <span>Cargando formulario seguro de Whop...</span>
           </div>
         )}
@@ -123,13 +134,19 @@ export function WhopEmbeddedCheckout(props: {
         </WhopElements>
       </div>
 
-      <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-5 py-3 text-[11px] text-slate-500">
-        <span>¿Prefieres abrir el pago en pantalla completa?</span>
+      <div
+        className={
+          props.inline
+            ? "mt-2 flex items-center justify-between pt-2 text-[11px] text-slate-400"
+            : "flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-5 py-3 text-[11px] text-slate-500"
+        }
+      >
+        <span>¿Problemas con el formulario?</span>
         <a
           href={props.checkoutUrl}
-          className="font-semibold text-teal-700 hover:underline"
+          className="font-semibold text-amber-700 hover:underline"
         >
-          Abrir checkout seguro →
+          Abrir en pantalla completa →
         </a>
       </div>
     </div>

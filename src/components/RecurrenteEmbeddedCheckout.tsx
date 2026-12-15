@@ -13,8 +13,9 @@ export function RecurrenteEmbeddedCheckout(props: {
   orderId: string;
   checkoutUrl: string;
   storeName: string;
+  inline?: boolean;
   onSuccess: (redirectUrl: string) => void;
-  onCancel: () => void;
+  onCancel?: () => void;
 }) {
   const [loaded, setLoaded] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -68,24 +69,34 @@ export function RecurrenteEmbeddedCheckout(props: {
   }, [props.orderId]);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-teal-700">
-            {props.storeName} · Pago seguro
-          </p>
-          <p className="text-[11px] text-slate-500">
-            Sin salir de esta página · Protegido PCI
-          </p>
+    <div
+      className={
+        props.inline
+          ? "overflow-hidden rounded-xl border border-slate-200/80 bg-white"
+          : "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      }
+    >
+      {!props.inline && (
+        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-teal-700">
+              {props.storeName} · Pago seguro
+            </p>
+            <p className="text-[11px] text-slate-500">
+              Sin salir de esta página · Protegido PCI
+            </p>
+          </div>
+          {props.onCancel && (
+            <button
+              type="button"
+              onClick={props.onCancel}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              ← Cambiar método
+            </button>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={props.onCancel}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          ← Cambiar método
-        </button>
-      </div>
+      )}
 
       {verifying && (
         <div className="bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-800">
