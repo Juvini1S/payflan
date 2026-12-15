@@ -261,6 +261,21 @@ export const whopGateway: PaymentGatewayAdapter = {
 
     if (productId) {
       variantPayload.product_id = productId;
+    } else if (isSubscription) {
+      // Whop requires product details (or an existing product_id) when creating a renewal plan.
+      // Using a deterministic external_identifier reuses the same Whop product across checkouts.
+      const slugBase = input.productName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 48);
+      variantPayload.product = {
+        external_identifier: `payflan-${input.storeId.slice(0, 12)}-${slugBase || "product"}`,
+        title: input.productName.slice(0, 80),
+        ...(input.productDescription
+          ? { description: input.productDescription.slice(0, 500) }
+          : {}),
+      };
     }
 
     if (isSubscription) {
