@@ -145,6 +145,8 @@ interface ConfiguredGatewayItem {
   mode: string;
   enabled: boolean;
   displayName: string;
+  feePercent?: number;
+  feeFixedCents?: number;
 }
 
 interface DomainItem {
@@ -314,6 +316,12 @@ export function DashboardWorkspace(props: {
   const [gwCredentials, setGwCredentials] = useState<Record<string, string>>(
     {},
   );
+  const [gwFeePercent, setGwFeePercent] = useState("");
+  const [gwFeeFixed, setGwFeeFixed] = useState("");
+  const [editingFeeGwId, setEditingFeeGwId] = useState<string | null>(null);
+  const [editFeePct, setEditFeePct] = useState("");
+  const [editFeeFixed, setEditFeeFixed] = useState("");
+  const [savingFeeGwId, setSavingFeeGwId] = useState<string | null>(null);
   const [gwBankJson, setGwBankJson] = useState(
     JSON.stringify(
       [
@@ -1031,6 +1039,14 @@ export function DashboardWorkspace(props: {
         return;
       }
     }
+    const parsedPct = Number(gwFeePercent);
+    const parsedFixed = Number(gwFeeFixed);
+    if (Number.isFinite(parsedPct) && parsedPct > 0) {
+      publicConfig.feePercent = Math.min(25, Math.round(parsedPct * 100) / 100);
+    }
+    if (Number.isFinite(parsedFixed) && parsedFixed > 0) {
+      publicConfig.feeFixedCents = Math.round(parsedFixed * 100);
+    }
     const res = await fetch("/api/gateways", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1055,7 +1071,40 @@ export function DashboardWorkspace(props: {
       return;
     }
     setFeedback(`Pasarela ${activeGatewayMeta?.name} guardada y cifrada.`);
+    setGwFeePercent("");
+    setGwFeeFixed("");
     router.refresh();
+  }
+
+  async function handleSaveGatewayFee(gwId: string) {
+    setError("");
+    setFeedback("");
+    setSavingFeeGwId(gwId);
+    try {
+      const pct = Number(editFeePct || 0);
+      const fixed = Number(editFeeFixed || 0);
+      const res = await fetch("/api/gateways", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: gwId,
+          storeId: selectedStoreId,
+          feePercent: Number.isFinite(pct) && pct > 0 ? pct : 0,
+          feeFixedCents:
+            Number.isFinite(fixed) && fixed > 0 ? Math.round(fixed * 100) : 0,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || "No se pudo actualizar la comisión.");
+        return;
+      }
+      setEditingFeeGwId(null);
+      setFeedback("Comisión de pasarela actualizada.");
+      router.refresh();
+    } finally {
+      setSavingFeeGwId(null);
+    }
   }
 
   async function handleCreateApiKey(e: React.FormEvent) {
@@ -3687,6 +3736,48 @@ export function DashboardWorkspace(props: {
                 </div>
               )}
 
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2.5">
+                <div>
+                  <p className="text-xs font-semibold text-slate-800">
+                    Comisión de pasarela al comprador (opcional)
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Si deseas trasladar el fee al cliente, aparecerá desglosado en el Resumen de orden antes de pagar. Déjalo en 0 si la tienda lo absorbe.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Porcentaje (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="25"
+                      placeholder="Ej. 2.7"
+                      value={gwFeePercent}
+                      onChange={(e) => setGwFeePercent(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Fijo ({activeStore?.defaultCurrency || "USD"})
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="Ej. 0.30"
+                      value={gwFeeFixed}
+                      onChange={(e) => setGwFeeFixed(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="rounded-xl border border-teal-200/70 bg-gradient-to-r from-emerald-50/50 to-sky-50/50 p-3 text-xs text-slate-700">
                 URL de Webhook entrante para configurar en{" "}
                 <strong>{activeGatewayMeta?.name}</strong>:
@@ -3713,22 +3804,111 @@ export function DashboardWorkspace(props: {
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {props.configuredGateways.map((g) => (
-                    <div
-                      key={g.id}
-                      className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm"
-                    >
-                      <div>
-                        <p className="font-semibold">{g.displayName}</p>
-                        <p className="text-xs text-slate-500">
-                          {g.provider} · {g.mode}
-                        </p>
+                  {props.configuredGateways.map((g) => {
+                    const hasFee =
+                      (g.feePercent ?? 0) > 0 || (g.feeFixedCents ?? 0) > 0;
+                    const isEditing = editingFeeGwId === g.id;
+                    return (
+                      <div
+                        key={g.id}
+                        className="rounded-xl border border-slate-200 px-4 py-3 text-sm space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="font-semibold">{g.displayName}</p>
+                            <p className="text-xs text-slate-500">
+                              {g.provider} · {g.mode}
+                              {hasFee && (
+                                <span className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-800">
+                                  Fee:{" "}
+                                  {(g.feePercent ?? 0) > 0
+                                    ? `${g.feePercent}%`
+                                    : ""}
+                                  {(g.feePercent ?? 0) > 0 &&
+                                  (g.feeFixedCents ?? 0) > 0
+                                    ? " + "
+                                    : ""}
+                                  {(g.feeFixedCents ?? 0) > 0
+                                    ? `${activeStore?.defaultCurrency || "USD"} ${((g.feeFixedCents ?? 0) / 100).toFixed(2)}`
+                                    : ""}
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isEditing) {
+                                  setEditingFeeGwId(null);
+                                } else {
+                                  setEditingFeeGwId(g.id);
+                                  setEditFeePct(
+                                    (g.feePercent ?? 0) > 0
+                                      ? String(g.feePercent)
+                                      : "",
+                                  );
+                                  setEditFeeFixed(
+                                    (g.feeFixedCents ?? 0) > 0
+                                      ? ((g.feeFixedCents ?? 0) / 100).toFixed(2)
+                                      : "",
+                                  );
+                                }
+                              }}
+                              className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                            >
+                              {isEditing ? "Cancelar" : "Comisión"}
+                            </button>
+                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                              {g.enabled ? "Activa" : "Inactiva"}
+                            </span>
+                          </div>
+                        </div>
+
+                        {isEditing && (
+                          <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-2.5">
+                            <div className="w-28">
+                              <label className="block text-[11px] font-medium text-slate-500">
+                                Fee (%)
+                              </label>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                max="25"
+                                placeholder="0"
+                                value={editFeePct}
+                                onChange={(e) => setEditFeePct(e.target.value)}
+                                className="mt-0.5 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+                              />
+                            </div>
+                            <div className="w-32">
+                              <label className="block text-[11px] font-medium text-slate-500">
+                                Fijo ({activeStore?.defaultCurrency || "USD"})
+                              </label>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                placeholder="0.00"
+                                value={editFeeFixed}
+                                onChange={(e) => setEditFeeFixed(e.target.value)}
+                                className="mt-0.5 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              disabled={savingFeeGwId === g.id}
+                              onClick={() => void handleSaveGatewayFee(g.id)}
+                              className="rounded-lg btn-primary px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                            >
+                              {savingFeeGwId === g.id ? "..." : "Guardar fee"}
+                            </button>
+                          </div>
+                        )}
                       </div>
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                        {g.enabled ? "Activa" : "Inactiva"}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>

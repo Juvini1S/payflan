@@ -8,7 +8,7 @@ import {
   getAvailableCheckoutCurrencies,
   type CurrencyRatesMap,
 } from "@/lib/currency";
-import { formatMoney } from "@/lib/pricing";
+import { calculateGatewayFeeCents, formatMoney } from "@/lib/pricing";
 import {
   GatewayBrandIcon,
   getGatewayHelperText,
@@ -69,7 +69,13 @@ export function CheckoutForm(props: {
     currency: string;
     billingInterval?: string | null;
   }>;
-  gateways: Array<{ provider: string; displayName: string; mode: string }>;
+  gateways: Array<{
+    provider: string;
+    displayName: string;
+    mode: string;
+    feePercent?: number;
+    feeFixedCents?: number;
+  }>;
   paypalClientId?: string;
   prefillEmail: string;
   preselectedVariantId: string;
@@ -452,6 +458,25 @@ export function CheckoutForm(props: {
   const activeGateway =
     orderedGateways.find((g) => g.provider === selectedProvider) ??
     orderedGateways[0];
+
+  const activeGatewayFixedFeeCents =
+    activeGateway?.feeFixedCents && activeGateway.feeFixedCents > 0
+      ? convertAmountCents(
+          activeGateway.feeFixedCents,
+          props.storeBaseCurrency,
+          activeCurrency,
+          props.storeBaseCurrency,
+          props.currencyRates,
+        )
+      : 0;
+  const gatewayFeeCents =
+    totalCents > 0 && activeGateway
+      ? calculateGatewayFeeCents(totalCents, {
+          feePercent: activeGateway.feePercent ?? 0,
+          feeFixedCents: activeGatewayFixedFeeCents,
+        })
+      : 0;
+  const grandTotalCents = totalCents + gatewayFeeCents;
 
   const handleGatewayClickRef = useRef(handleGatewayClick);
   handleGatewayClickRef.current = handleGatewayClick;
@@ -859,10 +884,21 @@ export function CheckoutForm(props: {
               </div>
             )}
 
+            {gatewayFeeCents > 0 && activeGateway && (
+              <div className="flex items-center justify-between text-slate-500">
+                <span>
+                  Comisión {getGatewayShortName(activeGateway.provider, activeGateway.displayName)}
+                </span>
+                <span className="tabular-nums text-slate-700 dark:text-zinc-300">
+                  {formatMoney(gatewayFeeCents, activeCurrency)}
+                </span>
+              </div>
+            )}
+
             <div className="flex items-center justify-between pt-2 text-base font-bold text-slate-950">
               <span>Total</span>
               <span className="tabular-nums">
-                {formatMoney(totalCents, activeCurrency)}
+                {formatMoney(grandTotalCents, activeCurrency)}
                 {billingSuffix && (
                   <span className="ml-1 text-xs font-normal text-slate-500">
                     {billingSuffix}
@@ -973,7 +1009,7 @@ export function CheckoutForm(props: {
                         <div className="flex flex-col items-center justify-center gap-2.5 py-10 text-xs text-slate-500">
                           <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-amber-500" />
                           <span>
-                            Cargando formulario seguro de Whop ({formatMoney(totalCents, activeCurrency)})...
+                            Cargando formulario seguro de Whop ({formatMoney(grandTotalCents, activeCurrency)})...
                           </span>
                         </div>
                       )
@@ -1038,7 +1074,7 @@ export function CheckoutForm(props: {
                         >
                           {busyProvider === "paypal"
                             ? "Abriendo PayPal..."
-                            : `Pagar con PayPal · ${formatMoney(totalCents, activeCurrency)}`}
+                            : `Pagar con PayPal · ${formatMoney(grandTotalCents, activeCurrency)}`}
                         </button>
                       )
                     ) : activeGateway.provider === "recurrente" ? (
@@ -1074,7 +1110,7 @@ export function CheckoutForm(props: {
                         <div className="flex flex-col items-center justify-center gap-2.5 py-10 text-xs text-slate-500">
                           <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-emerald-500" />
                           <span>
-                            Cargando formulario seguro de Recurrente ({formatMoney(totalCents, activeCurrency)})...
+                            Cargando formulario seguro de Recurrente ({formatMoney(grandTotalCents, activeCurrency)})...
                           </span>
                         </div>
                       )
@@ -1181,7 +1217,7 @@ export function CheckoutForm(props: {
                             <span>
                               {busyProvider === "manual_bank_gt"
                                 ? "Generando referencia..."
-                                : `Ver cuentas bancarias · ${formatMoney(totalCents, activeCurrency)}`}
+                                : `Ver cuentas bancarias · ${formatMoney(grandTotalCents, activeCurrency)}`}
                             </span>
                           </button>
                         </div>
@@ -1203,7 +1239,7 @@ export function CheckoutForm(props: {
                           <span>
                             {busyProvider === activeGateway.provider
                               ? "Conectando con pasarela..."
-                              : `Pagar ${formatMoney(totalCents, activeCurrency)} con ${getGatewayShortName(activeGateway.provider, activeGateway.displayName)} →`}
+                              : `Pagar ${formatMoney(grandTotalCents, activeCurrency)} con ${getGatewayShortName(activeGateway.provider, activeGateway.displayName)} →`}
                           </span>
                         </button>
                       </div>

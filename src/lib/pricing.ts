@@ -156,3 +156,35 @@ export function formatMoney(cents: number, currency: string): string {
     return `${code} ${amount.toFixed(2)}`;
   }
 }
+
+export interface GatewayFeeConfig {
+  /** Percentage fee passed to buyer, e.g. 2.7 for 2.7% (0..25). */
+  feePercent: number;
+  /** Fixed fee in cents of the store's default currency, e.g. 30 for $0.30. */
+  feeFixedCents: number;
+}
+
+export function parseGatewayFeeConfig(publicConfig: unknown): GatewayFeeConfig {
+  if (!publicConfig || typeof publicConfig !== "object") {
+    return { feePercent: 0, feeFixedCents: 0 };
+  }
+  const obj = publicConfig as Record<string, unknown>;
+  const rawPct = Number(obj.feePercent);
+  const rawFixed = Number(obj.feeFixedCents);
+  const feePercent =
+    Number.isFinite(rawPct) && rawPct > 0 ? Math.min(25, Math.round(rawPct * 100) / 100) : 0;
+  const feeFixedCents =
+    Number.isFinite(rawFixed) && rawFixed > 0 ? Math.min(100_000, Math.round(rawFixed)) : 0;
+  return { feePercent, feeFixedCents };
+}
+
+export function calculateGatewayFeeCents(
+  baseTotalCents: number,
+  fee: GatewayFeeConfig,
+): number {
+  if (baseTotalCents <= 0) return 0;
+  const pct = Number.isFinite(fee.feePercent) && fee.feePercent > 0 ? Math.min(25, fee.feePercent) : 0;
+  const fixed = Number.isFinite(fee.feeFixedCents) && fee.feeFixedCents > 0 ? Math.round(fee.feeFixedCents) : 0;
+  if (pct === 0 && fixed === 0) return 0;
+  return Math.round((baseTotalCents * pct) / 100) + fixed;
+}

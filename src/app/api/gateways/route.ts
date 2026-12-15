@@ -92,3 +92,68 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
+
+const patchGatewayFeeSchema = z.object({
+  id: z.string().min(1),
+  storeId: z.string().min(1),
+  feePercent: z.number().min(0).max(25).default(0),
+  feeFixedCents: z.number().int().min(0).max(100_000).default(0),
+});
+
+export async function PATCH(request: Request) {
+  const auth = await requireSession();
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = patchGatewayFeeSchema.parse(await request.json());
+    const db = await getDb();
+    const store = await db.query.stores.findFirst({
+      where: and(eq(stores.id, body.storeId), eq(stores.ownerId, auth.user.id)),
+    });
+    if (!store) {
+      return NextResponse.json({ error: "Store not found." }, { status: 404 });
+    }
+
+    const existing = await db.query.gatewayConfigs.findFirst({
+      where: and(
+        eq(gatewayConfigs.id, body.id),
+        eq(gatewayConfigs.storeId, store.id),
+      ),
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Gateway not found." }, { status: 404 });
+    }
+
+    let currentPublic: Record<string, unknown> = {};
+    try {
+      currentPublic = JSON.parse(existing.publicConfigJson || "{}") as Record<
+        string,
+        unknown
+      >;
+    } catch {
+      currentPublic = {};
+    }
+
+    const nextPublic: Record<string, unknown> = {
+      ...currentPublic,
+      feePercent: Math.round(body.feePercent * 100) / 100,
+      feeFixedCents: Math.round(body.feeFixedCents),
+    };
+
+    await db
+      .update(gatewayConfigs)
+      .set({
+        publicConfigJson: JSON.stringify(nextPublic),
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(gatewayConfigs.id, existing.id));
+
+    return NextResponse.json({ ok: true, publicConfig: nextPublic });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Could not update gateway fee.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

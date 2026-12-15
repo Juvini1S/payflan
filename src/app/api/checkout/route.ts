@@ -12,7 +12,12 @@ import {
 import { getAppUrl } from "@/lib/env";
 import { fulfillPaidOrder } from "@/lib/fulfillment.service";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
-import { calculateCheckoutPrice, validateReturnUrl } from "@/lib/pricing";
+import {
+  calculateCheckoutPrice,
+  calculateGatewayFeeCents,
+  parseGatewayFeeConfig,
+  validateReturnUrl,
+} from "@/lib/pricing";
 
 const checkoutSchema = z.object({
   storeId: z.string().min(1),
@@ -226,6 +231,23 @@ export async function POST(request: Request) {
       body.gatewayProvider as GatewayProviderId,
     );
 
+    const rawFeeConfig = parseGatewayFeeConfig(context.publicConfig);
+    const convertedFeeFixedCents =
+      rawFeeConfig.feeFixedCents > 0
+        ? convertAmountCents(
+            rawFeeConfig.feeFixedCents,
+            store.defaultCurrency,
+            pricing.currency,
+            store.defaultCurrency,
+            storeRates,
+          )
+        : 0;
+    const gatewayFeeCents = calculateGatewayFeeCents(pricing.totalCents, {
+      feePercent: rawFeeConfig.feePercent,
+      feeFixedCents: convertedFeeFixedCents,
+    });
+    const finalTotalCents = pricing.totalCents + gatewayFeeCents;
+
     await db.insert(orders).values({
       id: orderId,
       storeId: store.id,
@@ -241,11 +263,16 @@ export async function POST(request: Request) {
       subtotalCents: pricing.subtotalCents,
       discountCents: pricing.discountCents,
       taxCents: 0,
-      totalCents: pricing.totalCents,
+      totalCents: finalTotalCents,
       refundedCents: 0,
       currency: pricing.currency,
       extraSeats: body.extraSeats,
-      customDataJson: JSON.stringify(body.customData ?? {}),
+      customDataJson: JSON.stringify({
+        ...(body.customData ?? {}),
+        ...(gatewayFeeCents > 0
+          ? { gateway_fee_cents: String(gatewayFeeCents) }
+          : {}),
+      }),
       returnUrl: validatedReturnUrl ?? product.redirectUrl ?? null,
       createdAt: now,
       updatedAt: now,
@@ -262,7 +289,7 @@ export async function POST(request: Request) {
         productDescription: product.description,
         pricingModel: effectivePricingModel,
         billingInterval: effectiveBillingInterval,
-        amountCents: pricing.totalCents,
+        amountCents: finalTotalCents,
         currency: pricing.currency,
         customerEmail: body.customerEmail.trim().toLowerCase(),
         customerName: body.customerName?.trim(),

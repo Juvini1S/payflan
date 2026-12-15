@@ -21,6 +21,7 @@ import { listAllGateways } from "@/gateways/catalog";
 import { requireSession } from "@/lib/auth";
 import { getAppUrl, getEnv } from "@/lib/env";
 import { getPlatformLicenseStatus } from "@/lib/platform-license.service";
+import { parseGatewayFeeConfig } from "@/lib/pricing";
 import { discoverStoreWebhookPresets } from "@/lib/webhook-presets.service";
 import { DashboardWorkspace } from "@/components/DashboardWorkspace";
 
@@ -245,13 +246,24 @@ export default async function DashboardPage(props: {
       }))}
       initialDeliveries={recentDeliveries}
       gatewayCatalog={listAllGateways()}
-      configuredGateways={storeGateways.map((g) => ({
-        id: g.id,
-        provider: g.provider,
-        mode: g.mode,
-        enabled: g.enabled,
-        displayName: g.displayName,
-      }))}
+      configuredGateways={storeGateways.map((g) => {
+        let parsedPublic: unknown = {};
+        try {
+          parsedPublic = JSON.parse(g.publicConfigJson || "{}");
+        } catch {
+          parsedPublic = {};
+        }
+        const fee = parseGatewayFeeConfig(parsedPublic);
+        return {
+          id: g.id,
+          provider: g.provider,
+          mode: g.mode,
+          enabled: g.enabled,
+          displayName: g.displayName,
+          feePercent: fee.feePercent,
+          feeFixedCents: fee.feeFixedCents,
+        };
+      })}
       initialDomains={domains}
       initialLicense={license}
       isLicenseIssuer={Boolean(issuerPrivateKey) && auth.user.role === "owner"}

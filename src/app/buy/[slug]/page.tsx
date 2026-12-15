@@ -7,6 +7,7 @@ import { gatewayConfigs, products, productVariants, stores } from "@/db/schema";
 import { decryptWithSecret } from "@/lib/crypto";
 import { parseCurrencyRates } from "@/lib/currency";
 import { getEnv } from "@/lib/env";
+import { parseGatewayFeeConfig } from "@/lib/pricing";
 import { resolveStoreForRequest } from "@/lib/store-resolver";
 import { CheckoutForm } from "@/components/CheckoutForm";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
@@ -252,11 +253,22 @@ export default async function BuyProductPage(props: {
             currency: v.currency,
             billingInterval: v.billingInterval,
           }))}
-          gateways={uniqueGateways.map((g) => ({
-            provider: g.provider,
-            displayName: g.displayName,
-            mode: g.mode,
-          }))}
+          gateways={uniqueGateways.map((g) => {
+            let parsedPublic: unknown = {};
+            try {
+              parsedPublic = JSON.parse(g.publicConfigJson || "{}");
+            } catch {
+              parsedPublic = {};
+            }
+            const fee = parseGatewayFeeConfig(parsedPublic);
+            return {
+              provider: g.provider,
+              displayName: g.displayName,
+              mode: g.mode,
+              feePercent: fee.feePercent,
+              feeFixedCents: fee.feeFixedCents,
+            };
+          })}
           paypalClientId={paypalClientId}
           prefillEmail={search.email || ""}
           preselectedVariantId={matchedVariantId || variants[0]?.id || ""}
