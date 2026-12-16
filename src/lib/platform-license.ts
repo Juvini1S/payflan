@@ -4,7 +4,8 @@ export type PlatformProFeature =
   | "white_label"
   | "security_audit"
   | "multichannel_alerts"
-  | "email_templates";
+  | "email_templates"
+  | "github_delivery";
 
 export const PLATFORM_PRO_FEATURES: readonly PlatformProFeature[] = [
   "multi_store",
@@ -13,6 +14,7 @@ export const PLATFORM_PRO_FEATURES: readonly PlatformProFeature[] = [
   "security_audit",
   "multichannel_alerts",
   "email_templates",
+  "github_delivery",
 ] as const;
 
 export const PLATFORM_PRO_FEATURE_LABELS: Record<
@@ -48,6 +50,11 @@ export const PLATFORM_PRO_FEATURE_LABELS: Record<
     title: "Editor de Correos",
     description:
       "Personaliza asunto, mensaje de bienvenida y firma de los correos transaccionales por tienda.",
+  },
+  github_delivery: {
+    title: "Entrega de Repos Privados (GitHub)",
+    description:
+      "Invita automáticamente a tus compradores como colaboradores de lectura en un repositorio privado de GitHub.",
   },
 };
 

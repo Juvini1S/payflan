@@ -17,6 +17,7 @@ import { formatMoney } from "@/lib/pricing";
 import type { GatewayMode } from "@/gateways/types";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CopyLicenseButton } from "@/components/CopyLicenseButton";
+import { GitHubAccessClaimCard } from "@/components/GitHubAccessClaimCard";
 import { PendingOrderPoller } from "@/components/PendingOrderPoller";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
 
@@ -129,11 +130,16 @@ export default async function OrderStatusPage(props: {
 
   let license = directLicense;
   let isRenewalOrder = false;
+  let grantedGithubUsername: string | null = null;
   if (order.customDataJson) {
     try {
       const meta = JSON.parse(order.customDataJson) as {
         renew_license_id?: string;
+        github_username?: string;
       };
+      if (meta.github_username) {
+        grantedGithubUsername = meta.github_username;
+      }
       if (meta.renew_license_id) {
         isRenewalOrder = true;
         if (!license) {
@@ -277,6 +283,14 @@ export default async function OrderStatusPage(props: {
               </a>
             ))}
           </div>
+        )}
+
+        {order.status === "paid" && product?.githubRepo && (
+          <GitHubAccessClaimCard
+            orderId={order.id}
+            repo={product.githubRepo}
+            initialUsername={grantedGithubUsername}
+          />
         )}
 
         {order.status === "paid" && product?.deliveryContent && (

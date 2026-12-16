@@ -145,6 +145,7 @@ export const products = sqliteTable(
     extraSeatPriceCents: integer("extra_seat_price_cents").notNull().default(0),
     extraSeatLabel: text("extra_seat_label").notNull().default("Extra seat"),
     redirectUrl: text("redirect_url"),
+    githubRepo: text("github_repo"),
     autoRedirect: integer("auto_redirect", { mode: "boolean" })
       .notNull()
       .default(true),

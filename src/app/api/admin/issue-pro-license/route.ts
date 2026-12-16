@@ -29,6 +29,7 @@ const issueSchema = z.object({
         "security_audit",
         "multichannel_alerts",
         "email_templates",
+        "github_delivery",
       ]),
     )
     .min(1)

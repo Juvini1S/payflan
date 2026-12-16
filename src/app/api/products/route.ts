@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { products, productVariants, stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { normalizeGitHubRepo } from "@/lib/github-delivery.service";
 
 const variantSchema = z.object({
   name: z.string().min(1).max(100),
@@ -55,6 +56,7 @@ const createProductSchema = z.object({
   extraSeatPriceCents: z.number().int().min(0).default(0),
   extraSeatLabel: z.string().max(60).default("Extra seat"),
   redirectUrl: z.string().url().optional().or(z.literal("")),
+  githubRepo: z.string().max(120).nullable().optional().or(z.literal("")),
   autoRedirect: z.boolean().default(true),
   variants: z.array(variantSchema).default([]),
 });
@@ -162,6 +164,7 @@ export async function POST(request: Request) {
       extraSeatPriceCents: body.extraSeatPriceCents,
       extraSeatLabel: body.extraSeatLabel,
       redirectUrl: body.redirectUrl || null,
+      githubRepo: normalizeGitHubRepo(body.githubRepo),
       autoRedirect: body.autoRedirect,
       createdAt: now,
       updatedAt: now,

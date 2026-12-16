@@ -14,6 +14,7 @@ import {
   productVariants,
   storeDomains,
   stores,
+  subscriptions,
   webhookDeliveries,
   webhookEndpoints,
 } from "@/db/schema";
@@ -66,6 +67,15 @@ export default async function DashboardPage(props: {
     appUrl,
     issuerPrivateKey,
     webhookCatalogProviders,
+    storeSubscriptions,
+    envAuthSecret,
+    envEncKey,
+    envResendKey,
+    envEmailFrom,
+    envTelegramToken,
+    envR2Bucket,
+    envGitHubToken,
+    envDbUrl,
   ] = await Promise.all([
     activeStore
       ? db.query.products.findMany({
@@ -158,9 +168,23 @@ export default async function DashboardPage(props: {
     activeStore
       ? discoverStoreWebhookPresets(activeStore.id, activeStore.defaultCurrency)
       : Promise.resolve([]),
+    activeStore
+      ? db.query.subscriptions.findMany({
+          where: eq(subscriptions.storeId, activeStore.id),
+        })
+      : Promise.resolve([]),
+    getEnv("AUTH_SECRET"),
+    getEnv("ENCRYPTION_KEY"),
+    getEnv("RESEND_API_KEY"),
+    getEnv("EMAIL_FROM"),
+    getEnv("TELEGRAM_BOT_TOKEN"),
+    getEnv("R2_BUCKET"),
+    getEnv("GITHUB_ACCESS_TOKEN"),
+    getEnv("DATABASE_URL"),
   ]);
 
   const productMap = new Map(storeProducts.map((p) => [p.id, p]));
+  const variantMap = new Map(storeVariants.map((v) => [v.id, v]));
   const customerMap = new Map(storeCustomers.map((c) => [c.id, c]));
   const orderMap = new Map(storeOrders.map((o) => [o.id, o]));
   const activationCountMap = new Map<string, number>();
@@ -170,6 +194,129 @@ export default async function DashboardPage(props: {
       (activationCountMap.get(act.licenseId) ?? 0) + 1,
     );
   }
+
+  // Aggregate CRM customer metrics (LTV, orders, licenses, active subscriptions, marketing opt-in)
+  const crmCustomers = storeCustomers.map((cust) => {
+    const emailLower = cust.email.trim().toLowerCase();
+    const custOrders = storeOrders.filter(
+      (o) => o.customerEmail.trim().toLowerCase() === emailLower,
+    );
+    const paidOrders = custOrders.filter((o) => o.status === "paid");
+    const totalSpentCents = paidOrders.reduce(
+      (sum, o) => sum + Math.max(0, o.totalCents - o.refundedCents),
+      0,
+    );
+    const custLicenses = storeLicenses.filter((l) => l.customerId === cust.id);
+    const custActiveSubs = storeSubscriptions.filter(
+      (s) => s.customerId === cust.id && s.status === "active",
+    );
+    let marketingOptIn = false;
+    for (const o of custOrders) {
+      try {
+        const meta = JSON.parse(o.customDataJson || "{}") as {
+          marketing_opt_in?: string;
+        };
+        if (meta.marketing_opt_in === "true") {
+          marketingOptIn = true;
+          break;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    const lastOrderAt = paidOrders[0]?.createdAt ?? custOrders[0]?.createdAt ?? null;
+    return {
+      id: cust.id,
+      email: cust.email,
+      name: cust.name,
+      createdAt: cust.createdAt,
+      paidOrdersCount: paidOrders.length,
+      licensesCount: custLicenses.length,
+      activeSubscriptionsCount: custActiveSubs.length,
+      totalSpentCents,
+      currency: paidOrders[0]?.currency || activeStore?.defaultCurrency || "USD",
+      marketingOptIn,
+      lastOrderAt,
+    };
+  });
+
+  // Estimated active MRR in store's default currency cents
+  let activeMrrCents = 0;
+  for (const sub of storeSubscriptions) {
+    if (sub.status !== "active") continue;
+    const prod = productMap.get(sub.productId);
+    const vari = sub.variantId ? variantMap.get(sub.variantId) : undefined;
+    const price = vari?.priceCents ?? prod?.basePriceCents ?? 0;
+    const interval = vari ? vari.billingInterval : prod?.billingInterval;
+    if (interval === "year") {
+      activeMrrCents += Math.round(price / 12);
+    } else if (interval === "month") {
+      activeMrrCents += price;
+    }
+  }
+
+  const setupDiagnostics = [
+    {
+      key: "APP_URL",
+      label: "URL pública de la instancia",
+      configured: Boolean(appUrl && !appUrl.includes("localhost")),
+      required: true,
+      detail: appUrl || "No definida",
+    },
+    {
+      key: "DATABASE_URL",
+      label: "Base de datos (SQLite / Turso)",
+      configured: true,
+      required: true,
+      detail: envDbUrl?.startsWith("libsql:") ? "Turso (libSQL remoto)" : "SQLite local persistente",
+    },
+    {
+      key: "AUTH_SECRET",
+      label: "Firma de sesiones HttpOnly",
+      configured: Boolean(envAuthSecret),
+      required: true,
+      detail: envAuthSecret ? "Activo (cifrado)" : "Usando secreto efímero",
+    },
+    {
+      key: "ENCRYPTION_KEY",
+      label: "Cifrado AES-256-GCM de pasarelas",
+      configured: Boolean(envEncKey),
+      required: true,
+      detail: envEncKey ? "Activo" : "Falta configurar",
+    },
+    {
+      key: "RESEND_API_KEY",
+      label: "Envío de correos transaccionales",
+      configured: Boolean(envResendKey && envEmailFrom),
+      required: false,
+      detail: envResendKey ? `Remitente: ${envEmailFrom || "sin definir"}` : "Modo consola (solo logs)",
+    },
+    {
+      key: "TELEGRAM_BOT_TOKEN",
+      label: "Alertas y respaldos en Telegram",
+      configured: Boolean(envTelegramToken || activeStore?.telegramAlertsEnabled),
+      required: false,
+      detail: activeStore?.telegramAlertsEnabled
+        ? "Configurado por tienda"
+        : envTelegramToken
+          ? "Configurado global (.env)"
+          : "Sin configurar",
+    },
+    {
+      key: "R2_BUCKET",
+      label: "Almacenamiento en la nube (Cloudflare R2)",
+      configured: Boolean(envR2Bucket),
+      required: false,
+      detail: envR2Bucket ? `Bucket: ${envR2Bucket}` : "Usando disco local (/data/storage)",
+    },
+    {
+      key: "GITHUB_ACCESS_TOKEN",
+      label: "Entrega automática de repos privados (Pro)",
+      configured: Boolean(envGitHubToken),
+      required: false,
+      detail: envGitHubToken ? "Token GitHub activo" : "Opcional (solo para productos con repo privado)",
+    },
+  ];
 
   return (
     <DashboardWorkspace
@@ -268,6 +415,9 @@ export default async function DashboardPage(props: {
       initialLicense={license}
       isLicenseIssuer={Boolean(issuerPrivateKey) && auth.user.role === "owner"}
       webhookCatalogProviders={webhookCatalogProviders}
+      crmCustomers={crmCustomers}
+      activeMrrCents={activeMrrCents}
+      setupDiagnostics={setupDiagnostics}
     />
   );
 }

@@ -21,6 +21,13 @@ import { BrandLogo } from "./BrandLogo";
 import { IssuedProLedgerPanel } from "./IssuedProLedgerPanel";
 import { SecurityAuditPanel } from "./SecurityAuditPanel";
 import { StoreProSettingsPanel } from "./StoreProSettingsPanel";
+import { CustomersPanel, type CrmCustomerRow } from "./CustomersPanel";
+import { OrderDetailDrawer, type DrawerOrderData } from "./OrderDetailDrawer";
+import {
+  SetupChecklistPanel,
+  type SetupChecklistStep,
+  type SetupRuntimeDiagnostic,
+} from "./SetupChecklistPanel";
 
 interface StoreItem {
   id: string;
@@ -68,6 +75,7 @@ interface ProductItem {
   description: string;
   coverUrl: string | null;
   deliveryContent: string;
+  githubRepo?: string | null;
   pricingModel: string;
   basePriceCents: number;
   currency: string;
@@ -91,12 +99,15 @@ interface OrderItem {
   productId?: string;
   orderNumber: string;
   customerEmail: string;
+  customerName?: string;
   gatewayProvider: string;
+  gatewayMode?: string;
   status: string;
   totalCents: number;
   refundedCents: number;
   currency: string;
   proofReference: string | null;
+  customDataJson?: string;
   createdAt: string;
 }
 
@@ -176,12 +187,14 @@ interface LicenseItem {
 type DashboardTab =
   | "orders"
   | "products"
+  | "customers"
   | "licenses"
   | "coupons"
   | "gateways"
   | "developers"
   | "settings"
   | "security"
+  | "setup"
   | "pro";
 
 function formatFileSize(bytes: number): string {
@@ -210,17 +223,22 @@ export function DashboardWorkspace(props: {
   initialLicense: VerifiedLicenseResult;
   isLicenseIssuer: boolean;
   webhookCatalogProviders: WebhookCatalogProvider[];
+  crmCustomers?: CrmCustomerRow[];
+  activeMrrCents?: number;
+  setupDiagnostics?: SetupRuntimeDiagnostic[];
 }) {
   const router = useRouter();
   const validTabs: DashboardTab[] = [
     "orders",
     "products",
+    "customers",
     "licenses",
     "coupons",
     "gateways",
     "developers",
     "settings",
     "security",
+    "setup",
     "pro",
   ];
   const initialTab = validTabs.includes(props.initialTab as DashboardTab)
@@ -286,6 +304,10 @@ export function DashboardWorkspace(props: {
   const [editCoverUrl, setEditCoverUrl] = useState("");
   const [editPrice, setEditPrice] = useState("");
   const [editDeliveryContent, setEditDeliveryContent] = useState("");
+  const [editGithubRepo, setEditGithubRepo] = useState("");
+  const [selectedDrawerOrderId, setSelectedDrawerOrderId] = useState<string | null>(
+    null,
+  );
   const [editLicensePrefix, setEditLicensePrefix] = useState("PAY");
   const [editLicenseFormat, setEditLicenseFormat] = useState<"key" | "ed25519_pro">("key");
   const [editExternalId, setEditExternalId] = useState("");
@@ -539,6 +561,7 @@ export function DashboardWorkspace(props: {
     setEditCoverUrl(p.coverUrl ?? "");
     setEditPrice((p.basePriceCents / 100).toFixed(2));
     setEditDeliveryContent(p.deliveryContent);
+    setEditGithubRepo(p.githubRepo ?? "");
     setEditLicensePrefix(p.licensePrefix || "PAY");
     setEditLicenseFormat(
       p.licenseFormat === "ed25519_pro" ? "ed25519_pro" : "key",
@@ -800,6 +823,7 @@ export function DashboardWorkspace(props: {
         coverUrl: editCoverUrl || null,
         basePriceCents: Math.round(Number(editPrice) * 100),
         deliveryContent: editDeliveryContent,
+        githubRepo: editGithubRepo.trim() || null,
         licensePrefix: editLicensePrefix.trim().toUpperCase() || "PAY",
         licenseFormat: editLicenseFormat,
         externalProductId: editExternalId.trim() || null,
@@ -1666,15 +1690,183 @@ export function DashboardWorkspace(props: {
     (g) => g.enabled,
   ).length;
 
+  const hasPublishedProduct = props.initialProducts.some(
+    (p) => p.status === "published",
+  );
+  const hasLiveGateway = props.configuredGateways.some(
+    (g) => g.enabled && g.mode === "live",
+  );
+  const hasPaidOrder = props.initialOrders.some((o) => o.status === "paid");
+
+  const setupSteps: SetupChecklistStep[] = [
+    {
+      id: "store-profile",
+      group: "store",
+      title: "Personaliza tu tienda",
+      description:
+        "Sube tu logo o configura tu correo de soporte para los recibos de compra.",
+      done: Boolean(activeStore?.logoUrl || activeStore?.supportEmail),
+      required: true,
+      actionLabel: "Configurar",
+      targetTab: "settings",
+    },
+    {
+      id: "first-product",
+      group: "store",
+      title: "Publica tu primer producto",
+      description:
+        "Crea al menos un producto digital o suscripción en estado publicado.",
+      done: hasPublishedProduct,
+      required: true,
+      actionLabel: "Crear producto",
+      targetTab: "products",
+    },
+    {
+      id: "connect-gateway",
+      group: "payments",
+      title: "Conecta una pasarela de pago",
+      description:
+        "Activa Whop, PayPal, Stripe, Recurrente o Transferencia Bancaria.",
+      done: enabledGatewaysCount > 0,
+      required: true,
+      actionLabel: "Conectar",
+      targetTab: "gateways",
+    },
+    {
+      id: "live-gateway",
+      group: "payments",
+      title: "Pasarela en modo Producción (Live)",
+      description:
+        "Cuando termines tus pruebas en Sandbox, cambia tu pasarela a modo Live.",
+      done: hasLiveGateway,
+      required: false,
+      actionLabel: "Ver pasarelas",
+      targetTab: "gateways",
+    },
+    {
+      id: "test-purchase",
+      group: "testing",
+      title: "Completa tu primera venta o prueba",
+      description:
+        "Verifica que recibes el pago, el recibo por correo y la entrega automática.",
+      done: hasPaidOrder,
+      required: true,
+      actionLabel: "Ver productos",
+      targetTab: "products",
+    },
+    {
+      id: "webhooks",
+      group: "testing",
+      title: "Conecta un webhook saliente o Telegram",
+      description:
+        "Sincroniza ventas con tu app o recibe alertas instantáneas en tu celular.",
+      done:
+        props.initialWebhooks.length > 0 ||
+        Boolean(activeStore?.telegramAlertsEnabled),
+      required: false,
+      actionLabel: "Configurar",
+      targetTab: "developers",
+    },
+  ];
+
+  const requiredSetupSteps = setupSteps.filter((s) => s.required);
+  const setupPct =
+    requiredSetupSteps.length > 0
+      ? Math.round(
+          (requiredSetupSteps.filter((s) => s.done).length /
+            requiredSetupSteps.length) *
+            100,
+        )
+      : 100;
+
+  // 30-day rolling comparison delta for paid orders
+  const nowMs = Date.now();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const recent30dPaid = props.initialOrders.filter((o) => {
+    if (o.status !== "paid") return false;
+    const t = Date.parse(o.createdAt);
+    return Number.isFinite(t) && t >= nowMs - 30 * DAY_MS;
+  });
+  const prev30dPaid = props.initialOrders.filter((o) => {
+    if (o.status !== "paid") return false;
+    const t = Date.parse(o.createdAt);
+    return (
+      Number.isFinite(t) &&
+      t < nowMs - 30 * DAY_MS &&
+      t >= nowMs - 60 * DAY_MS
+    );
+  });
+  const paidOrdersDeltaPct =
+    prev30dPaid.length > 0
+      ? Math.round(
+          ((recent30dPaid.length - prev30dPaid.length) / prev30dPaid.length) *
+            100,
+        )
+      : recent30dPaid.length > 0
+        ? 100
+        : null;
+
+  const activeDrawerOrder: DrawerOrderData | null = (() => {
+    if (!selectedDrawerOrderId) return null;
+    const ord = props.initialOrders.find((o) => o.id === selectedDrawerOrderId);
+    if (!ord) return null;
+    const prod = props.initialProducts.find((p) => p.id === ord.productId);
+    let isRenewal = false;
+    let renewLicId: string | null = null;
+    try {
+      const meta = JSON.parse(ord.customDataJson || "{}") as {
+        renew_license_id?: string;
+      };
+      if (meta.renew_license_id) {
+        isRenewal = true;
+        renewLicId = meta.renew_license_id;
+      }
+    } catch {
+      // ignore
+    }
+    const lic =
+      props.initialLicenses.find(
+        (l) =>
+          l.orderNumber === ord.orderNumber ||
+          (renewLicId && l.id === renewLicId),
+      ) ?? null;
+    return {
+      id: ord.id,
+      orderNumber: ord.orderNumber,
+      customerEmail: ord.customerEmail,
+      customerName: ord.customerName,
+      gatewayProvider: ord.gatewayProvider,
+      gatewayMode: ord.gatewayMode,
+      status: ord.status,
+      totalCents: ord.totalCents,
+      refundedCents: ord.refundedCents,
+      currency: ord.currency,
+      proofReference: ord.proofReference,
+      createdAt: ord.createdAt,
+      productName: prod?.name,
+      isRenewal,
+      license: lic
+        ? {
+            licenseKey: lic.licenseKey,
+            status: lic.status,
+            seatLimit: lic.seatLimit,
+            expiresAt: lic.expiresAt,
+          }
+        : null,
+    };
+  })();
+
   const TAB_TITLES: Record<DashboardTab, string> = {
     orders: "Inicio",
     products: "Productos & Archivos",
+    customers: "Clientes",
     licenses: "Licencias",
     coupons: "Cupones",
     gateways: "Pasarelas de Pago",
     developers: "API & Webhooks",
     settings: "Tienda & Marca",
     security: "Seguridad & Auditoría",
+    setup: "Puesta en marcha",
     pro: "Multi-tienda & Pro",
   };
 
@@ -1776,6 +1968,7 @@ export function DashboardWorkspace(props: {
                 {(
                   [
                     ["products", "Productos", props.initialProducts.length],
+                    ["customers", "Clientes", props.crmCustomers?.length ?? 0],
                     ["licenses", "Licencias", props.initialLicenses.length],
                     ["coupons", "Cupones", props.initialCoupons.length],
                     ["gateways", "Pasarelas", enabledGatewaysCount],
@@ -1858,6 +2051,7 @@ export function DashboardWorkspace(props: {
               <div className="ml-5 mt-1 space-y-0.5 border-l border-slate-200/90 pl-3">
                 {(
                   [
+                    ["setup", "Puesta en marcha"],
                     ["developers", "API & Webhooks"],
                     ["settings", "Tienda & Marca"],
                     ["security", "Seguridad & Auditoría"],
@@ -1884,6 +2078,17 @@ export function DashboardWorkspace(props: {
                         }`}
                       />
                       <span>{label}</span>
+                      {id === "setup" && (
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                            setupPct === 100
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {setupPct}%
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -2310,7 +2515,7 @@ export function DashboardWorkspace(props: {
               )}
 
               {dashPrefs.kpis && (
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -2340,15 +2545,45 @@ export function DashboardWorkspace(props: {
                       <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                         Órdenes pagadas
                       </p>
-                      <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
+                      {paidOrdersDeltaPct !== null ? (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            paidOrdersDeltaPct >= 0
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-rose-50 text-rose-700"
+                          }`}
+                        >
+                          {paidOrdersDeltaPct >= 0 ? "↑" : "↓"}{" "}
+                          {Math.abs(paidOrdersDeltaPct)}% 30d
+                        </span>
+                      ) : (
+                        <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
+                      )}
                     </div>
                     <p className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
                       {paidOrders.length}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 truncate text-xs text-slate-500">
                       {Object.entries(revenueByGateway)
                         .map(([gw, count]) => `${gw}: ${count}`)
                         .join(" · ") || "Sin ventas aún"}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        MRR estimado
+                      </p>
+                      <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                    </div>
+                    <p className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+                      {formatMoney(
+                        props.activeMrrCents ?? 0,
+                        activeStore?.defaultCurrency || "GTQ",
+                      )}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Suscripciones activas recurrentes
                     </p>
                   </div>
                   <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
@@ -2421,14 +2656,15 @@ export function DashboardWorkspace(props: {
                                 ? "bg-rose-500"
                                 : "bg-amber-500";
                         return (
-                        <tr key={order.id} className="transition-colors hover:bg-slate-50/70">
+                        <tr
+                          key={order.id}
+                          onClick={() => setSelectedDrawerOrderId(order.id)}
+                          className="cursor-pointer transition-colors hover:bg-slate-50/70"
+                        >
                           <td className="py-3.5 pr-4 font-mono text-xs font-semibold">
-                            <Link
-                              href={`/order/${order.id}`}
-                              className="text-teal-700 hover:text-sky-700 hover:underline"
-                            >
+                            <span className="text-teal-700 hover:text-sky-700 hover:underline">
                               {order.orderNumber}
-                            </Link>
+                            </span>
                           </td>
                           <td className="py-3.5 pr-4 text-slate-700">{order.customerEmail}</td>
                           <td className="py-3.5 pr-4 capitalize text-slate-600">
@@ -2450,7 +2686,10 @@ export function DashboardWorkspace(props: {
                               </span>
                             )}
                           </td>
-                          <td className="flex gap-2 py-3.5">
+                          <td
+                            className="flex gap-2 py-3.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             {order.status === "awaiting_verification" && (
                               <button
                                 type="button"
@@ -3005,6 +3244,17 @@ export function DashboardWorkspace(props: {
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                       placeholder="Contenido de entrega post-compra"
                     />
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600">
+                        Repositorio privado GitHub (Pro · opcional)
+                      </label>
+                      <input
+                        value={editGithubRepo}
+                        onChange={(e) => setEditGithubRepo(e.target.value)}
+                        placeholder="Ej. Juvini1S/mi-boilerplate-privado"
+                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-1.5 font-mono text-xs"
+                      />
+                    </div>
                     <div className="grid grid-cols-3 gap-2">
                       <input
                         value={editLicensePrefix}
@@ -4482,6 +4732,24 @@ export function DashboardWorkspace(props: {
           </div>
         )}
 
+        {/* TAB: CUSTOMERS CRM */}
+        {tab === "customers" && (
+          <CustomersPanel
+            customers={props.crmCustomers ?? []}
+            defaultCurrency={activeStore?.defaultCurrency || "GTQ"}
+          />
+        )}
+
+        {/* TAB: SETUP CHECKLIST & RUNTIME DIAGNOSTICS */}
+        {tab === "setup" && (
+          <SetupChecklistPanel
+            storeName={activeStore?.name || "Tu tienda"}
+            steps={setupSteps}
+            diagnostics={props.setupDiagnostics ?? []}
+            onNavigateTab={(t) => selectTab(t as DashboardTab)}
+          />
+        )}
+
         {/* TAB: SECURITY & AUDIT LOGS (PRO) */}
         {tab === "security" && (
           <SecurityAuditPanel
@@ -4736,6 +5004,18 @@ export function DashboardWorkspace(props: {
         )}
         </main>
       </div>
+      <OrderDetailDrawer
+        order={activeDrawerOrder}
+        onClose={() => setSelectedDrawerOrderId(null)}
+        onApproveManual={(orderId) => {
+          setSelectedDrawerOrderId(null);
+          void handleApproveOrder(orderId);
+        }}
+        onRefund={(orderId) => {
+          setSelectedDrawerOrderId(null);
+          void handleRefundOrder(orderId);
+        }}
+      />
     </div>
   );
 }

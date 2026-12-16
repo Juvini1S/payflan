@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { orders, products, stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { normalizeGitHubRepo } from "@/lib/github-delivery.service";
 
 const updateProductSchema = z.object({
   name: z.string().min(2).max(120).optional(),
@@ -35,6 +36,7 @@ const updateProductSchema = z.object({
   extraSeatPriceCents: z.number().int().min(0).optional(),
   extraSeatLabel: z.string().max(60).optional(),
   redirectUrl: z.string().url().nullable().optional().or(z.literal("")),
+  githubRepo: z.string().max(120).nullable().optional().or(z.literal("")),
 });
 
 async function getOwnedProduct(productId: string, userId: string) {
@@ -128,6 +130,9 @@ export async function PATCH(
           : {}),
         ...(body.redirectUrl !== undefined
           ? { redirectUrl: body.redirectUrl || null }
+          : {}),
+        ...(body.githubRepo !== undefined
+          ? { githubRepo: normalizeGitHubRepo(body.githubRepo) }
           : {}),
         updatedAt: now,
       })
