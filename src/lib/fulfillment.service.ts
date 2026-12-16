@@ -370,6 +370,18 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     hasPlatformProFeature("email_templates").catch(() => false),
   ]);
 
+  const renewedExpiryFormatted =
+    renewedExistingLicense && issuedLicense?.expiresAt
+      ? new Date(issuedLicense.expiresAt).toLocaleDateString("es-GT", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+          timeZone: "UTC",
+        })
+      : renewedExistingLicense
+        ? "Vitalicia"
+        : null;
+
   await Promise.allSettled([
     dispatchStoreWebhooks(order.storeId, "order.paid", {
       orderId: order.id,
@@ -392,6 +404,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       subscriptionId,
       licenseKey: issuedLicense?.licenseKey ?? null,
       licenseKeyHash: issuedLicense?.licenseKeyHash ?? null,
+      renewed: renewedExistingLicense,
     }),
     sendOrderReceiptEmail({
       toEmail: normalizedEmail,
@@ -406,14 +419,18 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       totalCents: order.totalCents,
       currency: order.currency,
       licenseKey: issuedLicense?.licenseKey ?? null,
+      isRenewal: renewedExistingLicense,
+      expiresAtFormatted: renewedExpiryFormatted,
       whiteLabel: Boolean(canWhiteLabel && store?.whiteLabelEnabled),
       emailCustomization: canCustomEmail
         ? parseEmailCustomization(store?.emailCustomizationJson)
         : undefined,
     }),
     sendStoreTelegramAlert(order.storeId, {
-      emoji: "💰",
-      title: "Nueva venta confirmada",
+      emoji: renewedExistingLicense ? "🔄" : "💰",
+      title: renewedExistingLicense
+        ? "Renovación de licencia confirmada"
+        : "Nueva venta confirmada",
       storeName: store?.name || "PayFlan",
       lines: [
         {
@@ -429,6 +446,9 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
         ...(issuedLicense
           ? [
               { label: "Licencia", value: issuedLicense.licenseKey },
+              ...(renewedExpiryFormatted
+                ? [{ label: "Nueva vigencia", value: renewedExpiryFormatted }]
+                : []),
               {
                 label: "Asientos",
                 value:

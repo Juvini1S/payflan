@@ -18,6 +18,8 @@ export interface SendOrderReceiptInput {
   totalCents: number;
   currency: string;
   licenseKey?: string | null;
+  isRenewal?: boolean;
+  expiresAtFormatted?: string | null;
   whiteLabel?: boolean;
   emailCustomization?: EmailCustomization;
 }
@@ -67,7 +69,9 @@ export async function sendOrderReceiptEmail(
   const accent = custom.accentColor || "#059669";
   const subject = custom.receiptSubject
     ? renderEmailTemplateVars(custom.receiptSubject, templateVars)
-    : `Confirmación de compra ${input.orderNumber} — ${input.storeName}`;
+    : input.isRenewal
+      ? `Renovación confirmada ${input.orderNumber} — ${input.storeName}`
+      : `Confirmación de compra ${input.orderNumber} — ${input.storeName}`;
   const customIntroHtml = custom.receiptIntro
     ? `<p style="color: #334155; margin: 12px 0 18px;">${escapeHtml(
         renderEmailTemplateVars(custom.receiptIntro, templateVars),
@@ -113,7 +117,7 @@ export async function sendOrderReceiptEmail(
                   </td>
                   <td align="right">
                     <span style="display:inline-block;background-color:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;">
-                      &#10003; Pago confirmado
+                      &#10003; ${input.isRenewal ? "Renovación confirmada" : "Pago confirmado"}
                     </span>
                   </td>
                 </tr>
@@ -122,7 +126,11 @@ export async function sendOrderReceiptEmail(
           </tr>
           <tr>
             <td style="padding:26px 28px 28px;color:#0f172a;line-height:1.6;">
-              <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;color:#09090b;">¡Gracias por tu compra${greetingName ? `, ${escapeHtml(greetingName)}` : ""}!</h2>
+              <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;color:#09090b;">${
+                input.isRenewal
+                  ? `¡Tu licencia ha sido renovada${greetingName ? `, ${escapeHtml(greetingName)}` : ""}!`
+                  : `¡Gracias por tu compra${greetingName ? `, ${escapeHtml(greetingName)}` : ""}!`
+              }</h2>
               <p style="color:#64748b;margin:0 0 18px;font-size:13px;">Orden <strong>${escapeHtml(input.orderNumber)}</strong> en <strong>${escapeHtml(input.storeName)}</strong></p>
               ${customIntroHtml}
               <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:18px 0;">
@@ -132,12 +140,20 @@ export async function sendOrderReceiptEmail(
               ${
                 input.licenseKey
                   ? `<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:16px;margin:18px 0;">
-                      <p style="margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#115e59;font-weight:700;">${isProToken ? "Tu token oficial PayFlan Pro (Ed25519)" : "Tu llave de licencia"}</p>
+                      <p style="margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#115e59;font-weight:700;">${
+                        isProToken
+                          ? "Tu token oficial PayFlan Pro (Ed25519)"
+                          : input.isRenewal
+                            ? "Tu llave de licencia (misma clave extendida)"
+                            : "Tu llave de licencia"
+                      }</p>
                       <p style="margin:0;font-family:monospace;font-size:${isProToken ? "12px" : "17px"};font-weight:700;color:#134e4a;word-break:break-all;">${escapeHtml(input.licenseKey)}</p>
                       ${
                         isProToken
                           ? `<p style="margin:12px 0 0;font-size:12px;color:#0f766e;"><strong>Cómo activar:</strong> Abre tu instancia de PayFlan → <em>Dashboard → Multi-tienda &amp; Pro</em>, pega el token completo y haz clic en <strong>Activar Licencia Pro</strong>.</p>`
-                          : `<p style="margin:10px 0 0;font-size:12px;color:#0f766e;">Activación válida para 1 instancia activa a la vez (puedes desactivarla para moverla a otra instalación).</p>`
+                          : input.isRenewal
+                            ? `<p style="margin:10px 0 0;font-size:12px;color:#0f766e;">Tu clave sigue siendo exactamente la misma — no necesitas volver a activarla.${input.expiresAtFormatted ? ` <strong>Nueva vigencia:</strong> ${escapeHtml(input.expiresAtFormatted)}.` : ""}</p>`
+                            : `<p style="margin:10px 0 0;font-size:12px;color:#0f766e;">Activación válida para 1 instancia activa a la vez (puedes desactivarla para moverla a otra instalación).</p>`
                       }
                     </div>`
                   : ""

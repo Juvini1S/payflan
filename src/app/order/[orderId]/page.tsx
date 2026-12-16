@@ -127,15 +127,19 @@ export default async function OrderStatusPage(props: {
   ]);
 
   let license = directLicense;
-  if (!license && order.customDataJson) {
+  let isRenewalOrder = false;
+  if (order.customDataJson) {
     try {
       const meta = JSON.parse(order.customDataJson) as {
         renew_license_id?: string;
       };
       if (meta.renew_license_id) {
-        license = await db.query.productLicenses.findFirst({
-          where: eq(productLicenses.id, meta.renew_license_id),
-        });
+        isRenewalOrder = true;
+        if (!license) {
+          license = await db.query.productLicenses.findFirst({
+            where: eq(productLicenses.id, meta.renew_license_id),
+          });
+        }
       }
     } catch {
       // Ignore invalid JSON
@@ -181,7 +185,9 @@ export default async function OrderStatusPage(props: {
 
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
           {order.status === "paid"
-            ? "¡Pago confirmado!"
+            ? isRenewalOrder
+              ? "¡Licencia renovada!"
+              : "¡Pago confirmado!"
             : order.status === "awaiting_verification"
               ? "Comprobante en revisión"
               : `Estado de orden: ${order.status}`}
