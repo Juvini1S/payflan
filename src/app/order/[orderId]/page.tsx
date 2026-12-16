@@ -17,6 +17,7 @@ import { formatMoney } from "@/lib/pricing";
 import type { GatewayMode } from "@/gateways/types";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CopyLicenseButton } from "@/components/CopyLicenseButton";
+import { PendingOrderPoller } from "@/components/PendingOrderPoller";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,8 @@ export default async function OrderStatusPage(props: {
     token?: string;
     PayerID?: string;
     payment?: string;
+    payment_id?: string;
+    receipt_id?: string;
   }>;
 }) {
   const { orderId } = await props.params;
@@ -73,12 +76,15 @@ export default async function OrderStatusPage(props: {
     }
   }
 
-  // If the customer returned from Whop embedded checkout with a payment ID (`pay_...`), verify server-to-server
+  // If the customer returned from Whop checkout with a payment ID (`pay_...`), verify server-to-server.
+  // Whop may pass it as `payment`, `payment_id`, or `receipt_id`.
+  const whopPaymentId =
+    search.payment || search.payment_id || search.receipt_id;
   if (
     order.status === "pending" &&
     order.gatewayProvider === "whop" &&
-    search.payment &&
-    search.payment.startsWith("pay_")
+    whopPaymentId &&
+    whopPaymentId.startsWith("pay_")
   ) {
     try {
       const { adapter, context } = await loadStoreGatewayRuntime(
@@ -88,7 +94,7 @@ export default async function OrderStatusPage(props: {
       );
       if (adapter.capturePayment) {
         const verified = await adapter.capturePayment(
-          { gatewaySessionId: search.payment, orderId: order.id },
+          { gatewaySessionId: whopPaymentId, orderId: order.id },
           context,
         );
         if (verified.paid) {
@@ -257,28 +263,12 @@ export default async function OrderStatusPage(props: {
         )}
 
         {order.status === "pending" && product && (
-          <div className="mt-5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-4 text-xs text-amber-900">
-            <p className="font-semibold">
-              Esta orden aún está pendiente de confirmación de pago.
-            </p>
-            <p className="mt-1 text-amber-800">
-              Si ya pagaste, espera unos segundos y recarga esta página. Si el pago fue cancelado o rechazado, puedes iniciar un nuevo intento seguro.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Link
-                href={`/order/${order.id}${search.payment ? `?payment=${encodeURIComponent(search.payment)}` : ""}`}
-                className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-50"
-              >
-                ↻ Verificar estado
-              </Link>
-              <Link
-                href={`/buy/${product.slug}${store ? `?store=${encodeURIComponent(store.slug)}` : ""}`}
-                className="btn-primary rounded-lg px-3.5 py-1.5 font-semibold"
-              >
-                Reintentar pago →
-              </Link>
-            </div>
-          </div>
+          <PendingOrderPoller
+            orderId={order.id}
+            hasLicense={product.licenseEnabled}
+            refreshHref={`/order/${order.id}${whopPaymentId ? `?payment=${encodeURIComponent(whopPaymentId)}` : ""}`}
+            retryHref={`/buy/${product.slug}${store ? `?store=${encodeURIComponent(store.slug)}` : ""}`}
+          />
         )}
 
         <div className="mt-6 flex flex-wrap gap-2.5 text-sm">
