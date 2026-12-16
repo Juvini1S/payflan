@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatMoney } from "@/lib/pricing";
 import { CopyLicenseButton } from "./CopyLicenseButton";
+
+export interface ShippingAddressData {
+  fullName?: string;
+  phone?: string;
+  addressLine1?: string;
+  city?: string;
+  notes?: string;
+}
 
 export interface DrawerOrderData {
   id: string;
@@ -20,6 +28,12 @@ export interface DrawerOrderData {
   createdAt: string;
   productName?: string;
   isRenewal?: boolean;
+  quantity?: number;
+  shippingCents?: number;
+  shippingAddress?: ShippingAddressData | null;
+  shippingStatus?: string | null;
+  trackingCarrier?: string | null;
+  trackingNumber?: string | null;
   license?: {
     licenseKey: string;
     status: string;
@@ -33,8 +47,26 @@ export function OrderDetailDrawer(props: {
   onClose: () => void;
   onApproveManual: (orderId: string) => void;
   onRefund: (orderId: string) => void;
+  onShippingUpdated?: () => void;
 }) {
   const order = props.order;
+  const [shipStatus, setShipStatus] = useState<"pending" | "shipped" | "delivered">("pending");
+  const [carrier, setCarrier] = useState("");
+  const [tracking, setTracking] = useState("");
+  const [savingShip, setSavingShip] = useState(false);
+  const [shipNotice, setShipNotice] = useState("");
+
+  useEffect(() => {
+    if (!order) return;
+    setShipStatus(
+      order.shippingStatus === "shipped" || order.shippingStatus === "delivered"
+        ? order.shippingStatus
+        : "pending",
+    );
+    setCarrier(order.trackingCarrier || "");
+    setTracking(order.trackingNumber || "");
+    setShipNotice("");
+  }, [order]);
 
   useEffect(() => {
     if (!order) return;
@@ -157,6 +189,132 @@ export function OrderDetailDrawer(props: {
               </div>
             )}
           </div>
+
+          {/* Physical Shipping Address & Tracking Controls */}
+          {(order.shippingAddress || order.shippingStatus) && (
+            <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-4">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  Envío físico {order.quantity && order.quantity > 1 ? `(×${order.quantity})` : ""}
+                </p>
+                {order.shippingCents !== undefined && order.shippingCents > 0 && (
+                  <span className="text-xs font-semibold text-slate-600">
+                    Envío: {formatMoney(order.shippingCents, order.currency)}
+                  </span>
+                )}
+              </div>
+              {order.shippingAddress && (
+                <div className="space-y-0.5 text-xs text-slate-700">
+                  {order.shippingAddress.fullName && (
+                    <p className="font-semibold text-slate-900">
+                      {order.shippingAddress.fullName}
+                    </p>
+                  )}
+                  {order.shippingAddress.phone && (
+                    <p>WhatsApp / Tel: <strong>{order.shippingAddress.phone}</strong></p>
+                  )}
+                  {order.shippingAddress.addressLine1 && (
+                    <p>{order.shippingAddress.addressLine1}</p>
+                  )}
+                  {order.shippingAddress.city && (
+                    <p>{order.shippingAddress.city}</p>
+                  )}
+                  {order.shippingAddress.notes && (
+                    <p className="text-slate-500">Ref: {order.shippingAddress.notes}</p>
+                  )}
+                </div>
+              )}
+
+              <div className="space-y-2 border-t border-slate-200/80 pt-3">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      ["pending", "Por empacar"],
+                      ["shipped", "Enviado"],
+                      ["delivered", "Entregado"],
+                    ] as const
+                  ).map(([val, lbl]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setShipStatus(val)}
+                      className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
+                        shipStatus === val
+                          ? "border-emerald-500 bg-emerald-50 text-emerald-800"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={carrier}
+                    onChange={(e) => setCarrier(e.target.value)}
+                    placeholder="Paquetería (ej. Cargo Expreso)"
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={tracking}
+                    onChange={(e) => setTracking(e.target.value)}
+                    placeholder="No. de guía"
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={savingShip}
+                  onClick={async () => {
+                    setSavingShip(true);
+                    setShipNotice("");
+                    try {
+                      const res = await fetch(
+                        `/api/orders/${encodeURIComponent(order.id)}/shipping`,
+                        {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            shippingStatus: shipStatus,
+                            trackingCarrier: carrier || null,
+                            trackingNumber: tracking || null,
+                            notifyBuyer: true,
+                          }),
+                        },
+                      );
+                      const data = (await res.json()) as {
+                        ok?: boolean;
+                        emailSent?: boolean;
+                        error?: string;
+                      };
+                      if (!res.ok) {
+                        setShipNotice(data.error || "No se pudo guardar.");
+                        return;
+                      }
+                      setShipNotice(
+                        data.emailSent
+                          ? "✓ Envío actualizado y correo enviado al cliente."
+                          : "✓ Estado de envío actualizado.",
+                      );
+                      props.onShippingUpdated?.();
+                    } finally {
+                      setSavingShip(false);
+                    }
+                  }}
+                  className="btn-primary w-full rounded-lg py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  {savingShip ? "Guardando..." : "Guardar estado de envío"}
+                </button>
+                {shipNotice && (
+                  <p className="text-[11px] font-medium text-emerald-700">
+                    {shipNotice}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Attached License */}
           {order.license && (

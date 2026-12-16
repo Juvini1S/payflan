@@ -20,6 +20,9 @@ export function LoginForm(props: {
   );
   const [name, setName] = useState("");
   const [storeName, setStoreName] = useState("");
+  const [storeType, setStoreType] = useState<"digital" | "physical" | "hybrid">(
+    "digital",
+  );
   const [currency, setCurrency] = useState("GTQ");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -58,6 +61,7 @@ export function LoginForm(props: {
           ? {
               name,
               storeName: storeName || undefined,
+              storeType,
               defaultCurrency: currency,
               email,
               password,
@@ -306,6 +310,38 @@ export function LoginForm(props: {
                           ]}
                         />
                       </div>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                      ¿Qué vas a vender?
+                    </label>
+                    <div className="mt-1.5 grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          ["digital", "Digital / SaaS", "Licencias y archivos"],
+                          ["physical", "Tienda Física", "Stock y envíos"],
+                          ["hybrid", "Híbrida", "Ambos tipos"],
+                        ] as const
+                      ).map(([id, title, sub]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setStoreType(id)}
+                          className={`rounded-xl border px-2.5 py-2 text-left transition ${
+                            storeType === id
+                              ? "border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500/30 dark:bg-emerald-500/15"
+                              : "border-slate-200 bg-white hover:border-slate-300 dark:border-white/15 dark:bg-zinc-900"
+                          }`}
+                        >
+                          <p className="text-xs font-bold text-slate-900 dark:text-zinc-100">
+                            {title}
+                          </p>
+                          <p className="text-[10px] text-slate-500 dark:text-zinc-400">
+                            {sub}
+                          </p>
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </>

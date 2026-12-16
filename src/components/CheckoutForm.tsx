@@ -49,6 +49,8 @@ export function CheckoutForm(props: {
     description: string;
     coverUrl: string | null;
     deliveryType: string;
+    stockQuantity?: number | null;
+    shippingCents?: number;
     licenseEnabled: boolean;
     baseSeatLimit: number | null;
     pricingModel: "one_time" | "subscription" | "pwyw";
@@ -112,6 +114,24 @@ export function CheckoutForm(props: {
   const [extraSeats, setExtraSeats] = useState(
     Math.max(0, props.initialExtraSeats ?? 0),
   );
+  const isPhysical = props.product.deliveryType === "physical";
+  const isOutOfStock =
+    isPhysical &&
+    props.product.stockQuantity !== null &&
+    props.product.stockQuantity !== undefined &&
+    props.product.stockQuantity <= 0;
+  const maxPhysicalQty =
+    isPhysical &&
+    props.product.stockQuantity !== null &&
+    props.product.stockQuantity !== undefined
+      ? Math.max(1, props.product.stockQuantity)
+      : 50;
+  const [quantity, setQuantity] = useState(1);
+  const [shipFullName, setShipFullName] = useState("");
+  const [shipPhone, setShipPhone] = useState("");
+  const [shipAddress, setShipAddress] = useState("");
+  const [shipCity, setShipCity] = useState("");
+  const [shipNotes, setShipNotes] = useState("");
   const [customAmount, setCustomAmount] = useState(
     (props.product.basePriceCents / 100).toFixed(2),
   );
@@ -162,7 +182,13 @@ export function CheckoutForm(props: {
   const lastAutoAttemptRef = useRef<string>("");
 
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const checkoutFingerprint = `${variantId}|${extraSeats}|${appliedCoupon ?? ""}|${selectedCurrency}|${props.product.pricingModel === "pwyw" ? customAmount : ""}`;
+  const isShippingValid =
+    !isPhysical ||
+    (shipFullName.trim().length >= 2 &&
+      shipPhone.trim().length >= 6 &&
+      shipAddress.trim().length >= 4 &&
+      shipCity.trim().length >= 2);
+  const checkoutFingerprint = `${variantId}|${extraSeats}|${quantity}|${appliedCoupon ?? ""}|${selectedCurrency}|${props.product.pricingModel === "pwyw" ? customAmount : ""}`;
 
   // Invalidate active embedded session if the buyer changes price/seats/coupon/currency
   useEffect(() => {
@@ -217,10 +243,22 @@ export function CheckoutForm(props: {
   const extraSeatsTotalCents = props.product.allowExtraSeats
     ? extraSeats * activeExtraSeatUnitCents
     : 0;
-  const fallbackSubtotal = activeUnitCents + extraSeatsTotalCents;
+  const activeShippingCents =
+    isPhysical && (props.product.shippingCents ?? 0) > 0
+      ? convertAmountCents(
+          props.product.shippingCents ?? 0,
+          props.product.currency,
+          selectedCurrency,
+          props.storeBaseCurrency,
+          props.currencyRates,
+        )
+      : 0;
+  const fallbackSubtotal =
+    activeUnitCents * (isPhysical ? quantity : 1) + extraSeatsTotalCents;
   const subtotalCents = preview ? preview.subtotalCents : fallbackSubtotal;
   const discountCents = preview ? preview.discountCents : 0;
-  const totalCents = preview ? preview.totalCents : fallbackSubtotal;
+  const totalCents =
+    (preview ? preview.totalCents : fallbackSubtotal) + activeShippingCents;
   const baseSeats = props.product.baseSeatLimit;
   const maxExtraCap =
     props.product.maxExtraSeats !== null && props.product.maxExtraSeats >= 0
@@ -303,6 +341,10 @@ export function CheckoutForm(props: {
       setError("Ingresa un correo electrónico válido para recibir tu compra.");
       return false;
     }
+    if (isPhysical && !isShippingValid) {
+      setError("Completa tus datos de envío (nombre, teléfono/WhatsApp, dirección y ciudad).");
+      return false;
+    }
     return true;
   }
 
@@ -320,9 +362,19 @@ export function CheckoutForm(props: {
         variantId: variantId || undefined,
         gatewayProvider: provider,
         customerEmail: email.trim(),
-        customerName: name.trim() || undefined,
+        customerName: name.trim() || shipFullName.trim() || undefined,
         couponCode: appliedCoupon || undefined,
         extraSeats,
+        quantity: isPhysical ? quantity : 1,
+        shippingAddress: isPhysical
+          ? {
+              fullName: shipFullName.trim(),
+              phone: shipPhone.trim(),
+              addressLine1: shipAddress.trim(),
+              city: shipCity.trim(),
+              notes: shipNotes.trim() || undefined,
+            }
+          : undefined,
         currency: selectedCurrency,
         customAmountCents:
           props.product.pricingModel === "pwyw"
@@ -497,7 +549,7 @@ export function CheckoutForm(props: {
   useEffect(() => {
     const provider = activeGateway?.provider;
     if (provider !== "whop" && provider !== "recurrente") return;
-    if (totalCents <= 0 || !isEmailValid || busyProvider !== null) return;
+    if (totalCents <= 0 || isOutOfStock || !isEmailValid || !isShippingValid || busyProvider !== null) return;
 
     const alreadySynced =
       (provider === "whop" &&
@@ -736,18 +788,87 @@ export function CheckoutForm(props: {
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-slate-800">
-                Nombre <span className="font-normal text-slate-400">(opcional)</span>
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Tu nombre"
-                className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/15"
-              />
-            </div>
+            {!isPhysical && (
+              <div>
+                <label className="block text-sm font-medium text-slate-800">
+                  Nombre <span className="font-normal text-slate-400">(opcional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Tu nombre"
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/15"
+                />
+              </div>
+            )}
+
+            {isPhysical && (
+              <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Datos de envío
+                  </p>
+                  {props.product.stockQuantity !== null &&
+                    props.product.stockQuantity !== undefined && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          isOutOfStock
+                            ? "bg-red-50 text-red-700"
+                            : "bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        {isOutOfStock
+                          ? "Agotado"
+                          : `En stock: ${props.product.stockQuantity}`}
+                      </span>
+                    )}
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    required
+                    value={shipFullName}
+                    onChange={(e) => setShipFullName(e.target.value)}
+                    placeholder="Nombre completo *"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    value={shipPhone}
+                    onChange={(e) => setShipPhone(e.target.value)}
+                    placeholder="Teléfono / WhatsApp *"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={shipAddress}
+                  onChange={(e) => setShipAddress(e.target.value)}
+                  placeholder="Dirección exacta (calle, zona, casa/apto) *"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    required
+                    value={shipCity}
+                    onChange={(e) => setShipCity(e.target.value)}
+                    placeholder="Ciudad / Departamento *"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={shipNotes}
+                    onChange={(e) => setShipNotes(e.target.value)}
+                    placeholder="Referencia (opcional)"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+            )}
 
             {props.product.pricingModel === "pwyw" && (
               <div>
@@ -847,9 +968,53 @@ export function CheckoutForm(props: {
                 )}
               </span>
               <span className="shrink-0 font-medium tabular-nums text-slate-900">
-                {formatMoney(activeUnitCents, activeCurrency)}
+                {formatMoney(
+                  activeUnitCents * (isPhysical ? quantity : 1),
+                  activeCurrency,
+                )}
               </span>
             </div>
+
+            {isPhysical && (
+              <>
+                <div className="flex items-center justify-between gap-2 text-slate-600">
+                  <span>Cantidad</span>
+                  <div className="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Restar cantidad"
+                      disabled={quantity <= 1}
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                      className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-sm font-bold text-slate-700 transition hover:border-amber-400 hover:bg-amber-50 disabled:opacity-40"
+                    >
+                      −
+                    </button>
+                    <span className="min-w-5 text-center font-semibold tabular-nums text-slate-900">
+                      {quantity}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Sumar cantidad"
+                      disabled={quantity >= maxPhysicalQty}
+                      onClick={() =>
+                        setQuantity((q) => Math.min(maxPhysicalQty, q + 1))
+                      }
+                      className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-sm font-bold text-slate-700 transition hover:border-amber-400 hover:bg-amber-50 disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-slate-600">
+                  <span>Envío</span>
+                  <span className="font-medium tabular-nums text-slate-900">
+                    {activeShippingCents > 0
+                      ? formatMoney(activeShippingCents, activeCurrency)
+                      : "Gratis"}
+                  </span>
+                </div>
+              </>
+            )}
 
             {props.product.allowExtraSeats && (
               <div className="space-y-1">
@@ -940,7 +1105,11 @@ export function CheckoutForm(props: {
               </div>
             )}
 
-            {totalCents === 0 ? (
+            {isOutOfStock ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-center text-xs font-semibold text-red-700">
+                Este producto se encuentra temporalmente agotado.
+              </div>
+            ) : totalCents === 0 ? (
               <button
                 type="button"
                 disabled={busyProvider !== null}

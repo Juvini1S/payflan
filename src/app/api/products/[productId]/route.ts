@@ -23,7 +23,10 @@ const updateProductSchema = z.object({
   basePriceCents: z.number().int().min(0).optional(),
   minPriceCents: z.number().int().min(0).optional(),
   currency: z.string().length(3).optional(),
+  deliveryType: z.enum(["file", "license", "text", "mixed", "physical"]).optional(),
   deliveryContent: z.string().max(10000).optional(),
+  stockQuantity: z.number().int().min(0).nullable().optional(),
+  shippingCents: z.number().int().min(0).optional(),
   licenseEnabled: z.boolean().optional(),
   licensePrefix: z.string().min(1).max(8).optional(),
   licenseFormat: z.enum(["key", "ed25519_pro"]).optional(),
@@ -92,8 +95,17 @@ export async function PATCH(
         ...(body.currency !== undefined
           ? { currency: body.currency.toUpperCase() }
           : {}),
+        ...(body.deliveryType !== undefined
+          ? { deliveryType: body.deliveryType }
+          : {}),
         ...(body.deliveryContent !== undefined
           ? { deliveryContent: body.deliveryContent }
+          : {}),
+        ...(body.stockQuantity !== undefined
+          ? { stockQuantity: body.stockQuantity }
+          : {}),
+        ...(body.shippingCents !== undefined
+          ? { shippingCents: body.shippingCents }
           : {}),
         ...(body.licenseEnabled !== undefined
           ? { licenseEnabled: body.licenseEnabled }

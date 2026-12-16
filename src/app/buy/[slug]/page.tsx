@@ -265,6 +265,8 @@ export default async function BuyProductPage(props: {
             description: product.description,
             coverUrl: product.coverUrl,
             deliveryType: product.deliveryType,
+            stockQuantity: product.stockQuantity,
+            shippingCents: product.shippingCents,
             licenseEnabled: product.licenseEnabled,
             baseSeatLimit: product.baseSeatLimit,
             pricingModel: product.pricingModel as

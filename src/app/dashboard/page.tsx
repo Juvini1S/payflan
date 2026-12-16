@@ -330,6 +330,7 @@ export default async function DashboardPage(props: {
         id: s.id,
         slug: s.slug,
         name: s.name,
+        storeType: s.storeType,
         description: s.description,
         logoUrl: s.logoUrl,
         primaryColor: s.primaryColor,

@@ -11,6 +11,7 @@ import { validateWebhookTargetUrl } from "@/lib/url-safety";
 
 const updateStoreSchema = z.object({
   name: z.string().min(2).max(100).optional(),
+  storeType: z.enum(["digital", "physical", "hybrid"]).optional(),
   slug: z
     .string()
     .min(2)
@@ -229,6 +230,7 @@ export async function PATCH(
       .update(stores)
       .set({
         ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+        ...(body.storeType !== undefined ? { storeType: body.storeType } : {}),
         ...(body.slug !== undefined ? { slug: body.slug.trim().toLowerCase() } : {}),
         ...(body.description !== undefined
           ? { description: body.description.trim() }

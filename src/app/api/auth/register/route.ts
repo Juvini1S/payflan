@@ -12,6 +12,7 @@ const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8).max(128),
   storeName: z.string().min(2).max(100).optional(),
+  storeType: z.enum(["digital", "physical", "hybrid"]).default("digital"),
   defaultCurrency: z.string().length(3).default("GTQ"),
 });
 
@@ -99,6 +100,7 @@ export async function POST(request: Request) {
       ownerId: userId,
       slug,
       name: storeName,
+      storeType: body.storeType,
       description: "",
       defaultCurrency: body.defaultCurrency.toUpperCase(),
       isDefault: isFirstOwner,

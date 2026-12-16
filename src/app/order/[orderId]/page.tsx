@@ -285,6 +285,58 @@ export default async function OrderStatusPage(props: {
           </div>
         )}
 
+        {order.status === "paid" && (order.shippingStatus || order.shippingAddressJson) && (() => {
+          let addr: {
+            fullName?: string;
+            phone?: string;
+            addressLine1?: string;
+            city?: string;
+          } | null = null;
+          if (order.shippingAddressJson) {
+            try {
+              addr = JSON.parse(order.shippingAddressJson);
+            } catch {
+              addr = null;
+            }
+          }
+          const statusLabel =
+            order.shippingStatus === "delivered"
+              ? "Entregado"
+              : order.shippingStatus === "shipped"
+                ? "Enviado · En camino"
+                : "Por empacar";
+          return (
+            <div className="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-bold uppercase tracking-wider text-slate-600">
+                  Seguimiento de envío {(order.quantity ?? 1) > 1 ? `(×${order.quantity})` : ""}
+                </p>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
+                  {statusLabel}
+                </span>
+              </div>
+              {(order.trackingCarrier || order.trackingNumber) && (
+                <p className="mt-2 text-slate-700">
+                  {order.trackingCarrier ? <strong>{order.trackingCarrier}</strong> : "Guía"}
+                  {order.trackingNumber ? (
+                    <>
+                      {" · "}
+                      <span className="font-mono font-bold text-slate-900">
+                        {order.trackingNumber}
+                      </span>
+                    </>
+                  ) : null}
+                </p>
+              )}
+              {addr && (
+                <p className="mt-1.5 text-slate-500">
+                  {[addr.fullName, addr.addressLine1, addr.city].filter(Boolean).join(" · ")}
+                </p>
+              )}
+            </div>
+          );
+        })()}
+
         {order.status === "paid" && product?.githubRepo && (
           <GitHubAccessClaimCard
             orderId={order.id}

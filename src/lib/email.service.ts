@@ -641,3 +641,112 @@ export async function sendPortalOtpEmail(input: {
   );
   return true;
 }
+
+export async function sendOrderShippedEmail(input: {
+  toEmail: string;
+  customerName?: string | null;
+  storeName: string;
+  supportEmail?: string | null;
+  accentColor?: string | null;
+  orderId: string;
+  orderNumber: string;
+  productName: string;
+  quantity: number;
+  trackingCarrier?: string | null;
+  trackingNumber?: string | null;
+}): Promise<void> {
+  const apiKey = await getEnv("RESEND_API_KEY");
+  const configuredProvider = (await getEnv("EMAIL_PROVIDER"))?.trim().toLowerCase();
+  const provider = configuredProvider || (apiKey ? "resend" : "console");
+  const from = (await getEnv("EMAIL_FROM")) || "no-reply@example.com";
+  const appUrl = await getAppUrl();
+  const orderUrl = `${appUrl}/order/${input.orderId}`;
+  const greetingName = resolveGreetingName(input.customerName, input.toEmail);
+  const accent =
+    input.accentColor && /^#[0-9a-fA-F]{6}$/.test(input.accentColor.trim())
+      ? input.accentColor.trim()
+      : "#059669";
+
+  const subject = `¡Tu pedido ${input.orderNumber} va en camino! — ${input.storeName}`;
+  const text = [
+    `Hola${greetingName ? ` ${greetingName}` : ""},`,
+    "",
+    `Tu pedido ${input.orderNumber} (${input.productName} x${input.quantity}) en ${input.storeName} ya fue despachado.`,
+    input.trackingCarrier ? `Paquetería: ${input.trackingCarrier}` : "",
+    input.trackingNumber ? `Número de guía: ${input.trackingNumber}` : "",
+    "",
+    `Ver estado de tu pedido: ${orderUrl}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>${escapeHtml(subject)}</title></head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <div style="background-color:#f4f4f5;padding:32px 16px;text-align:center;">
+    <div style="max-width:560px;width:100%;margin:0 auto;text-align:left;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+        <tr>
+          <td style="padding:24px 28px 18px;border-bottom:1px solid #f4f4f5;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="font-size:17px;font-weight:800;color:#09090b;">${escapeHtml(input.storeName)}</td>
+                <td align="right">
+                  <span style="display:inline-block;background-color:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;">
+                    Pedido enviado
+                  </span>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:26px 28px 28px;color:#0f172a;line-height:1.6;">
+            <h2 style="margin:0 0 8px;font-size:20px;font-weight:800;color:#09090b;">¡Tu pedido va en camino${greetingName ? `, ${escapeHtml(greetingName)}` : ""}!</h2>
+            <p style="color:#475569;margin:0 0 18px;font-size:14px;">
+              Hemos despachado tu orden <strong>${escapeHtml(input.orderNumber)}</strong> de <strong>${escapeHtml(input.productName)}</strong> (×${input.quantity}).
+            </p>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:0 0 20px;font-size:14px;">
+              ${input.trackingCarrier ? `<p style="margin:0 0 6px;"><strong>Paquetería / Envío:</strong> ${escapeHtml(input.trackingCarrier)}</p>` : ""}
+              ${input.trackingNumber ? `<p style="margin:0;"><strong>Número de guía:</strong> <span style="font-family:monospace;font-weight:700;">${escapeHtml(input.trackingNumber)}</span></p>` : `<p style="margin:0;color:#64748b;">El comercio coordinará la entrega a tu dirección registrada.</p>`}
+            </div>
+            <p style="margin:0;">
+              <a href="${escapeHtml(orderUrl)}" style="display:inline-block;background:${escapeHtml(accent)};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 22px;border-radius:10px;">
+                Ver mi pedido &rarr;
+              </a>
+            </p>
+            ${input.supportEmail ? `<p style="font-size:12px;color:#64748b;margin:22px 0 0;">¿Dudas sobre tu envío? Responde a <strong>${escapeHtml(input.supportEmail)}</strong></p>` : ""}
+          </td>
+        </tr>
+      </table>
+      <p style="font-size:11px;color:#94a3b8;margin:18px 0 0;text-align:center;">
+        Enviado por <strong>${escapeHtml(input.storeName)}</strong> · Powered by <strong>PayFlan</strong>
+      </p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  if (provider === "resend" && apiKey) {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.toEmail],
+        subject,
+        html,
+        text,
+        ...(input.supportEmail ? { reply_to: input.supportEmail } : {}),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return;
+  }
+
+  console.log(`[PayFlan Email] Order shipped for ${input.toEmail} | ${input.orderNumber} | ${input.trackingCarrier || ""} ${input.trackingNumber || ""}`);
+}

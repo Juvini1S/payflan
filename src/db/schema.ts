@@ -26,6 +26,7 @@ export const stores = sqliteTable(
       .references(() => users.id, { onDelete: "cascade" }),
     slug: text("slug").notNull().unique(),
     name: text("name").notNull(),
+    storeType: text("store_type").notNull().default("digital"), // digital | physical | hybrid
     description: text("description").notNull().default(""),
     logoUrl: text("logo_url"),
     primaryColor: text("primary_color").notNull().default("#0f766e"),
@@ -127,8 +128,10 @@ export const products = sqliteTable(
     currency: text("currency").notNull().default("GTQ"),
     billingInterval: text("billing_interval"), // month | year | null
     trialDays: integer("trial_days").notNull().default(0),
-    deliveryType: text("delivery_type").notNull().default("mixed"), // file | license | text | mixed
+    deliveryType: text("delivery_type").notNull().default("mixed"), // file | license | text | mixed | physical
     deliveryContent: text("delivery_content").notNull().default(""),
+    stockQuantity: integer("stock_quantity"),
+    shippingCents: integer("shipping_cents").notNull().default(0),
     licenseEnabled: integer("license_enabled", { mode: "boolean" })
       .notNull()
       .default(false),
@@ -289,6 +292,12 @@ export const orders = sqliteTable(
     refundedCents: integer("refunded_cents").notNull().default(0),
     currency: text("currency").notNull(),
     extraSeats: integer("extra_seats").notNull().default(0),
+    quantity: integer("quantity").notNull().default(1),
+    shippingCents: integer("shipping_cents").notNull().default(0),
+    shippingAddressJson: text("shipping_address_json"),
+    shippingStatus: text("shipping_status"), // pending | shipped | delivered
+    trackingCarrier: text("tracking_carrier"),
+    trackingNumber: text("tracking_number"),
     customDataJson: text("custom_data_json").notNull().default("{}"),
     returnUrl: text("return_url"),
     proofFileKey: text("proof_file_key"),

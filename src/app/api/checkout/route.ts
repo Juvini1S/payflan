@@ -29,6 +29,16 @@ const checkoutSchema = z.object({
   couponCode: z.string().max(40).optional(),
   customAmountCents: z.number().int().min(0).optional(),
   extraSeats: z.number().int().min(0).max(1000).default(0),
+  quantity: z.number().int().min(1).max(100).default(1),
+  shippingAddress: z
+    .object({
+      fullName: z.string().trim().min(2).max(120),
+      phone: z.string().trim().min(6).max(40),
+      addressLine1: z.string().trim().min(4).max(240),
+      city: z.string().trim().min(2).max(100),
+      notes: z.string().trim().max(300).optional(),
+    })
+    .optional(),
   currency: z.string().length(3).optional(),
   returnUrl: z.string().optional(),
   customData: z.record(z.string(), z.string()).optional(),
@@ -116,7 +126,34 @@ export async function POST(request: Request) {
         ? requestedCurrency
         : sourceCurrency;
 
-    const rawBasePriceCents = variant?.priceCents ?? product.basePriceCents;
+    const isPhysical = product.deliveryType === "physical";
+    const quantity = isPhysical ? body.quantity : 1;
+
+    if (isPhysical) {
+      if (
+        product.stockQuantity !== null &&
+        product.stockQuantity !== undefined &&
+        product.stockQuantity < quantity
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              product.stockQuantity <= 0
+                ? "Este producto se encuentra agotado."
+                : `Solo quedan ${product.stockQuantity} unidad(es) disponibles.`,
+          },
+          { status: 400 },
+        );
+      }
+      if (!body.shippingAddress) {
+        return NextResponse.json(
+          { error: "Ingresa tu dirección de envío y teléfono para continuar." },
+          { status: 400 },
+        );
+      }
+    }
+
+    const rawBasePriceCents = (variant?.priceCents ?? product.basePriceCents) * quantity;
     const rawExtraSeatPriceCents =
       product.billingInterval !== "year" && effectiveBillingInterval === "year"
         ? product.extraSeatPriceCents * 10
@@ -189,14 +226,27 @@ export async function POST(request: Request) {
     const orderId = crypto.randomUUID();
     const orderNumber = generateOrderNumber();
 
+    const convertedShippingCents =
+      isPhysical && (product.shippingCents ?? 0) > 0
+        ? convertAmountCents(
+            product.shippingCents ?? 0,
+            product.currency,
+            checkoutCurrency,
+            store.defaultCurrency,
+            storeRates,
+          )
+        : 0;
+    const preFeeTotalCents = pricing.totalCents + convertedShippingCents;
+
     // Handle 100% discounted or free products instantly
-    if (pricing.totalCents === 0) {
+    if (preFeeTotalCents === 0) {
       await db.insert(orders).values({
         id: orderId,
         storeId: store.id,
         orderNumber,
         customerEmail: body.customerEmail.trim().toLowerCase(),
-        customerName: body.customerName?.trim() ?? "",
+        customerName:
+          body.customerName?.trim() || body.shippingAddress?.fullName || "",
         productId: product.id,
         variantId: variant?.id ?? null,
         couponId: pricing.couponApplied ? (coupon?.id ?? null) : null,
@@ -210,6 +260,12 @@ export async function POST(request: Request) {
         refundedCents: 0,
         currency: pricing.currency,
         extraSeats: body.extraSeats,
+        quantity,
+        shippingCents: 0,
+        shippingAddressJson: body.shippingAddress
+          ? JSON.stringify(body.shippingAddress)
+          : null,
+        shippingStatus: isPhysical ? "pending" : null,
         customDataJson: JSON.stringify(body.customData ?? {}),
         returnUrl: validatedReturnUrl ?? product.redirectUrl ?? null,
         createdAt: now,
@@ -242,18 +298,19 @@ export async function POST(request: Request) {
             storeRates,
           )
         : 0;
-    const gatewayFeeCents = calculateGatewayFeeCents(pricing.totalCents, {
+    const gatewayFeeCents = calculateGatewayFeeCents(preFeeTotalCents, {
       feePercent: rawFeeConfig.feePercent,
       feeFixedCents: convertedFeeFixedCents,
     });
-    const finalTotalCents = pricing.totalCents + gatewayFeeCents;
+    const finalTotalCents = preFeeTotalCents + gatewayFeeCents;
 
     await db.insert(orders).values({
       id: orderId,
       storeId: store.id,
       orderNumber,
       customerEmail: body.customerEmail.trim().toLowerCase(),
-      customerName: body.customerName?.trim() ?? "",
+      customerName:
+        body.customerName?.trim() || body.shippingAddress?.fullName || "",
       productId: product.id,
       variantId: variant?.id ?? null,
       couponId: pricing.couponApplied ? (coupon?.id ?? null) : null,
@@ -267,6 +324,12 @@ export async function POST(request: Request) {
       refundedCents: 0,
       currency: pricing.currency,
       extraSeats: body.extraSeats,
+      quantity,
+      shippingCents: convertedShippingCents,
+      shippingAddressJson: body.shippingAddress
+        ? JSON.stringify(body.shippingAddress)
+        : null,
+      shippingStatus: isPhysical ? "pending" : null,
       customDataJson: JSON.stringify({
         ...(body.customData ?? {}),
         ...(gatewayFeeCents > 0

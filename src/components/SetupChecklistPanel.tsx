@@ -132,7 +132,7 @@ export function SetupChecklistPanel(props: {
                           <p className="text-sm font-semibold text-slate-900">
                             {step.title}
                             {!step.required && (
-                              <span className="ml-1.5 rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                              <span className="ml-1.5 rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-zinc-700/90 dark:text-zinc-200">
                                 Opcional
                               </span>
                             )}

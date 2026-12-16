@@ -33,6 +33,7 @@ interface StoreItem {
   id: string;
   slug: string;
   name: string;
+  storeType?: string;
   description: string;
   logoUrl: string | null;
   primaryColor: string;
@@ -75,6 +76,9 @@ interface ProductItem {
   description: string;
   coverUrl: string | null;
   deliveryContent: string;
+  deliveryType?: string;
+  stockQuantity?: number | null;
+  shippingCents?: number;
   githubRepo?: string | null;
   pricingModel: string;
   basePriceCents: number;
@@ -107,6 +111,12 @@ interface OrderItem {
   refundedCents: number;
   currency: string;
   proofReference: string | null;
+  quantity?: number;
+  shippingCents?: number;
+  shippingAddressJson?: string | null;
+  shippingStatus?: string | null;
+  trackingCarrier?: string | null;
+  trackingNumber?: string | null;
   customDataJson?: string;
   createdAt: string;
 }
@@ -268,6 +278,21 @@ export function DashboardWorkspace(props: {
 
   // Create Product form
   const [prodName, setProdName] = useState("");
+  const [prodIsPhysical, setProdIsPhysical] = useState(
+    () => activeStore?.storeType === "physical",
+  );
+  const [prodStock, setProdStock] = useState("");
+  const [prodShipping, setProdShipping] = useState("");
+  const [editIsPhysical, setEditIsPhysical] = useState(false);
+  const [editStock, setEditStock] = useState("");
+  const [editShipping, setEditShipping] = useState("");
+  const [storeTypeEdit, setStoreTypeEdit] = useState<
+    "digital" | "physical" | "hybrid"
+  >(() =>
+    activeStore?.storeType === "physical" || activeStore?.storeType === "hybrid"
+      ? activeStore.storeType
+      : "digital",
+  );
   const [prodSlug, setProdSlug] = useState("");
   const [prodCategory, setProdCategory] = useState("Software");
   const [prodDescription, setProdDescription] = useState("");
@@ -561,6 +586,17 @@ export function DashboardWorkspace(props: {
     setEditCoverUrl(p.coverUrl ?? "");
     setEditPrice((p.basePriceCents / 100).toFixed(2));
     setEditDeliveryContent(p.deliveryContent);
+    setEditIsPhysical(p.deliveryType === "physical");
+    setEditStock(
+      p.stockQuantity !== null && p.stockQuantity !== undefined
+        ? String(p.stockQuantity)
+        : "",
+    );
+    setEditShipping(
+      p.shippingCents && p.shippingCents > 0
+        ? (p.shippingCents / 100).toFixed(2)
+        : "",
+    );
     setEditGithubRepo(p.githubRepo ?? "");
     setEditLicensePrefix(p.licensePrefix || "PAY");
     setEditLicenseFormat(
@@ -690,12 +726,22 @@ export function DashboardWorkspace(props: {
         category: prodCategory || "general",
         description: prodDescription,
         coverUrl: prodCoverUrl || undefined,
+        deliveryType: prodIsPhysical ? "physical" : "mixed",
         deliveryContent: prodDeliveryContent,
+        stockQuantity:
+          prodIsPhysical && prodStock.trim() !== ""
+            ? Math.max(0, Math.floor(Number(prodStock)))
+            : null,
+        shippingCents:
+          prodIsPhysical && Number(prodShipping) > 0
+            ? Math.round(Number(prodShipping) * 100)
+            : 0,
         basePriceCents: priceCents,
         currency: prodCurrency,
-        pricingModel: prodModel,
-        billingInterval: prodModel === "subscription" ? "month" : null,
-        licenseEnabled: prodLicense,
+        pricingModel: prodIsPhysical ? "one_time" : prodModel,
+        billingInterval:
+          !prodIsPhysical && prodModel === "subscription" ? "month" : null,
+        licenseEnabled: prodIsPhysical ? false : prodLicense,
         licensePrefix: prodLicensePrefix.trim().toUpperCase() || "PAY",
         licenseFormat: prodLicenseFormat,
         externalProductId: prodExternalId.trim() || null,
@@ -822,7 +868,16 @@ export function DashboardWorkspace(props: {
         description: editDescription,
         coverUrl: editCoverUrl || null,
         basePriceCents: Math.round(Number(editPrice) * 100),
+        deliveryType: editIsPhysical ? "physical" : "mixed",
         deliveryContent: editDeliveryContent,
+        stockQuantity:
+          editIsPhysical && editStock.trim() !== ""
+            ? Math.max(0, Math.floor(Number(editStock)))
+            : null,
+        shippingCents:
+          editIsPhysical && Number(editShipping) > 0
+            ? Math.round(Number(editShipping) * 100)
+            : 0,
         githubRepo: editGithubRepo.trim() || null,
         licensePrefix: editLicensePrefix.trim().toUpperCase() || "PAY",
         licenseFormat: editLicenseFormat,
@@ -1275,6 +1330,7 @@ export function DashboardWorkspace(props: {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: storeNameEdit,
+        storeType: storeTypeEdit,
         slug: storeSlugEdit.trim().toLowerCase(),
         description: storeDescEdit,
         logoUrl: storeLogoEdit || null,
@@ -1845,6 +1901,19 @@ export function DashboardWorkspace(props: {
       createdAt: ord.createdAt,
       productName: prod?.name,
       isRenewal,
+      quantity: ord.quantity ?? 1,
+      shippingCents: ord.shippingCents ?? 0,
+      shippingAddress: (() => {
+        if (!ord.shippingAddressJson) return null;
+        try {
+          return JSON.parse(ord.shippingAddressJson);
+        } catch {
+          return null;
+        }
+      })(),
+      shippingStatus: ord.shippingStatus ?? null,
+      trackingCarrier: ord.trackingCarrier ?? null,
+      trackingNumber: ord.trackingNumber ?? null,
       license: lic
         ? {
             licenseKey: lic.licenseKey,
@@ -1969,7 +2038,11 @@ export function DashboardWorkspace(props: {
                   [
                     ["products", "Productos", props.initialProducts.length],
                     ["customers", "Clientes", props.crmCustomers?.length ?? 0],
-                    ["licenses", "Licencias", props.initialLicenses.length],
+                    ...(activeStore?.storeType !== "physical"
+                      ? ([
+                          ["licenses", "Licencias", props.initialLicenses.length],
+                        ] as const)
+                      : []),
                     ["coupons", "Cupones", props.initialCoupons.length],
                     ["gateways", "Pasarelas", enabledGatewaysCount],
                   ] as const
@@ -2827,6 +2900,50 @@ export function DashboardWorkspace(props: {
                     placeholder="Describe qué incluye tu producto..."
                   />
                 </div>
+                {activeStore?.storeType !== "digital" && (
+                  <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800">
+                      <input
+                        type="checkbox"
+                        checked={prodIsPhysical}
+                        onChange={(e) => setProdIsPhysical(e.target.checked)}
+                        className="accent-emerald-600"
+                      />
+                      Producto físico (solicitar dirección de envío, WhatsApp y controlar stock)
+                    </label>
+                    {prodIsPhysical && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-600">
+                            Stock disponible (vacío = ilimitado)
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={prodStock}
+                            onChange={(e) => setProdStock(e.target.value)}
+                            placeholder="Ej. 25"
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-600">
+                            Costo de envío ({prodCurrency} · 0 = gratis)
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={prodShipping}
+                            onChange={(e) => setProdShipping(e.target.value)}
+                            placeholder="Ej. 35.00"
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="space-y-2">
                   <label className="block text-sm font-medium">
                     Imagen de portada (opcional)
@@ -3254,6 +3371,38 @@ export function DashboardWorkspace(props: {
                         placeholder="Ej. Juvini1S/mi-boilerplate-privado"
                         className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-1.5 font-mono text-xs"
                       />
+                    </div>
+                    <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+                      <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={editIsPhysical}
+                          onChange={(e) => setEditIsPhysical(e.target.checked)}
+                          className="accent-emerald-600"
+                        />
+                        Producto físico (stock y envío)
+                      </label>
+                      {editIsPhysical && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="number"
+                            min="0"
+                            value={editStock}
+                            onChange={(e) => setEditStock(e.target.value)}
+                            placeholder="Stock (vacío = ilimitado)"
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={editShipping}
+                            onChange={(e) => setEditShipping(e.target.value)}
+                            placeholder="Envío (0 = gratis)"
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                        </div>
+                      )}
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       <input
@@ -4441,6 +4590,32 @@ export function DashboardWorkspace(props: {
               </div>
             </div>
             <div>
+              <label className="block text-sm font-medium">Tipo de tienda</label>
+              <div className="mt-1.5 grid gap-2.5 sm:grid-cols-3">
+                {(
+                  [
+                    ["digital", "Digital / Software", "Licencias, archivos y suscripciones"],
+                    ["physical", "Tienda Física", "Stock, envíos y seguimiento de paquetes"],
+                    ["hybrid", "Híbrida", "Productos digitales y físicos"],
+                  ] as const
+                ).map(([id, title, sub]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setStoreTypeEdit(id)}
+                    className={`rounded-xl border px-3.5 py-2.5 text-left transition ${
+                      storeTypeEdit === id
+                        ? "border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500/30"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-slate-900">{title}</p>
+                    <p className="text-[11px] text-slate-500">{sub}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
               <label className="block text-sm font-medium">Descripción de la tienda</label>
               <textarea
                 rows={3}
@@ -5015,6 +5190,7 @@ export function DashboardWorkspace(props: {
           setSelectedDrawerOrderId(null);
           void handleRefundOrder(orderId);
         }}
+        onShippingUpdated={() => router.refresh()}
       />
     </div>
   );

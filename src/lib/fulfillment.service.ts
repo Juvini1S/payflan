@@ -186,6 +186,22 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
   const product = await db.query.products.findFirst({
     where: eq(products.id, order.productId),
   });
+
+  // Decrement physical stock atomically when a physical order is paid
+  if (
+    product?.deliveryType === "physical" &&
+    product.stockQuantity !== null &&
+    product.stockQuantity !== undefined
+  ) {
+    const qty = Math.max(1, order.quantity ?? 1);
+    await db
+      .update(products)
+      .set({
+        stockQuantity: sql`MAX(0, ${products.stockQuantity} - ${qty})`,
+        updatedAt: now,
+      })
+      .where(eq(products.id, product.id));
+  }
   const variant = order.variantId
     ? await db.query.productVariants.findFirst({
         where: eq(productVariants.id, order.variantId),
@@ -510,6 +526,30 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
         { label: "Pasarela", value: order.gatewayProvider },
         { label: "Cliente", value: normalizedEmail },
         { label: "Orden", value: order.orderNumber },
+        ...(() => {
+          if (!order.shippingAddressJson) return [];
+          try {
+            const addr = JSON.parse(order.shippingAddressJson) as {
+              fullName?: string;
+              phone?: string;
+              addressLine1?: string;
+              city?: string;
+              notes?: string;
+            };
+            return [
+              { label: "Cantidad", value: String(order.quantity ?? 1) },
+              {
+                label: "Envío a",
+                value: [addr.fullName, addr.addressLine1, addr.city]
+                  .filter(Boolean)
+                  .join(" · "),
+              },
+              ...(addr.phone ? [{ label: "WhatsApp/Tel", value: addr.phone }] : []),
+            ];
+          } catch {
+            return [];
+          }
+        })(),
         ...(issuedLicense
           ? [
               { label: "Licencia", value: issuedLicense.licenseKey },
