@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { orders, subscriptions } from "@/db/schema";
+import { orders, stores, subscriptions } from "@/db/schema";
 import type { GatewayProviderId } from "@/gateways/types";
 import { fulfillPaidOrder, renewSubscription } from "@/lib/fulfillment.service";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
@@ -57,6 +57,26 @@ export async function POST(
           ),
         });
         if (!scopedOrder) {
+          // If the same merchant shares one gateway account (e.g. Whop/Stripe)
+          // across multiple stores, Whop broadcasts webhooks to every endpoint
+          // registered on that account. Ignore sibling-store events cleanly (200)
+          // instead of triggering false CRITICAL alerts and 404 retry storms.
+          const [anyOrder, currentStore] = await Promise.all([
+            db.query.orders.findFirst({ where: eq(orders.id, targetOrderId) }),
+            db.query.stores.findFirst({ where: eq(stores.id, storeId) }),
+          ]);
+          if (anyOrder && currentStore) {
+            const orderStore = await db.query.stores.findFirst({
+              where: eq(stores.id, anyOrder.storeId),
+            });
+            if (orderStore && orderStore.ownerId === currentStore.ownerId) {
+              return NextResponse.json({
+                received: true,
+                ignored: "sibling_store_same_owner",
+              });
+            }
+          }
+
           void recordSecurityEvent({
             event: "payment_mismatch",
             ip: getClientIp(request),

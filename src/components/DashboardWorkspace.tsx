@@ -220,6 +220,7 @@ export function DashboardWorkspace(props: {
     "gateways",
     "developers",
     "settings",
+    "security",
     "pro",
   ];
   const initialTab = validTabs.includes(props.initialTab as DashboardTab)
