@@ -1617,15 +1617,22 @@ export function DashboardWorkspace(props: {
         sent?: number;
         checked?: number;
         windowDays?: number;
+        items?: Array<{ emailSent?: boolean; telegramSent?: boolean }>;
+        errors?: string[];
         error?: string;
       };
       if (!res.ok) {
         setError(data.error || "No se pudieron procesar los recordatorios.");
         return;
       }
+      if (data.errors && data.errors.length > 0) {
+        setError(data.errors.join(" · "));
+      }
       if ((data.sent ?? 0) > 0) {
+        const emailCount = (data.items ?? []).filter((i) => i.emailSent).length;
+        const tgCount = (data.items ?? []).filter((i) => i.telegramSent).length;
         setFeedback(
-          `Se enviaron ${data.sent} recordatorio(s) de vencimiento (correo + Telegram) de ${data.checked ?? 0} licencia(s) revisadas.`,
+          `Procesados ${data.sent} recordatorio(s) de ${data.checked ?? 0} licencia(s) (Correo: ${emailCount}, Telegram: ${tgCount}).`,
         );
       } else {
         setFeedback(

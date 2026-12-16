@@ -374,7 +374,7 @@ export interface SendLicenseExpiryReminderInput {
 
 export async function sendLicenseExpiryReminderEmail(
   input: SendLicenseExpiryReminderInput,
-): Promise<void> {
+): Promise<{ sent: boolean; provider: string }> {
   const apiKey = await getEnv("RESEND_API_KEY");
   const configuredProvider = (await getEnv("EMAIL_PROVIDER"))?.trim().toLowerCase();
   const provider = configuredProvider || (apiKey ? "resend" : "console");
@@ -433,18 +433,21 @@ export async function sendLicenseExpiryReminderEmail(
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
+      const errBody = await res.text();
       console.error(
         "[Payments Email] Resend expiry reminder error:",
         res.status,
-        await res.text(),
+        errBody,
       );
+      throw new Error(`Resend HTTP ${res.status}: ${errBody.slice(0, 140)}`);
     }
-    return;
+    return { sent: true, provider: "resend" };
   }
 
   console.log(
     `[Payments Email] Expiry reminder for ${input.toEmail} | ${input.productName} | ${input.licenseKey} | expires ${input.expiresAtFormatted}`,
   );
+  return { sent: false, provider };
 }
 
 export async function sendPortalOtpEmail(input: {

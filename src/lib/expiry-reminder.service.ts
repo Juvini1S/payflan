@@ -144,7 +144,7 @@ export async function runLicenseExpiryReminders(options?: {
       let emailSent = false;
       if (customerEmail) {
         try {
-          await sendLicenseExpiryReminderEmail({
+          const emailRes = await sendLicenseExpiryReminderEmail({
             toEmail: customerEmail,
             customerName,
             storeName,
@@ -155,7 +155,12 @@ export async function runLicenseExpiryReminders(options?: {
             daysRemaining: check.daysRemaining,
             renewUrl,
           });
-          emailSent = true;
+          emailSent = emailRes.sent;
+          if (!emailRes.sent) {
+            errors.push(
+              `Email en modo "${emailRes.provider}" (configura RESEND_API_KEY y EMAIL_FROM en .env.docker).`,
+            );
+          }
         } catch (err) {
           errors.push(
             `Email error (${lic.licenseKey}): ${err instanceof Error ? err.message : "unknown"}`,
@@ -196,14 +201,16 @@ export async function runLicenseExpiryReminders(options?: {
         daysRemaining: check.daysRemaining,
       }).catch(() => undefined);
 
-      // Stamp this exact expiresAt so it never sends twice in the same billing period
-      await db
-        .update(productLicenses)
-        .set({
-          expiryReminderSentFor: lic.expiresAt,
-          updatedAt: nowIso,
-        })
-        .where(eq(productLicenses.id, lic.id));
+      // Only stamp this expiresAt when at least one notification channel succeeded
+      if (emailSent || telegramSent) {
+        await db
+          .update(productLicenses)
+          .set({
+            expiryReminderSentFor: lic.expiresAt,
+            updatedAt: nowIso,
+          })
+          .where(eq(productLicenses.id, lic.id));
+      }
 
       items.push({
         licenseId: lic.id,

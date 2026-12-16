@@ -63,6 +63,7 @@ export async function PATCH(
         status: nextStatus,
         seatLimit: nextSeatLimit,
         expiresAt: nextExpiresAt,
+        ...(body.expiresAt !== undefined ? { expiryReminderSentFor: null } : {}),
         updatedAt: now,
       })
       .where(eq(productLicenses.id, existing.id));
