@@ -294,14 +294,18 @@ export function DashboardWorkspace(props: {
       : "digital",
   );
   const [prodSlug, setProdSlug] = useState("");
-  const [prodCategory, setProdCategory] = useState("Software");
+  const [prodCategory, setProdCategory] = useState(() =>
+    activeStore?.storeType === "physical" ? "" : "Software",
+  );
   const [prodDescription, setProdDescription] = useState("");
   const [prodCoverUrl, setProdCoverUrl] = useState("");
   const [prodCoverFile, setProdCoverFile] = useState<File | null>(null);
   const [prodCoverPreview, setProdCoverPreview] = useState("");
   const [uploadingCover, setUploadingCover] = useState(false);
   const [prodDeliveryContent, setProdDeliveryContent] = useState("");
-  const [prodPrice, setProdPrice] = useState("99.00");
+  const [prodPrice, setProdPrice] = useState(() =>
+    activeStore?.storeType === "physical" ? "" : "99.00",
+  );
   const [prodCurrency, setProdCurrency] = useState(
     activeStore?.defaultCurrency ?? "GTQ",
   );
@@ -2841,15 +2845,16 @@ export function DashboardWorkspace(props: {
                         ))}
                       </div>
                     ))}
-                    {props.isLicenseIssuer && (
-                      <button
-                        type="button"
-                        onClick={applyPaymentsProPreset}
-                        className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
-                      >
-                        + PayFlan Pro (Ed25519)
-                      </button>
-                    )}
+                    {props.isLicenseIssuer &&
+                      activeStore?.storeType !== "physical" && (
+                        <button
+                          type="button"
+                          onClick={applyPaymentsProPreset}
+                          className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
+                        >
+                          + PayFlan Pro (Ed25519)
+                        </button>
+                      )}
                   </div>
                 </div>
                 <div>
@@ -2867,7 +2872,11 @@ export function DashboardWorkspace(props: {
                       );
                     }}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
-                    placeholder="Licencia Pro Anual"
+                    placeholder={
+                      activeStore?.storeType === "physical"
+                        ? "Ej. Camiseta Oversize Negra"
+                        : "Licencia Pro Anual"
+                    }
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
@@ -2880,7 +2889,11 @@ export function DashboardWorkspace(props: {
                       value={prodSlug}
                       onChange={(e) => setProdSlug(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-sm"
-                      placeholder="licencia-pro-anual"
+                      placeholder={
+                        activeStore?.storeType === "physical"
+                          ? "camiseta-oversize-negra"
+                          : "licencia-pro-anual"
+                      }
                     />
                   </div>
                   <div>
@@ -2889,7 +2902,11 @@ export function DashboardWorkspace(props: {
                       value={prodCategory}
                       onChange={(e) => setProdCategory(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
-                      placeholder="Software, Licencias, Cursos..."
+                      placeholder={
+                        activeStore?.storeType === "physical"
+                          ? "Ropa, Accesorios, Café, Hogar..."
+                          : "Software, Licencias, Cursos..."
+                      }
                     />
                   </div>
                 </div>
