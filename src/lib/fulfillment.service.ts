@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   coupons,
@@ -151,8 +151,8 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
   }
   if (!customer) throw new Error("Failed to create customer record.");
 
-  // Update order status
-  await db
+  // Atomically claim order fulfillment so concurrent webhook + return redirect never race
+  const claimedRows = await db
     .update(orders)
     .set({
       customerId: customer.id,
@@ -161,7 +161,16 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       paidAt: now,
       updatedAt: now,
     })
-    .where(eq(orders.id, order.id));
+    .where(and(eq(orders.id, order.id), ne(orders.status, "paid")))
+    .returning();
+
+  if (claimedRows.length === 0) {
+    // Another concurrent request already claimed this order — return existing state
+    const existingLicense = await db.query.productLicenses.findFirst({
+      where: eq(productLicenses.orderId, order.id),
+    });
+    return { order, license: existingLicense ?? null, alreadyFulfilled: true };
+  }
 
   // Increment coupon usage
   if (order.couponId) {
@@ -209,35 +218,42 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     licenseExpiresAt = computeSubscriptionGraceExpiry(interval, null);
 
     if (input.gatewaySubscriptionId) {
-      subscriptionId = crypto.randomUUID();
-      await db.insert(subscriptions).values({
-        id: subscriptionId,
-        storeId: order.storeId,
-        customerId: customer.id,
-        productId: order.productId,
-        variantId: order.variantId,
-        orderId: order.id,
-        gatewayProvider: order.gatewayProvider,
-        gatewayMode: order.gatewayMode,
-        gatewaySubscriptionId: input.gatewaySubscriptionId,
-        status: "active",
-        currentPeriodStart: now,
-        currentPeriodEnd,
-        cancelAtPeriodEnd: false,
-        createdAt: now,
-        updatedAt: now,
+      const existingSub = await db.query.subscriptions.findFirst({
+        where: eq(subscriptions.gatewaySubscriptionId, input.gatewaySubscriptionId),
       });
+      if (existingSub) {
+        subscriptionId = existingSub.id;
+      } else {
+        subscriptionId = crypto.randomUUID();
+        await db.insert(subscriptions).values({
+          id: subscriptionId,
+          storeId: order.storeId,
+          customerId: customer.id,
+          productId: order.productId,
+          variantId: order.variantId,
+          orderId: order.id,
+          gatewayProvider: order.gatewayProvider,
+          gatewayMode: order.gatewayMode,
+          gatewaySubscriptionId: input.gatewaySubscriptionId,
+          status: "active",
+          currentPeriodStart: now,
+          currentPeriodEnd,
+          cancelAtPeriodEnd: false,
+          createdAt: now,
+          updatedAt: now,
+        });
 
-      await dispatchStoreWebhooks(order.storeId, "subscription.created", {
-        subscriptionId,
-        gatewaySubscriptionId: input.gatewaySubscriptionId,
-        orderId: order.id,
-        customerEmail: normalizedEmail,
-        productId: order.productId,
-        billingInterval: interval,
-        currentPeriodEnd,
-        expiresAt: licenseExpiresAt,
-      });
+        await dispatchStoreWebhooks(order.storeId, "subscription.created", {
+          subscriptionId,
+          gatewaySubscriptionId: input.gatewaySubscriptionId,
+          orderId: order.id,
+          customerEmail: normalizedEmail,
+          productId: order.productId,
+          billingInterval: interval,
+          currentPeriodEnd,
+          expiresAt: licenseExpiresAt,
+        });
+      }
     }
   }
 

@@ -285,14 +285,16 @@ export default async function OrderStatusPage(props: {
           </div>
         )}
 
-        {order.status === "pending" && product && (
-          <PendingOrderPoller
-            orderId={order.id}
-            hasLicense={product.licenseEnabled}
-            refreshHref={`/order/${order.id}${whopPaymentId ? `?payment=${encodeURIComponent(whopPaymentId)}` : ""}`}
-            retryHref={`/buy/${product.slug}${store ? `?store=${encodeURIComponent(store.slug)}` : ""}`}
-          />
-        )}
+        {(order.status === "pending" ||
+          (order.status === "paid" && product?.licenseEnabled && !license)) &&
+          product && (
+            <PendingOrderPoller
+              orderId={order.id}
+              hasLicense={product.licenseEnabled}
+              refreshHref={`/order/${order.id}${whopPaymentId ? `?payment=${encodeURIComponent(whopPaymentId)}` : ""}`}
+              retryHref={`/buy/${product.slug}${store ? `?store=${encodeURIComponent(store.slug)}` : ""}`}
+            />
+          )}
 
         <div className="mt-6 flex flex-wrap gap-2.5 text-sm">
           {isStoreOwner ? (
