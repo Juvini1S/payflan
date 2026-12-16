@@ -30,6 +30,20 @@ function escapeHtml(input: string): string {
     .replace(/"/g, "&quot;");
 }
 
+function resolveGreetingName(
+  customerName: string | null | undefined,
+  toEmail: string,
+): string {
+  const clean = (customerName || "").trim();
+  if (!clean) return "";
+  const localPart = toEmail.trim().toLowerCase().split("@")[0] || "";
+  // Avoid awkward greetings like "Hola djuvinysanchez" when name was auto-derived from email
+  if (localPart && clean.toLowerCase() === localPart) {
+    return "";
+  }
+  return clean;
+}
+
 export async function sendOrderReceiptEmail(
   input: SendOrderReceiptInput,
 ): Promise<void> {
@@ -42,12 +56,13 @@ export async function sendOrderReceiptEmail(
   const amountLabel = formatMoney(input.totalCents, input.currency);
 
   const isProToken = Boolean(input.licenseKey?.startsWith("PAYLIC1."));
+  const greetingName = resolveGreetingName(input.customerName, input.toEmail);
   const custom = input.emailCustomization ?? {};
   const templateVars = {
     storeName: input.storeName,
     productName: input.productName,
     orderNumber: input.orderNumber,
-    customerName: input.customerName || "cliente",
+    customerName: greetingName || "cliente",
   };
   const accent = custom.accentColor || "#059669";
   const subject = custom.receiptSubject
@@ -79,7 +94,7 @@ export async function sendOrderReceiptEmail(
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:32px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+        <table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;margin:0 auto;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
           <tr>
             <td style="padding:24px 28px 18px;border-bottom:1px solid #f4f4f5;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -107,7 +122,7 @@ export async function sendOrderReceiptEmail(
           </tr>
           <tr>
             <td style="padding:26px 28px 28px;color:#0f172a;line-height:1.6;">
-              <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;color:#09090b;">¡Gracias por tu compra, ${escapeHtml(input.customerName || "cliente")}!</h2>
+              <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;color:#09090b;">¡Gracias por tu compra${greetingName ? `, ${escapeHtml(greetingName)}` : ""}!</h2>
               <p style="color:#64748b;margin:0 0 18px;font-size:13px;">Orden <strong>${escapeHtml(input.orderNumber)}</strong> en <strong>${escapeHtml(input.storeName)}</strong></p>
               ${customIntroHtml}
               <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:18px 0;">
@@ -295,7 +310,7 @@ export async function sendPasswordResetEmail(input: {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:36px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+        <table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;margin:0 auto;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
           <tr>
             <td style="padding:30px 32px;">
               <div style="font-size:19px;font-weight:800;letter-spacing:-0.02em;color:#09090b;margin-bottom:20px;">
@@ -395,9 +410,10 @@ export async function sendLicenseExpiryReminderEmail(
       ? input.storeLogoUrl
       : `${appUrl}/brand/favicon.png`;
 
+  const greetingName = resolveGreetingName(input.customerName, input.toEmail);
   const subject = `Tu licencia de ${input.productName} vence en ${daysText} — ${input.storeName}`;
   const text = [
-    `Hola${input.customerName ? ` ${input.customerName}` : ""},`,
+    `Hola${greetingName ? ` ${greetingName}` : ""},`,
     "",
     `Tu licencia de ${input.productName} en ${input.storeName} vence en ${daysText} (${input.expiresAtFormatted}).`,
     "",
@@ -423,7 +439,7 @@ export async function sendLicenseExpiryReminderEmail(
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:32px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+        <table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;margin:0 auto;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
           <tr>
             <td style="padding:24px 28px 18px;border-bottom:1px solid #f4f4f5;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -455,7 +471,7 @@ export async function sendLicenseExpiryReminderEmail(
                 Tu licencia está próxima a vencer
               </h2>
               <p style="color:#475569;margin:0 0 20px;font-size:14px;">
-                Hola${input.customerName ? ` <strong>${escapeHtml(input.customerName)}</strong>` : ""}, te avisamos con anticipación que tu licencia de <strong>${escapeHtml(input.productName)}</strong> vence el <strong>${escapeHtml(input.expiresAtFormatted)}</strong>.
+                Hola${greetingName ? ` <strong>${escapeHtml(greetingName)}</strong>` : ""}, te avisamos con anticipación que tu licencia de <strong>${escapeHtml(input.productName)}</strong> vence el <strong>${escapeHtml(input.expiresAtFormatted)}</strong>.
               </p>
 
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin:0 0 20px;">

@@ -89,7 +89,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       id: customerId,
       storeId: order.storeId,
       email: normalizedEmail,
-      name: order.customerName || normalizedEmail.split("@")[0],
+      name: order.customerName.trim(),
       metadataJson: "{}",
       createdAt: now,
       updatedAt: now,
