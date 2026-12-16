@@ -1927,7 +1927,10 @@ export function DashboardWorkspace(props: {
 
   const TAB_TITLES: Record<DashboardTab, string> = {
     orders: "Inicio",
-    products: "Productos & Archivos",
+    products:
+      activeStore?.storeType === "physical"
+        ? "Productos e Inventario"
+        : "Productos & Archivos",
     customers: "Clientes",
     licenses: "Licencias",
     coupons: "Cupones",
@@ -3004,10 +3007,20 @@ export function DashboardWorkspace(props: {
                     value={prodDeliveryContent}
                     onChange={(e) => setProdDeliveryContent(e.target.value)}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
-                    placeholder="Instrucciones, enlace a comunidad o pasos de activación..."
+                    placeholder={
+                      prodIsPhysical
+                        ? "Ej. Tiempo estimado de envío, horario de entrega o instrucciones..."
+                        : "Instrucciones, enlace a comunidad o pasos de activación..."
+                    }
                   />
                 </div>
-                <div className="grid grid-cols-3 gap-3">
+                <div
+                  className={`grid gap-3 ${
+                    prodIsPhysical || activeStore?.storeType === "physical"
+                      ? "grid-cols-2"
+                      : "grid-cols-3"
+                  }`}
+                >
                   <div>
                     <label className="block text-sm font-medium">Precio</label>
                     <input
@@ -3035,33 +3048,37 @@ export function DashboardWorkspace(props: {
                       />
                     </div>
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium">Modelo</label>
-                    <div className="mt-1">
-                      <CustomSelect
-                        ariaLabel="Modelo"
-                        value={prodModel}
-                        onChange={(v) =>
-                          setProdModel(v as "one_time" | "subscription" | "pwyw")
-                        }
-                        options={[
-                          { value: "one_time", label: "Pago único" },
-                          { value: "subscription", label: "Suscripción" },
-                          { value: "pwyw", label: "Paga lo que quieras" },
-                        ]}
-                      />
+                  {!prodIsPhysical && activeStore?.storeType !== "physical" && (
+                    <div>
+                      <label className="block text-sm font-medium">Modelo</label>
+                      <div className="mt-1">
+                        <CustomSelect
+                          ariaLabel="Modelo"
+                          value={prodModel}
+                          onChange={(v) =>
+                            setProdModel(v as "one_time" | "subscription" | "pwyw")
+                          }
+                          options={[
+                            { value: "one_time", label: "Pago único" },
+                            { value: "subscription", label: "Suscripción" },
+                            { value: "pwyw", label: "Paga lo que quieras" },
+                          ]}
+                        />
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={prodLicense}
-                    onChange={(e) => setProdLicense(e.target.checked)}
-                  />
-                  Generar llave de licencia automáticamente al pagarse
-                </label>
-                {prodLicense && (
+                {!prodIsPhysical && activeStore?.storeType !== "physical" && (
+                  <>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={prodLicense}
+                        onChange={(e) => setProdLicense(e.target.checked)}
+                      />
+                      Generar llave de licencia automáticamente al pagarse
+                    </label>
+                    {prodLicense && (
                   <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600">
@@ -3200,6 +3217,8 @@ export function DashboardWorkspace(props: {
                       )}
                     </div>
                   </div>
+                    )}
+                  </>
                 )}
                 <button
                   type="submit"
@@ -3361,17 +3380,19 @@ export function DashboardWorkspace(props: {
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                       placeholder="Contenido de entrega post-compra"
                     />
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600">
-                        Repositorio privado GitHub (Pro · opcional)
-                      </label>
-                      <input
-                        value={editGithubRepo}
-                        onChange={(e) => setEditGithubRepo(e.target.value)}
-                        placeholder="Ej. Juvini1S/mi-boilerplate-privado"
-                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-1.5 font-mono text-xs"
-                      />
-                    </div>
+                    {!editIsPhysical && activeStore?.storeType !== "physical" && (
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600">
+                          Repositorio privado GitHub (Pro · opcional)
+                        </label>
+                        <input
+                          value={editGithubRepo}
+                          onChange={(e) => setEditGithubRepo(e.target.value)}
+                          placeholder="Ej. Juvini1S/mi-boilerplate-privado"
+                          className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-1.5 font-mono text-xs"
+                        />
+                      </div>
+                    )}
                     <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
                       <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
                         <input
@@ -3404,48 +3425,50 @@ export function DashboardWorkspace(props: {
                         </div>
                       )}
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      <input
-                        value={editLicensePrefix}
-                        onChange={(e) =>
-                          setEditLicensePrefix(e.target.value.toUpperCase())
-                        }
-                        maxLength={8}
-                        className="rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs uppercase"
-                        placeholder="Prefijo (QM)"
-                      />
-                      <input
-                        value={editLicensePlan}
-                        onChange={(e) => setEditLicensePlan(e.target.value)}
-                        className="rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs"
-                        placeholder="Plan (pro / team)"
-                      />
-                      <input
-                        type="number"
-                        min="1"
-                        value={editSeatLimit}
-                        onChange={(e) => setEditSeatLimit(e.target.value)}
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                        placeholder="Asientos (∞)"
-                      />
-                    </div>
-                    <input
-                      value={editExternalId}
-                      onChange={(e) => setEditExternalId(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs"
-                      placeholder="External Product ID (opcional)"
-                    />
-                    <div className="space-y-2 rounded-xl bg-slate-50 p-3">
-                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                    {!editIsPhysical && activeStore?.storeType !== "physical" && (
+                      <>
+                        <div className="grid grid-cols-3 gap-2">
+                          <input
+                            value={editLicensePrefix}
+                            onChange={(e) =>
+                              setEditLicensePrefix(e.target.value.toUpperCase())
+                            }
+                            maxLength={8}
+                            className="rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs uppercase"
+                            placeholder="Prefijo (QM)"
+                          />
+                          <input
+                            value={editLicensePlan}
+                            onChange={(e) => setEditLicensePlan(e.target.value)}
+                            className="rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs"
+                            placeholder="Plan (pro / team)"
+                          />
+                          <input
+                            type="number"
+                            min="1"
+                            value={editSeatLimit}
+                            onChange={(e) => setEditSeatLimit(e.target.value)}
+                            className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                            placeholder="Asientos (∞)"
+                          />
+                        </div>
                         <input
-                          type="checkbox"
-                          checked={editAllowExtraSeats}
-                          onChange={(e) =>
-                            setEditAllowExtraSeats(e.target.checked)
-                          }
+                          value={editExternalId}
+                          onChange={(e) => setEditExternalId(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs"
+                          placeholder="External Product ID (opcional)"
                         />
-                        Permitir cuentas extra en Checkout (− / +)
-                      </label>
+                        <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+                          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                            <input
+                              type="checkbox"
+                              checked={editAllowExtraSeats}
+                              onChange={(e) =>
+                                setEditAllowExtraSeats(e.target.checked)
+                              }
+                            />
+                            Permitir cuentas extra en Checkout (− / +)
+                          </label>
                       {editAllowExtraSeats && (
                         <div className="grid grid-cols-3 gap-2">
                           <input
@@ -3479,7 +3502,9 @@ export function DashboardWorkspace(props: {
                           />
                         </div>
                       )}
-                    </div>
+                        </div>
+                      </>
+                    )}
                     <button
                       type="submit"
                       className="rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-4 py-2 text-xs font-semibold text-white"
@@ -3489,6 +3514,7 @@ export function DashboardWorkspace(props: {
                   </form>
 
                   {/* Digital Files Upload */}
+                  {!editIsPhysical && activeStore?.storeType !== "physical" && (
                   <div className="space-y-3">
                     <h4 className="text-sm font-bold">
                       Archivos digitales (hasta 50 MB)
@@ -3527,10 +3553,15 @@ export function DashboardWorkspace(props: {
                       ))}
                     </div>
                   </div>
+                  )}
 
                   {/* Variants */}
                   <div className="space-y-3">
-                    <h4 className="text-sm font-bold">Variantes / Planes</h4>
+                    <h4 className="text-sm font-bold">
+                      {editIsPhysical || activeStore?.storeType === "physical"
+                        ? "Variantes (tallas, colores, presentaciones)"
+                        : "Variantes / Planes"}
+                    </h4>
                     <form onSubmit={handleAddVariant} className="space-y-2">
                       <div className="flex gap-2">
                         <input
@@ -4699,24 +4730,26 @@ export function DashboardWorkspace(props: {
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium">
-                API de Licencias externa (opcional)
-              </label>
-              <input
-                type="url"
-                value={storeLicenseApiEdit}
-                onChange={(e) => setStoreLicenseApiEdit(e.target.value)}
-                placeholder={
-                  props.defaultExternalLicenseApiUrl ||
-                  "https://licenses.tudominio.com"
-                }
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-xs"
-              />
-              <p className="mt-1 text-[11px] text-slate-500">
-                Si usas un servidor o Cloudflare Worker propio para validar licencias de tus productos (en lugar del integrado <code className="font-mono">/api/v1/licenses/*</code>), colócalo aquí o define <code className="font-mono">EXTERNAL_LICENSE_API_URL</code> en tu <code className="font-mono">.env</code>.
-              </p>
-            </div>
+            {storeTypeEdit !== "physical" && (
+              <div>
+                <label className="block text-sm font-medium">
+                  API de Licencias externa (opcional)
+                </label>
+                <input
+                  type="url"
+                  value={storeLicenseApiEdit}
+                  onChange={(e) => setStoreLicenseApiEdit(e.target.value)}
+                  placeholder={
+                    props.defaultExternalLicenseApiUrl ||
+                    "https://licenses.tudominio.com"
+                  }
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-xs"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Si usas un servidor o Cloudflare Worker propio para validar licencias de tus productos (en lugar del integrado <code className="font-mono">/api/v1/licenses/*</code>), colócalo aquí o define <code className="font-mono">EXTERNAL_LICENSE_API_URL</code> en tu <code className="font-mono">.env</code>.
+                </p>
+              </div>
+            )}
             <div>
               <label className="block text-sm font-medium">
                 Dominios permitidos para return_url (separados por coma)
