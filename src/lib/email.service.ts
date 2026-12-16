@@ -95,10 +95,9 @@ export async function sendOrderReceiptEmail(
   <title>${escapeHtml(subject)}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:32px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;margin:0 auto;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+  <div style="background-color:#f4f4f5;padding:32px 16px;text-align:center;">
+    <div style="max-width:560px;width:100%;margin:0 auto;text-align:left;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
           <tr>
             <td style="padding:24px 28px 18px;border-bottom:1px solid #f4f4f5;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -173,9 +172,8 @@ export async function sendOrderReceiptEmail(
             </td>
           </tr>
         </table>
-      </td>
-    </tr>
-  </table>
+    </div>
+  </div>
 </body>
 </html>`.trim();
 
@@ -452,10 +450,9 @@ export async function sendLicenseExpiryReminderEmail(
   <title>${escapeHtml(subject)}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:32px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;margin:0 auto;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+  <div style="background-color:#f4f4f5;padding:32px 16px;text-align:center;">
+    <div style="max-width:560px;width:100%;margin:0 auto;text-align:left;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
           <tr>
             <td style="padding:24px 28px 18px;border-bottom:1px solid #f4f4f5;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -539,12 +536,11 @@ export async function sendLicenseExpiryReminderEmail(
             </td>
           </tr>
         </table>
-        <p style="font-size:11px;color:#94a3b8;margin:18px 0 0;text-align:center;">
-          Enviado por <strong>${escapeHtml(input.storeName)}</strong> · Powered by <strong>PayFlan</strong>
-        </p>
-      </td>
-    </tr>
-  </table>
+      <p style="font-size:11px;color:#94a3b8;margin:18px 0 0;text-align:center;">
+        Enviado por <strong>${escapeHtml(input.storeName)}</strong> · Powered by <strong>PayFlan</strong>
+      </p>
+    </div>
+  </div>
 </body>
 </html>`;
 
