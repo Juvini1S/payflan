@@ -148,6 +148,12 @@ export async function runLicenseExpiryReminders(options?: {
             toEmail: customerEmail,
             customerName,
             storeName,
+            storeLogoUrl: store?.logoUrl
+              ? store.logoUrl.startsWith("http")
+                ? store.logoUrl
+                : `${appUrl}${store.logoUrl}`
+              : null,
+            accentColor: store?.primaryColor,
             supportEmail: store?.supportEmail,
             productName,
             licenseKey: lic.licenseKey,

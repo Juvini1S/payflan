@@ -364,6 +364,8 @@ export interface SendLicenseExpiryReminderInput {
   toEmail: string;
   customerName?: string;
   storeName: string;
+  storeLogoUrl?: string | null;
+  accentColor?: string | null;
   supportEmail?: string | null;
   productName: string;
   licenseKey: string;
@@ -384,37 +386,135 @@ export async function sendLicenseExpiryReminderEmail(
   const daysText =
     input.daysRemaining === 1 ? "1 día" : `${input.daysRemaining} días`;
   const isProToken = input.licenseKey.startsWith("PAYLIC1.");
+  const accent =
+    input.accentColor && /^#[0-9a-fA-F]{6}$/.test(input.accentColor.trim())
+      ? input.accentColor.trim()
+      : "#059669";
+  const logoUrl =
+    input.storeLogoUrl && /^https?:\/\//i.test(input.storeLogoUrl)
+      ? input.storeLogoUrl
+      : `${appUrl}/brand/favicon.png`;
 
   const subject = `Tu licencia de ${input.productName} vence en ${daysText} — ${input.storeName}`;
-  const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #0f172a; line-height: 1.6;">
-      <h2 style="margin-bottom: 6px;">Recordatorio de renovación ⏳</h2>
-      <p style="color: #475569; margin-top: 0;">
-        Hola${input.customerName ? ` <strong>${escapeHtml(input.customerName)}</strong>` : ""}, tu licencia de <strong>${escapeHtml(input.productName)}</strong> en <strong>${escapeHtml(input.storeName)}</strong> vence en <strong>${escapeHtml(daysText)}</strong> (${escapeHtml(input.expiresAtFormatted)}).
-      </p>
-      <div style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 12px; padding: 16px; margin: 20px 0;">
-        <p style="margin: 0 0 4px; font-size: 12px; text-transform: uppercase; color: #115e59; font-weight: 700;">Licencia</p>
-        <p style="margin: 0; font-family: monospace; font-size: ${isProToken ? "12px" : "16px"}; font-weight: 700; color: #134e4a; word-break: break-all;">${escapeHtml(input.licenseKey)}</p>
-        <p style="margin: 8px 0 0; font-size: 12px; color: #0f766e;">Fecha de vencimiento: <strong>${escapeHtml(input.expiresAtFormatted)}</strong></p>
-      </div>
-      <p style="color: #475569; font-size: 14px;">
-        Si tienes una suscripción activa con renovación automática, no necesitas hacer nada. Si adquiriste tu licencia mediante pago manual o deseas renovar anticipadamente, puedes hacerlo aquí:
-      </p>
-      <p style="margin: 22px 0;">
-        <a href="${escapeHtml(input.renewUrl)}" style="display: inline-block; background: #0d9488; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 10px; margin-right: 8px;">
-          Renovar licencia
-        </a>
-        <a href="${escapeHtml(portalUrl)}" style="display: inline-block; background: #f1f5f9; color: #0f172a; text-decoration: none; font-weight: 600; padding: 12px 18px; border-radius: 10px;">
-          Portal de Clientes
-        </a>
-      </p>
-      ${
-        input.supportEmail
-          ? `<p style="font-size: 12px; color: #64748b; margin-top: 24px;">¿Necesitas ayuda? Responde a ${escapeHtml(input.supportEmail)}</p>`
-          : ""
-      }
-    </div>
-  `.trim();
+  const text = [
+    `Hola${input.customerName ? ` ${input.customerName}` : ""},`,
+    "",
+    `Tu licencia de ${input.productName} en ${input.storeName} vence en ${daysText} (${input.expiresAtFormatted}).`,
+    "",
+    `Licencia: ${input.licenseKey}`,
+    `Fecha de vencimiento: ${input.expiresAtFormatted}`,
+    "",
+    "Si tienes una suscripción con renovación automática no necesitas hacer nada. Si deseas renovar anticipadamente, entra aquí:",
+    `Renovar licencia: ${input.renewUrl}`,
+    `Portal de Clientes: ${portalUrl}`,
+    input.supportEmail ? `\n¿Necesitas ayuda? Responde a ${input.supportEmail}` : "",
+  ]
+    .filter((line) => line !== undefined)
+    .join("\n");
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="padding:24px 28px 18px;border-bottom:1px solid #f4f4f5;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td>
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td valign="middle" style="padding-right:10px;">
+                          <img src="${escapeHtml(logoUrl)}" alt="" width="28" height="28" style="display:block;border:0;border-radius:7px;object-fit:cover;" />
+                        </td>
+                        <td valign="middle" style="font-size:17px;font-weight:800;letter-spacing:-0.02em;color:#09090b;">
+                          ${escapeHtml(input.storeName)}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td align="right">
+                    <span style="display:inline-block;background-color:#fffbeb;color:#b45309;border:1px solid #fde68a;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;">
+                      Vence en ${escapeHtml(daysText)}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:26px 28px 28px;color:#0f172a;line-height:1.6;">
+              <h2 style="margin:0 0 8px;font-size:20px;font-weight:800;letter-spacing:-0.02em;color:#09090b;">
+                Tu licencia está próxima a vencer
+              </h2>
+              <p style="color:#475569;margin:0 0 20px;font-size:14px;">
+                Hola${input.customerName ? ` <strong>${escapeHtml(input.customerName)}</strong>` : ""}, te avisamos con anticipación que tu licencia de <strong>${escapeHtml(input.productName)}</strong> vence el <strong>${escapeHtml(input.expiresAtFormatted)}</strong>.
+              </p>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin:0 0 20px;">
+                <tr>
+                  <td style="padding:16px 18px;">
+                    <p style="margin:0 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;font-weight:700;">
+                      Producto
+                    </p>
+                    <p style="margin:0 0 14px;font-size:15px;font-weight:700;color:#0f172a;">
+                      ${escapeHtml(input.productName)}
+                    </p>
+                    <p style="margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;font-weight:700;">
+                      Llave de licencia
+                    </p>
+                    <div style="background-color:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:${isProToken ? "11px" : "15px"};font-weight:700;color:#0f172a;word-break:break-all;">
+                      ${escapeHtml(input.licenseKey)}
+                    </div>
+                    <p style="margin:12px 0 0;font-size:12px;color:#475569;">
+                      Vence el <strong style="color:#b45309;">${escapeHtml(input.expiresAtFormatted)}</strong> (${escapeHtml(daysText)} restantes)
+                    </p>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="color:#64748b;font-size:13px;margin:0 0 22px;">
+                Si tienes una suscripción con renovación automática, no necesitas hacer nada. Si pagaste de forma manual o deseas renovar antes de la fecha, puedes hacerlo en un clic:
+              </p>
+
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="padding-right:10px;padding-bottom:8px;">
+                    <a href="${escapeHtml(input.renewUrl)}" style="display:inline-block;background-color:${escapeHtml(accent)};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 22px;border-radius:10px;">
+                      Renovar licencia &rarr;
+                    </a>
+                  </td>
+                  <td style="padding-bottom:8px;">
+                    <a href="${escapeHtml(portalUrl)}" style="display:inline-block;background-color:#f1f5f9;color:#0f172a;border:1px solid #e2e8f0;text-decoration:none;font-weight:600;font-size:14px;padding:11px 18px;border-radius:10px;">
+                      Portal de Clientes
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              ${
+                input.supportEmail
+                  ? `<p style="font-size:12px;color:#64748b;margin:24px 0 0;border-top:1px solid #f1f5f9;padding-top:16px;">¿Necesitas ayuda con tu renovación? Responde a <strong>${escapeHtml(input.supportEmail)}</strong></p>`
+                  : ""
+              }
+            </td>
+          </tr>
+        </table>
+        <p style="font-size:11px;color:#94a3b8;margin:18px 0 0;text-align:center;">
+          Enviado por <strong>${escapeHtml(input.storeName)}</strong> · Powered by <strong>PayFlan</strong>
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 
   if (provider === "resend" && apiKey) {
     const res = await fetch("https://api.resend.com/emails", {
@@ -428,6 +528,7 @@ export async function sendLicenseExpiryReminderEmail(
         to: [input.toEmail],
         subject,
         html,
+        text,
         ...(input.supportEmail ? { reply_to: input.supportEmail } : {}),
       }),
       signal: AbortSignal.timeout(10_000),
