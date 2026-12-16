@@ -115,6 +115,7 @@ export interface GatewayCaptureInput {
 export interface GatewayCaptureResult {
   paid: boolean;
   gatewayPaymentId?: string;
+  gatewaySubscriptionId?: string;
   raw?: unknown;
 }
 

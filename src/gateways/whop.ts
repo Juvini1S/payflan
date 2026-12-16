@@ -332,6 +332,8 @@ export const whopGateway: PaymentGatewayAdapter = {
       id: string;
       status?: string;
       substatus?: string;
+      membership_id?: string | null;
+      membership?: { id?: string | null } | null;
       metadata?: Record<string, string>;
     }>(
       ctx.mode,
@@ -351,9 +353,15 @@ export const whopGateway: PaymentGatewayAdapter = {
       payment.status === "succeeded" ||
       payment.substatus === "succeeded";
 
+    const gatewaySubscriptionId =
+      (typeof payment.membership_id === "string" && payment.membership_id) ||
+      (typeof payment.membership?.id === "string" && payment.membership.id) ||
+      undefined;
+
     return {
       paid,
       gatewayPaymentId: payment.id,
+      gatewaySubscriptionId,
       raw: payment,
     };
   },

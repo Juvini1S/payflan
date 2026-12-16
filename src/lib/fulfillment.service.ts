@@ -70,6 +70,57 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     const existingLicense = await db.query.productLicenses.findFirst({
       where: eq(productLicenses.orderId, order.id),
     });
+    // Backfill subscription row if initial fulfillment happened before gatewaySubscriptionId arrived
+    if (input.gatewaySubscriptionId && order.customerId) {
+      const existingSub = await db.query.subscriptions.findFirst({
+        where: eq(subscriptions.gatewaySubscriptionId, input.gatewaySubscriptionId),
+      });
+      if (!existingSub) {
+        const [prod, vari] = await Promise.all([
+          db.query.products.findFirst({ where: eq(products.id, order.productId) }),
+          order.variantId
+            ? db.query.productVariants.findFirst({ where: eq(productVariants.id, order.variantId) })
+            : Promise.resolve(null),
+        ]);
+        const resolvedInt = (vari ? vari.billingInterval : prod?.billingInterval) as
+          | "month"
+          | "year"
+          | null;
+        if (prod?.pricingModel === "subscription" && resolvedInt) {
+          const backfillNow = new Date().toISOString();
+          const periodEnd = new Date();
+          if (resolvedInt === "year") {
+            periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+          } else {
+            periodEnd.setMonth(periodEnd.getMonth() + 1);
+          }
+          const subId = crypto.randomUUID();
+          await db.insert(subscriptions).values({
+            id: subId,
+            storeId: order.storeId,
+            customerId: order.customerId,
+            productId: order.productId,
+            variantId: order.variantId,
+            orderId: order.id,
+            gatewayProvider: order.gatewayProvider,
+            gatewayMode: order.gatewayMode,
+            gatewaySubscriptionId: input.gatewaySubscriptionId,
+            status: "active",
+            currentPeriodStart: order.paidAt || backfillNow,
+            currentPeriodEnd: periodEnd.toISOString(),
+            cancelAtPeriodEnd: false,
+            createdAt: backfillNow,
+            updatedAt: backfillNow,
+          });
+          if (existingLicense && !existingLicense.subscriptionId) {
+            await db
+              .update(productLicenses)
+              .set({ subscriptionId: subId, updatedAt: backfillNow })
+              .where(eq(productLicenses.id, existingLicense.id));
+          }
+        }
+      }
+    }
     return { order, license: existingLicense ?? null, alreadyFulfilled: true };
   }
 

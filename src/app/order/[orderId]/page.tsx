@@ -101,6 +101,7 @@ export default async function OrderStatusPage(props: {
           await fulfillPaidOrder({
             orderId: order.id,
             gatewayPaymentId: verified.gatewayPaymentId,
+            gatewaySubscriptionId: verified.gatewaySubscriptionId,
           });
           const refreshed = await db.query.orders.findFirst({
             where: eq(orders.id, order.id),
