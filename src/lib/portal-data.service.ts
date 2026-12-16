@@ -96,45 +96,80 @@ export async function loadCustomerPortalData(input: {
   customerId: string;
   storeId: string;
   email: string;
+  /** When set (e.g. custom single-store domain), restrict results to this store only. */
+  scopeToStoreId?: string | null;
 }): Promise<PortalDashboardData> {
   const db = await getDb();
   const normalizedEmail = input.email.trim().toLowerCase();
+  const scopedStoreId = input.scopeToStoreId?.trim() || null;
 
-  const [storeRow, customerRow, matchedOrders, matchedLicenses, matchedSubs] =
+  // Find all customer records for this verified email (across all stores on shared hub, or scoped on custom domain)
+  const matchingCustomerRows = await db.query.customers.findMany({
+    where: scopedStoreId
+      ? and(
+          eq(customers.email, normalizedEmail),
+          eq(customers.storeId, scopedStoreId),
+        )
+      : eq(customers.email, normalizedEmail),
+  });
+  const customerIds = Array.from(
+    new Set([
+      ...matchingCustomerRows.map((c) => c.id),
+      ...(input.customerId && !input.customerId.startsWith("email:")
+        ? [input.customerId]
+        : []),
+    ]),
+  );
+
+  const [storeRow, matchedOrders, matchedLicenses, matchedSubs] =
     await Promise.all([
-      db.query.stores.findFirst({ where: eq(stores.id, input.storeId) }),
-      db.query.customers.findFirst({
-        where: and(
-          eq(customers.id, input.customerId),
-          eq(customers.storeId, input.storeId),
-        ),
+      db.query.stores.findFirst({
+        where: eq(stores.id, scopedStoreId || input.storeId),
       }),
       db.query.orders.findMany({
-        where: and(
-          eq(orders.customerEmail, normalizedEmail),
-          eq(orders.storeId, input.storeId),
-          inArray(orders.status, [...VERIFIED_PORTAL_STATUSES]),
-        ),
+        where: scopedStoreId
+          ? and(
+              eq(orders.customerEmail, normalizedEmail),
+              eq(orders.storeId, scopedStoreId),
+              inArray(orders.status, [...VERIFIED_PORTAL_STATUSES]),
+            )
+          : and(
+              eq(orders.customerEmail, normalizedEmail),
+              inArray(orders.status, [...VERIFIED_PORTAL_STATUSES]),
+            ),
         orderBy: [desc(orders.createdAt)],
-        limit: 40,
+        limit: 80,
       }),
-      db.query.productLicenses.findMany({
-        where: and(
-          eq(productLicenses.customerId, input.customerId),
-          eq(productLicenses.storeId, input.storeId),
-        ),
-        orderBy: [desc(productLicenses.createdAt)],
-        limit: 40,
-      }),
-      db.query.subscriptions.findMany({
-        where: and(
-          eq(subscriptions.customerId, input.customerId),
-          eq(subscriptions.storeId, input.storeId),
-        ),
-        orderBy: [desc(subscriptions.createdAt)],
-        limit: 40,
-      }),
+      customerIds.length > 0
+        ? db.query.productLicenses.findMany({
+            where: scopedStoreId
+              ? and(
+                  inArray(productLicenses.customerId, customerIds),
+                  eq(productLicenses.storeId, scopedStoreId),
+                )
+              : inArray(productLicenses.customerId, customerIds),
+            orderBy: [desc(productLicenses.createdAt)],
+            limit: 80,
+          })
+        : Promise.resolve([]),
+      customerIds.length > 0
+        ? db.query.subscriptions.findMany({
+            where: scopedStoreId
+              ? and(
+                  inArray(subscriptions.customerId, customerIds),
+                  eq(subscriptions.storeId, scopedStoreId),
+                )
+              : inArray(subscriptions.customerId, customerIds),
+            orderBy: [desc(subscriptions.createdAt)],
+            limit: 80,
+          })
+        : Promise.resolve([]),
     ]);
+
+  const customerRow =
+    matchingCustomerRows.find((c) => c.id === input.customerId) ??
+    matchingCustomerRows[0] ??
+    null;
 
   const productIds = Array.from(
     new Set([

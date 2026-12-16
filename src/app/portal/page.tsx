@@ -67,6 +67,7 @@ export default async function CustomerPortalPage(props: {
           customerId: session.customerId,
           storeId: session.storeId,
           email: session.email,
+          scopeToStoreId: customStoreBranding?.id ?? null,
         });
       }
     } catch {

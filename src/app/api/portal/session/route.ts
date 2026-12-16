@@ -12,6 +12,7 @@ import {
   loadCustomerPortalData,
   VERIFIED_PORTAL_STATUSES,
 } from "@/lib/portal-data.service";
+import { resolveCustomDomainStore } from "@/lib/store-resolver";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -71,10 +72,15 @@ export async function POST(request: Request) {
     });
     await clearPortalOtpCookie();
 
+    const customStore = await resolveCustomDomainStore(
+      request.headers.get("host"),
+    ).catch(() => null);
+
     const data = await loadCustomerPortalData({
       customerId,
       storeId: order.storeId,
       email,
+      scopeToStoreId: customStore?.id ?? null,
     });
 
     return NextResponse.json({ ok: true, portal: data });

@@ -9,6 +9,7 @@ import {
 import { sha256Hex, timingSafeEqualHex } from "@/lib/crypto";
 import { requireEnv } from "@/lib/env";
 import { loadCustomerPortalData } from "@/lib/portal-data.service";
+import { resolveCustomDomainStore } from "@/lib/store-resolver";
 
 const verifySchema = z.object({
   email: z.string().email(),
@@ -70,10 +71,15 @@ export async function POST(request: Request) {
       email: challenge.email,
     });
 
+    const customStore = await resolveCustomDomainStore(
+      request.headers.get("host"),
+    ).catch(() => null);
+
     const data = await loadCustomerPortalData({
       customerId: challenge.customerId,
       storeId: challenge.storeId,
       email: challenge.email,
+      scopeToStoreId: customStore?.id ?? null,
     });
 
     return NextResponse.json({ ok: true, portal: data });

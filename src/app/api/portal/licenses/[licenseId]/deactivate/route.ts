@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
-import { licenseActivations, productLicenses } from "@/db/schema";
+import { customers, licenseActivations, productLicenses } from "@/db/schema";
 import { getCustomerSession } from "@/lib/auth";
 import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
 
@@ -21,11 +21,17 @@ export async function POST(
     const { licenseId } = await context.params;
     const db = await getDb();
 
+    const customerRows = await db.query.customers.findMany({
+      where: eq(customers.email, session.email.trim().toLowerCase()),
+    });
+    const allowedCustomerIds = Array.from(
+      new Set([...customerRows.map((c) => c.id), session.customerId]),
+    );
+
     const license = await db.query.productLicenses.findFirst({
       where: and(
         eq(productLicenses.id, licenseId),
-        eq(productLicenses.customerId, session.customerId),
-        eq(productLicenses.storeId, session.storeId),
+        inArray(productLicenses.customerId, allowedCustomerIds),
       ),
     });
 
