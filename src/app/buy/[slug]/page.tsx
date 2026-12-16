@@ -3,7 +3,13 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { gatewayConfigs, products, productVariants, stores } from "@/db/schema";
+import {
+  gatewayConfigs,
+  productLicenses,
+  products,
+  productVariants,
+  stores,
+} from "@/db/schema";
 import { decryptWithSecret } from "@/lib/crypto";
 import { parseCurrencyRates } from "@/lib/currency";
 import { getEnv } from "@/lib/env";
@@ -51,6 +57,7 @@ export default async function BuyProductPage(props: {
     billing?: string;
     currency?: string;
     seats?: string;
+    renew?: string;
   }>;
 }) {
   const { slug } = await props.params;
@@ -171,14 +178,42 @@ export default async function BuyProductPage(props: {
       )?.id;
     }
   }
+  const renewKeyParam = search.renew?.trim();
+  const matchedRenewLicense =
+    renewKeyParam && product.licenseEnabled
+      ? await db.query.productLicenses.findFirst({
+          where: and(
+            eq(productLicenses.storeId, store.id),
+            eq(productLicenses.productId, product.id),
+            eq(productLicenses.licenseKey, renewKeyParam),
+          ),
+        })
+      : undefined;
+  const activeRenewLicense =
+    matchedRenewLicense && matchedRenewLicense.status !== "revoked"
+      ? {
+          id: matchedRenewLicense.id,
+          licenseKey: matchedRenewLicense.licenseKey,
+          expiresAt: matchedRenewLicense.expiresAt,
+          seatLimit: matchedRenewLicense.seatLimit,
+        }
+      : undefined;
+
   const requestedSeats = Number(search.seats);
+  const renewSeatsFallback =
+    !Number.isFinite(requestedSeats) &&
+    activeRenewLicense?.seatLimit &&
+    product.baseSeatLimit !== null &&
+    activeRenewLicense.seatLimit > product.baseSeatLimit
+      ? activeRenewLicense.seatLimit
+      : requestedSeats;
   const initialExtraSeats =
     product.allowExtraSeats &&
-    Number.isFinite(requestedSeats) &&
-    requestedSeats > (product.baseSeatLimit ?? 0)
+    Number.isFinite(renewSeatsFallback) &&
+    renewSeatsFallback > (product.baseSeatLimit ?? 0)
       ? Math.min(
           product.maxExtraSeats ?? 100,
-          Math.floor(requestedSeats - (product.baseSeatLimit ?? 0)),
+          Math.floor(renewSeatsFallback - (product.baseSeatLimit ?? 0)),
         )
       : 0;
 
@@ -274,6 +309,7 @@ export default async function BuyProductPage(props: {
           preselectedVariantId={matchedVariantId || variants[0]?.id || ""}
           initialCurrency={search.currency?.trim().toUpperCase()}
           initialExtraSeats={initialExtraSeats}
+          renewLicense={activeRenewLicense}
         />
         <div className="mt-10 flex justify-center">
           <PoweredByBadge />

@@ -113,7 +113,7 @@ export default async function OrderStatusPage(props: {
     }
   }
 
-  const [auth, store, product, license, files, canWhiteLabel] = await Promise.all([
+  const [auth, store, product, directLicense, files, canWhiteLabel] = await Promise.all([
     requireSession(),
     db.query.stores.findFirst({ where: eq(stores.id, order.storeId) }),
     db.query.products.findFirst({ where: eq(products.id, order.productId) }),
@@ -125,6 +125,22 @@ export default async function OrderStatusPage(props: {
     }),
     hasPlatformProFeature("white_label").catch(() => false),
   ]);
+
+  let license = directLicense;
+  if (!license && order.customDataJson) {
+    try {
+      const meta = JSON.parse(order.customDataJson) as {
+        renew_license_id?: string;
+      };
+      if (meta.renew_license_id) {
+        license = await db.query.productLicenses.findFirst({
+          where: eq(productLicenses.id, meta.renew_license_id),
+        });
+      }
+    } catch {
+      // Ignore invalid JSON
+    }
+  }
 
   const isStoreOwner = Boolean(auth && store && store.ownerId === auth.user.id);
   const hidePoweredBy = Boolean(canWhiteLabel && store?.whiteLabelEnabled);

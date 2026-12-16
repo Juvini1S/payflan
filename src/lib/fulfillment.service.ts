@@ -190,98 +190,174 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     }
   }
 
-  // Generate product license key if enabled
+  // Generate or renew product license key if enabled
   let issuedLicense: typeof productLicenses.$inferSelect | null = null;
+  let renewedExistingLicense = false;
   if (product?.licenseEnabled) {
     const baseLimit = variant?.seatLimit ?? product.baseSeatLimit ?? null;
     const seatLimit =
       baseLimit === null ? null : baseLimit + Math.max(0, order.extraSeats);
-    const licenseId = crypto.randomUUID();
-    const prefix =
-      (product.licensePrefix || "PAY")
-        .trim()
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, "")
-        .slice(0, 8) || "PAY";
 
-    let licenseKey = generateLicenseKey(prefix, product.licensePlan);
-
-    // Optional vendor autopilot: sign an Ed25519 PayFlan Pro token (`PAYLIC1...`)
-    if (product.licenseFormat === "ed25519_pro") {
-      const issuerPrivateKey = await getEnv("LICENSE_ISSUER_PRIVATE_KEY");
-      if (issuerPrivateKey) {
-        const proKeyId = generateLicenseKey("PROFLAN");
-        licenseKey = await signPlatformLicense(
-          {
-            key: proKeyId,
-            plan: "pro",
-            email: normalizedEmail,
-            features: [...PLATFORM_PRO_FEATURES],
-            maxStores: seatLimit,
-            issuedAt: now,
-            expiresAt: licenseExpiresAt,
-          },
-          issuerPrivateKey,
-        );
-        await recordIssuedProLicense({
-          licenseKey: proKeyId,
-          holderEmail: normalizedEmail,
-          holderName: order.customerName || "",
-          note: `Venta automática (${order.orderNumber})`,
-          source: "checkout",
-          orderId: order.id,
-          storeId: order.storeId,
-          token: licenseKey,
-          maxStores: seatLimit,
-          features: [...PLATFORM_PRO_FEATURES],
-          expiresAt: licenseExpiresAt,
-          issuedAt: now,
-        }).catch((err) =>
-          console.error("[Fulfillment] Failed to record issued Pro ledger:", err),
-        );
-      }
+    let parsedOrderMeta: Record<string, unknown> = {};
+    try {
+      parsedOrderMeta = JSON.parse(order.customDataJson || "{}") as Record<
+        string,
+        unknown
+      >;
+    } catch {
+      parsedOrderMeta = {};
     }
+    const renewLicenseId =
+      typeof parsedOrderMeta.renew_license_id === "string"
+        ? parsedOrderMeta.renew_license_id.trim()
+        : "";
 
-    const licenseKeyHash = await sha256Hex(licenseKey);
+    const existingToRenew = renewLicenseId
+      ? await db.query.productLicenses.findFirst({
+          where: and(
+            eq(productLicenses.id, renewLicenseId),
+            eq(productLicenses.storeId, order.storeId),
+            eq(productLicenses.productId, order.productId),
+          ),
+        })
+      : undefined;
 
-    await db.insert(productLicenses).values({
-      id: licenseId,
-      storeId: order.storeId,
-      productId: order.productId,
-      variantId: order.variantId,
-      orderId: order.id,
-      subscriptionId,
-      customerId: customer.id,
-      licenseKey,
-      licenseKeyHash,
-      status: "active",
-      seatLimit,
-      expiresAt: licenseExpiresAt,
-      createdAt: now,
-      updatedAt: now,
-    });
+    if (existingToRenew && existingToRenew.status !== "revoked") {
+      // Extend the existing license in-place — keep the exact same key!
+      const extendedExpiresAt =
+        effectivePricingModel === "subscription"
+          ? computeSubscriptionGraceExpiry(
+              resolvedInterval ?? "month",
+              existingToRenew.expiresAt,
+            )
+          : null;
+      const nextSeatLimit = seatLimit ?? existingToRenew.seatLimit;
 
-    issuedLicense =
-      (await db.query.productLicenses.findFirst({
-        where: eq(productLicenses.id, licenseId),
-      })) ?? null;
+      await db
+        .update(productLicenses)
+        .set({
+          status: "active",
+          expiresAt: extendedExpiresAt,
+          expiryReminderSentFor: null,
+          seatLimit: nextSeatLimit,
+          variantId: order.variantId ?? existingToRenew.variantId,
+          subscriptionId: subscriptionId ?? existingToRenew.subscriptionId,
+          updatedAt: now,
+        })
+        .where(eq(productLicenses.id, existingToRenew.id));
 
-    await dispatchStoreWebhooks(order.storeId, "license.created", {
-      licenseId,
-      licenseKey,
-      licenseKeyHash,
-      licensePrefix: prefix,
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      productId: order.productId,
-      externalProductId: product.externalProductId ?? null,
-      licensePlan: product.licensePlan ?? null,
-      seatLimit,
-      expiresAt: licenseExpiresAt,
-      customerEmail: normalizedEmail,
-      customerName: customer.name,
-    });
+      licenseExpiresAt = extendedExpiresAt;
+      renewedExistingLicense = true;
+      issuedLicense =
+        (await db.query.productLicenses.findFirst({
+          where: eq(productLicenses.id, existingToRenew.id),
+        })) ?? null;
+
+      await dispatchStoreWebhooks(order.storeId, "license.updated", {
+        licenseId: existingToRenew.id,
+        licenseKey: existingToRenew.licenseKey,
+        licenseKeyHash: existingToRenew.licenseKeyHash,
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        productId: order.productId,
+        externalProductId: product.externalProductId ?? null,
+        licensePlan: product.licensePlan ?? null,
+        status: "active",
+        seatLimit: nextSeatLimit,
+        expiresAt: extendedExpiresAt,
+        renewed: true,
+        customerEmail: normalizedEmail,
+        customerName: customer.name,
+      });
+    } else {
+      const licenseId = crypto.randomUUID();
+      const prefix =
+        (product.licensePrefix || "PAY")
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "")
+          .slice(0, 8) || "PAY";
+
+      let licenseKey = generateLicenseKey(prefix, product.licensePlan);
+
+      // Optional vendor autopilot: sign an Ed25519 PayFlan Pro token (`PAYLIC1...`)
+      if (product.licenseFormat === "ed25519_pro") {
+        const issuerPrivateKey = await getEnv("LICENSE_ISSUER_PRIVATE_KEY");
+        if (issuerPrivateKey) {
+          const proKeyId = generateLicenseKey("PROFLAN");
+          licenseKey = await signPlatformLicense(
+            {
+              key: proKeyId,
+              plan: "pro",
+              email: normalizedEmail,
+              features: [...PLATFORM_PRO_FEATURES],
+              maxStores: seatLimit,
+              issuedAt: now,
+              expiresAt: licenseExpiresAt,
+            },
+            issuerPrivateKey,
+          );
+          await recordIssuedProLicense({
+            licenseKey: proKeyId,
+            holderEmail: normalizedEmail,
+            holderName: order.customerName || "",
+            note: `Venta automática (${order.orderNumber})`,
+            source: "checkout",
+            orderId: order.id,
+            storeId: order.storeId,
+            token: licenseKey,
+            maxStores: seatLimit,
+            features: [...PLATFORM_PRO_FEATURES],
+            expiresAt: licenseExpiresAt,
+            issuedAt: now,
+          }).catch((err) =>
+            console.error("[Fulfillment] Failed to record issued Pro ledger:", err),
+          );
+        }
+      }
+
+      const licenseKeyHash = await sha256Hex(licenseKey);
+
+      await db.insert(productLicenses).values({
+        id: licenseId,
+        storeId: order.storeId,
+        productId: order.productId,
+        variantId: order.variantId,
+        orderId: order.id,
+        subscriptionId,
+        customerId: customer.id,
+        licenseKey,
+        licenseKeyHash,
+        status: "active",
+        seatLimit,
+        expiresAt: licenseExpiresAt,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      issuedLicense =
+        (await db.query.productLicenses.findFirst({
+          where: eq(productLicenses.id, licenseId),
+        })) ?? null;
+
+      await dispatchStoreWebhooks(order.storeId, "license.created", {
+        licenseId,
+        licenseKey,
+        licenseKeyHash,
+        licensePrefix: prefix,
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        productId: order.productId,
+        externalProductId: product.externalProductId ?? null,
+        licensePlan: product.licensePlan ?? null,
+        seatLimit,
+        expiresAt: licenseExpiresAt,
+        customerEmail: normalizedEmail,
+        customerName: customer.name,
+      });
+    }
   }
+  void renewedExistingLicense;
 
   const updatedOrder = await db.query.orders.findFirst({
     where: eq(orders.id, order.id),

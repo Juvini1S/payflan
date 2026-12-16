@@ -133,8 +133,16 @@ export async function runLicenseExpiryReminders(options?: {
       const customerName = customer?.name || order?.customerName || "";
       const storeName = store?.name || "PayFlan";
       const productName = product?.name || "Licencia";
+      const renewParams = new URLSearchParams();
+      if (store && !store.isDefault) {
+        renewParams.set("store", store.slug);
+      }
+      renewParams.set("renew", lic.licenseKey);
+      if (customerEmail) {
+        renewParams.set("email", customerEmail);
+      }
       const renewUrl = product
-        ? `${appUrl}/buy/${product.slug}${store && !store.isDefault ? `?store=${encodeURIComponent(store.slug)}` : ""}`
+        ? `${appUrl}/buy/${product.slug}?${renewParams.toString()}`
         : `${appUrl}/portal`;
       const expiryFormatted = new Date(lic.expiresAt).toLocaleDateString(
         "es-GT",

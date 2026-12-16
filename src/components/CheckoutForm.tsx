@@ -81,6 +81,12 @@ export function CheckoutForm(props: {
   preselectedVariantId: string;
   initialCurrency?: string;
   initialExtraSeats?: number;
+  renewLicense?: {
+    id: string;
+    licenseKey: string;
+    expiresAt: string | null;
+    seatLimit: number | null;
+  };
 }) {
   const router = useRouter();
   const [email, setEmail] = useState(props.prefillEmail);
@@ -322,7 +328,12 @@ export function CheckoutForm(props: {
           props.product.pricingModel === "pwyw"
             ? Math.round(Number(customAmount || 0) * 100)
             : undefined,
-        customData: marketingOptIn ? { marketing_opt_in: "true" } : undefined,
+        customData: {
+          ...(marketingOptIn ? { marketing_opt_in: "true" } : {}),
+          ...(props.renewLicense
+            ? { renew_license_id: props.renewLicense.id }
+            : {}),
+        },
       }),
     });
 
@@ -693,6 +704,19 @@ export function CheckoutForm(props: {
       {/* RIGHT COLUMN — Unified PCI-Free Payment Panel */}
       <aside className="lg:sticky lg:top-8 lg:col-span-5">
         <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.05)]">
+          {props.renewLicense && (
+            <div className="border-b border-emerald-200/80 bg-emerald-50/75 px-6 py-4 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                ↻ Renovación de licencia existente
+              </p>
+              <p className="mt-1 font-mono text-xs font-semibold text-emerald-950 break-all dark:text-emerald-100">
+                {props.renewLicense.licenseKey}
+              </p>
+              <p className="mt-1 text-[11px] text-emerald-800/90 dark:text-emerald-300/80">
+                Al completar el pago se extenderá automáticamente esta misma clave sin tener que reactivarla.
+              </p>
+            </div>
+          )}
           {/* SECTION 1 — Buyer Info & Discount Code */}
           <div className="space-y-4 p-6">
             <div>
