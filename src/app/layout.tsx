@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: `${BRAND_NAME} — ${BRAND_TAGLINE}`,
     description:
-      "Plataforma self-hosted de tiendas digitales, licencias, suscripciones y 14 pasarelas de pago sin comisiones intermedias.",
+      "Plataforma self-hosted de tiendas digitales y físicas, licencias, suscripciones y 15 pasarelas de pago sin comisiones intermedias.",
     siteName: BRAND_NAME,
     images: [
       {
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: `${BRAND_NAME} — ${BRAND_TAGLINE}`,
     description:
-      "Plataforma self-hosted de tiendas digitales, licencias, suscripciones y 14 pasarelas de pago.",
+      "Plataforma self-hosted de tiendas digitales y físicas, licencias, suscripciones y 15 pasarelas de pago.",
     images: [BRAND_OG_IMAGE],
   },
 };

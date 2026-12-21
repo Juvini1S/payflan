@@ -141,8 +141,8 @@ export function CheckoutForm(props: {
     const priority: Record<string, number> = {
       whop: 1,
       paypal: 2,
-      stripe: 3,
-      recurrente: 4,
+      recurrente: 3,
+      stripe: 4,
       mercadopago: 5,
       manual_bank_gt: 99,
     };

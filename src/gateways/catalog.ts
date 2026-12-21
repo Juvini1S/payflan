@@ -21,10 +21,10 @@ import type {
 
 const adapterRegistry = new Map<GatewayProviderId, PaymentGatewayAdapter>([
   // Wave 1 (Global + Guatemala core)
-  ["stripe", stripeGateway],
-  ["paypal", paypalGateway],
   ["whop", whopGateway],
+  ["paypal", paypalGateway],
   ["recurrente", recurrenteGateway],
+  ["stripe", stripeGateway],
   ["manual_bank_gt", manualBankGtGateway],
   // Wave 2 (Guatemala + LatAm)
   ["mercadopago", mercadoPagoGateway],

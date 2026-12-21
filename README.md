@@ -8,14 +8,17 @@
 Cobra directo en tu propia cuenta — **sin comisiones por transacción ni intermediarios** — desde un solo contenedor Docker o en Cloudflare Workers.
 
 [![Licencia](https://img.shields.io/badge/licencia-Apache%202.0%20%2B%20Pro-0d9488.svg)](LICENSE)
-[![Pasarelas](https://img.shields.io/badge/pasarelas-14%20PCI--free-0284c7.svg)](#pasarelas-soportadas)
+[![Pasarelas](https://img.shields.io/badge/pasarelas-15%20PCI--free-0284c7.svg)](#pasarelas-soportadas)
+[![Guía rápida](https://img.shields.io/badge/docs-Gu%C3%ADa%20de%20Inicio-0f766e.svg)](docs/GUIA-INICIO.md)
 [![Deploy](https://img.shields.io/badge/deploy-Docker%20%7C%20Cloudflare%20Workers-10b981.svg)](#self-host-con-docker)
+
+> 📖 **¿Primera vez instalando PayFlan?** Sigue la [**Guía de Inicio Rápido paso a paso**](docs/GUIA-INICIO.md).
 
 ---
 
 ## ¿Por qué PayFlan?
 
-- **100% tuyo, 0% comisión extra:** Tus compradores pagan directamente a tu cuenta de Stripe, PayPal, Recurrente, Mercado Pago o banco local.
+- **100% tuyo, 0% comisión extra:** Tus compradores pagan directamente a tu cuenta de Whop, PayPal, Recurrente, Stripe, Mercado Pago o banco local.
 - **PCI-free por diseño:** Nunca toca ni almacena tarjetas en tu servidor (checkouts embebidos, Smart Buttons y flujos alojados oficiales).
 - **Todo en un solo binario / contenedor:** Storefront público, Checkout multi-moneda, Portal de Clientes, Emisor de Licencias de Software, Suscripciones, Cupones, Webhooks firmados, Alertas + Backups a Telegram y Modo Día / Modo Noche.
 
@@ -25,7 +28,8 @@ Cobra directo en tu propia cuenta — **sin comisiones por transacción ni inter
 
 | Funcionalidad | PayFlan Core (Apache-2.0) | PayFlan Pro |
 | --- | :---: | :---: |
-| **14 pasarelas activas** (Globales, Guatemala y LatAm) | ✅ | ✅ |
+| **15 pasarelas activas** (Globales, Guatemala y LatAm) | ✅ | ✅ |
+| Tiendas **Digitales, Físicas o Híbridas** (stock, carrito multi-producto y envíos) | ✅ | ✅ |
 | Productos digitales, archivos descargables y variantes (mensual/anual/vitalicia) | ✅ | ✅ |
 | Suscripciones con renovaciones automáticas y cancelación desde Portal | ✅ | ✅ |
 | Checkout multi-moneda (ej. USD ↔ GTQ), cupones y *pay-what-you-want* | ✅ | ✅ |
@@ -41,10 +45,11 @@ Cobra directo en tu propia cuenta — **sin comisiones por transacción ni inter
 | **Visor de Seguridad y Auditoría** (logins fallidos, CSRF, rate limits, webhooks) | ❌ | ✅ |
 | **Alertas multicanal en Discord y Slack** (webhooks cifrados por tienda) | ❌ | ✅ |
 | **Editor de Correos por tienda** (asunto, bienvenida, firma y color) | ❌ | ✅ |
-| Validación offline criptográfica **Ed25519** (sin telemetría ni servidores externos) | — | ✅ |
+| **Entrega automática de Repos Privados de GitHub** (invitación de lectura post-pago) | ❌ | ✅ |
+| Firma criptográfica **Ed25519** (1 instancia activa transferible) | — | ✅ |
 
 > **¿Necesitas PayFlan Pro?**  
-> 👉 [**Obtener licencia PayFlan Pro**](https://pagos.dennis.gt/buy/payments-pro) — entrega instantánea de tu token oficial `PAYLIC1...` firmado con Ed25519. Actívalo en segundos desde **Dashboard → Multi-tienda & Pro**.
+> 👉 [**Obtener licencia PayFlan Pro ($25 USD · pago único)**](https://app.payflan.com/buy/payments-pro?store=payflan) — entrega instantánea de tu token oficial `PAYLIC1...` firmado con Ed25519. Actívalo en segundos desde **Dashboard → Multi-tienda & Pro**.
 
 ---
 
@@ -52,7 +57,7 @@ Cobra directo en tu propia cuenta — **sin comisiones por transacción ni inter
 
 | Región | Pasarelas incluidas (PCI-free) |
 | --- | --- |
-| **Globales** | **Stripe** (Checkout + suscripciones), **PayPal** (Smart Buttons embebidos), **Cripto** (NOWPayments: USDT, USDC, BTC y +150 monedas) |
+| **Globales** | **Whop** (checkout embebido + Apple Pay / Google Pay / ACH / Cripto), **PayPal** (Smart Buttons embebidos), **Stripe** (Checkout + suscripciones), **Cripto** (NOWPayments: USDT, USDC, BTC y +150 monedas) |
 | **Guatemala** | **Recurrente** (checkout embebido en tu dominio), **Transferencia Bancaria / Depósito / QR** (BI, Banrural, BAC, G&T con aprobación en 1 clic), **Tilopay**, **Pagalo**, **QPayPro**, **CyberSource / VisaNet-NeoNet** |
 | **Latinoamérica** | **Mercado Pago**, **Conekta**, **Openpay (BBVA)**, **PayU LatAm**, **dLocal Go** |
 

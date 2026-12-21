@@ -121,11 +121,11 @@ export function LoginForm(props: {
               </span>
               <div>
                 <p className="text-sm font-bold text-slate-950 transition group-hover:text-teal-700">
-                  14 pasarelas locales y globales
+                  15 pasarelas locales y globales
                 </p>
                 <p className="mt-0.5 text-xs leading-5 text-slate-600">
-                  Recurrente GT, PayPal, Stripe, Mercado Pago, transferencias
-                  bancarias y conversión GTQ / USD automática.
+                  Whop, PayPal, Recurrente GT, Stripe, Mercado Pago,
+                  transferencias bancarias y conversión GTQ / USD automática.
                 </p>
               </div>
             </div>

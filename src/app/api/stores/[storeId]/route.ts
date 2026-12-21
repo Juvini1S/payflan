@@ -107,7 +107,7 @@ export async function PATCH(
       const allowed = await hasPlatformProFeature("white_label");
       if (!allowed) {
         return NextResponse.json(
-          { error: "El modo White-label requiere una licencia activa de Payments Pro." },
+          { error: "El modo White-label requiere una licencia activa de PayFlan Pro." },
           { status: 403 },
         );
       }
@@ -120,7 +120,7 @@ export async function PATCH(
       const allowed = await hasPlatformProFeature("multichannel_alerts");
       if (!allowed) {
         return NextResponse.json(
-          { error: "Las alertas en Discord requieren Payments Pro." },
+          { error: "Las alertas en Discord requieren PayFlan Pro." },
           { status: 403 },
         );
       }
@@ -147,7 +147,7 @@ export async function PATCH(
       const allowed = await hasPlatformProFeature("multichannel_alerts");
       if (!allowed) {
         return NextResponse.json(
-          { error: "Las alertas en Slack requieren Payments Pro." },
+          { error: "Las alertas en Slack requieren PayFlan Pro." },
           { status: 403 },
         );
       }
@@ -172,7 +172,7 @@ export async function PATCH(
       const allowed = await hasPlatformProFeature("email_templates");
       if (!allowed) {
         return NextResponse.json(
-          { error: "El editor de correos personalizados requiere Payments Pro." },
+          { error: "El editor de correos personalizados requiere PayFlan Pro." },
           { status: 403 },
         );
       }
