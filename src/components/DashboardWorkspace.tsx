@@ -570,14 +570,31 @@ export function DashboardWorkspace(props: {
   const pendingReviewOrders = props.initialOrders.filter(
     (o) => o.status === "awaiting_verification",
   );
-  const revenueByCurrency = paidOrders.reduce<Record<string, number>>(
-    (acc, o) => {
-      const cur = o.currency.toUpperCase();
-      acc[cur] = (acc[cur] || 0) + Math.max(0, o.totalCents - o.refundedCents);
-      return acc;
-    },
-    {},
-  );
+  const revenueByCurrency = paidOrders.reduce<
+    Record<string, { grossCents: number; feeCents: number; netCents: number }>
+  >((acc, o) => {
+    const cur = o.currency.toUpperCase();
+    const gross = Math.max(0, o.totalCents - o.refundedCents);
+    let fee = 0;
+    if (o.customDataJson) {
+      try {
+        const parsed = JSON.parse(o.customDataJson) as Record<string, unknown>;
+        const rawFee = Number(parsed?.gateway_fee_cents ?? 0);
+        if (Number.isFinite(rawFee) && rawFee > 0) {
+          fee = Math.min(gross, Math.round(rawFee));
+        }
+      } catch {
+        fee = 0;
+      }
+    }
+    const prev = acc[cur] ?? { grossCents: 0, feeCents: 0, netCents: 0 };
+    acc[cur] = {
+      grossCents: prev.grossCents + gross,
+      feeCents: prev.feeCents + fee,
+      netCents: prev.netCents + Math.max(0, gross - fee),
+    };
+    return acc;
+  }, {});
   const revenueByGateway = paidOrders.reduce<Record<string, number>>(
     (acc, o) => {
       acc[o.gatewayProvider] = (acc[o.gatewayProvider] || 0) + 1;
@@ -2639,23 +2656,32 @@ export function DashboardWorkspace(props: {
                   <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        Ingresos netos cobrados
+                        Ganancia neta
                       </p>
                       <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
                     </div>
-                    <div className="mt-2.5 space-y-1">
+                    <div className="mt-2.5 space-y-1.5">
                       {Object.keys(revenueByCurrency).length === 0 ? (
-                        <p className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-                          {formatMoney(0, activeStore?.defaultCurrency || "GTQ")}
-                        </p>
-                      ) : (
-                        Object.entries(revenueByCurrency).map(([cur, cents]) => (
-                          <p
-                            key={cur}
-                            className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums"
-                          >
-                            {formatMoney(cents, cur)}
+                        <>
+                          <p className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+                            {formatMoney(0, activeStore?.defaultCurrency || "GTQ")}
                           </p>
+                          <p className="text-xs text-slate-500">
+                            Sin comisiones de pasarela
+                          </p>
+                        </>
+                      ) : (
+                        Object.entries(revenueByCurrency).map(([cur, totals]) => (
+                          <div key={cur}>
+                            <p className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+                              {formatMoney(totals.netCents, cur)}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                              {totals.feeCents > 0
+                                ? `Bruto: ${formatMoney(totals.grossCents, cur)} · Comisión: ${formatMoney(totals.feeCents, cur)}`
+                                : `Bruto cobrado: ${formatMoney(totals.grossCents, cur)}`}
+                            </p>
+                          </div>
                         ))
                       )}
                     </div>
