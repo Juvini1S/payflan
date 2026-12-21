@@ -13,7 +13,7 @@ import {
 } from "./platform-license";
 
 const SINGLETON_ID = "default";
-const DEFAULT_PRO_LICENSE_API_URL = "https://licenses.dennis.gt";
+const DEFAULT_PRO_LICENSE_API_URL = "https://licenses.payflan.com";
 
 async function resolveProLicenseApiUrl(): Promise<string | null> {
   const configured = (await getEnv("PRO_LICENSE_API_URL"))?.trim();
