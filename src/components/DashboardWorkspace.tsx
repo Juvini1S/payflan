@@ -2200,10 +2200,10 @@ export function DashboardWorkspace(props: {
                       <span>{label}</span>
                       {id === "setup" && (
                         <span
-                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ring-1 ${
                             setupPct === 100
-                              ? "bg-emerald-100 text-emerald-700"
-                              : "bg-amber-100 text-amber-800"
+                              ? "bg-emerald-50 text-emerald-700 ring-emerald-200/80 dark:bg-emerald-500/20 dark:text-emerald-300 dark:ring-emerald-400/30"
+                              : "bg-amber-50 text-amber-700 ring-amber-200/80 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-400/30"
                           }`}
                         >
                           {setupPct}%

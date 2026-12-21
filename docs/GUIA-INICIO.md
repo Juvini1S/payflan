@@ -120,7 +120,10 @@ En el menú lateral verás el progreso (`XX%`) y un **Diagnóstico del servidor*
 - **Comisión opcional al comprador:** en cada pasarela activa puedes hacer clic en **`Comisión`** para configurar un `%` y/o monto fijo opcional si deseas trasladar el fee al cliente (aparece desglosado en el Resumen de orden; déjalo en `0` si tu tienda absorbe el fee).
 
 ### 4) Personaliza tu tienda (`Dashboard → Tienda & Marca`)
-- Sube tu logo, define tu color de acento, moneda base (`GTQ`, `USD`, `MXN`, `EUR`, etc.), tasas de cambio multimoneda y correo de soporte (`Reply-To`).
+- Sube tu logo, define tu color de acento, moneda base (`GTQ`, `USD`, `MXN`, `EUR`, etc.) y tasas de cambio multimoneda.
+- **Correo de soporte (`Reply-To`) vs `EMAIL_FROM`:**
+  - `EMAIL_FROM` (en `.env.docker`, ej. `no-reply@tudominio.com`) es el **remitente** desde donde salen los recibos y licencias.
+  - **Correo de soporte (`Reply-To`)** (en **Tienda & Marca**, ej. `soporte@tudominio.com`) es el buzón real donde **recibes las respuestas** si un comprador le da *"Responder"* a su recibo (en Multi-tienda cada tienda puede tener el suyo).
 - **Apple Pay en tu dominio (Whop / Stripe):** si deseas habilitar Apple Pay, sube tu archivo `apple-developer-merchantid-domain-association` desde **Tienda & Marca** y PayFlan lo publicará automáticamente en `/.well-known/apple-developer-merchantid-domain-association`.
 - Configura **Telegram** para recibir alertas de cada venta y respaldos periódicos de tu base de datos.
 
