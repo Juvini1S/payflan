@@ -1114,6 +1114,41 @@ export function DashboardWorkspace(props: {
     router.refresh();
   }
 
+  async function handleToggleCoupon(couponId: string, nextActive: boolean) {
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/coupons/${couponId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ active: nextActive }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudo actualizar el cupón.");
+      return;
+    }
+    setFeedback(nextActive ? "Cupón activado." : "Cupón pausado.");
+    router.refresh();
+  }
+
+  async function handleDeleteCoupon(couponId: string, code: string) {
+    if (!window.confirm(`¿Seguro que deseas eliminar el cupón "${code}"?`)) {
+      return;
+    }
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/coupons/${couponId}`, {
+      method: "DELETE",
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudo eliminar el cupón.");
+      return;
+    }
+    setFeedback(`Cupón ${code} eliminado.`);
+    router.refresh();
+  }
+
   async function handleSaveGateway(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -4086,29 +4121,66 @@ export function DashboardWorkspace(props: {
             </form>
 
             <section className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
-              <h2 className="text-lg font-bold">Cupones activos</h2>
+              <h2 className="text-lg font-bold">Cupones</h2>
               <div className="mt-4 space-y-2">
                 {props.initialCoupons.length === 0 ? (
                   <p className="text-sm text-slate-500">Sin cupones aún.</p>
                 ) : (
-                  props.initialCoupons.map((c) => (
-                    <div
-                      key={c.id}
-                      className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm"
-                    >
-                      <div>
-                        <p className="font-mono font-bold">{c.code}</p>
-                        <p className="text-xs text-slate-500">
-                          {c.type === "percent"
-                            ? `${c.value}% de descuento`
-                            : `${formatMoney(c.value, c.currency || "GTQ")} de descuento`}
-                        </p>
+                  props.initialCoupons.map((c) => {
+                    const exhausted =
+                      c.maxUses !== null && c.usedCount >= c.maxUses;
+                    return (
+                      <div
+                        key={c.id}
+                        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+                          c.active && !exhausted
+                            ? "border-slate-200"
+                            : "border-slate-200/70 opacity-75"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-mono font-bold">{c.code}</p>
+                            {exhausted ? (
+                              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 ring-1 ring-amber-200">
+                                Agotado
+                              </span>
+                            ) : c.active ? (
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                                Activo
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 ring-1 ring-slate-200">
+                                Pausado
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {c.type === "percent"
+                              ? `${c.value}% de descuento`
+                              : `${formatMoney(c.value, c.currency || "GTQ")} de descuento`}{" "}
+                            · Usos: {c.usedCount} / {c.maxUses ?? "∞"}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleCoupon(c.id, !c.active)}
+                            className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            {c.active ? "Pausar" : "Activar"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCoupon(c.id, c.code)}
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                          >
+                            Eliminar
+                          </button>
+                        </div>
                       </div>
-                      <span className="text-xs text-slate-600">
-                        Usos: {c.usedCount} / {c.maxUses ?? "∞"}
-                      </span>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </section>
