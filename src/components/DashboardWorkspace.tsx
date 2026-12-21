@@ -49,6 +49,7 @@ interface StoreItem {
   hasDiscordWebhook: boolean;
   hasSlackWebhook: boolean;
   emailCustomizationJson: string;
+  applePayDomainAssociation: string | null;
   isDefault: boolean;
 }
 
@@ -444,6 +445,9 @@ export function DashboardWorkspace(props: {
   );
   const [storeLicenseApiEdit, setStoreLicenseApiEdit] = useState(
     activeStore?.licenseApiUrl ?? "",
+  );
+  const [storeApplePayEdit, setStoreApplePayEdit] = useState(
+    activeStore?.applePayDomainAssociation ?? "",
   );
   const [storeDomainsAllowlist, setStoreDomainsAllowlist] = useState(() => {
     try {
@@ -1342,6 +1346,7 @@ export function DashboardWorkspace(props: {
         defaultCurrency: storeCurrencyEdit,
         supportEmail: storeSupportEdit || null,
         licenseApiUrl: storeLicenseApiEdit.trim() || null,
+        applePayDomainAssociation: storeApplePayEdit.trim() || null,
         allowedRedirectDomains,
         currencyRates,
         telegramAlertsEnabled: storeTgEnabled,
@@ -4816,6 +4821,79 @@ export function DashboardWorkspace(props: {
               />
               <p className="text-[11px] text-slate-500">
                 Formato: <code>CODIGO=tasa</code> separados por coma (ej. si tu moneda base es USD, pon <code>GTQ=7.8</code>; si es GTQ, pon <code>USD=0.128205128</code>). Déjalo vacío para cobrar solo en la moneda del producto.
+              </p>
+            </div>
+
+            {/* Apple Pay Domain Association (Whop / Stripe) */}
+            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Apple Pay — Verificación de dominio (Whop / Stripe)
+                    </h3>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        storeApplePayEdit.trim()
+                          ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                          : "bg-slate-100 text-slate-500 ring-1 ring-slate-200"
+                      }`}
+                    >
+                      {storeApplePayEdit.trim() ? "Configurado" : "Opcional"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Sube o pega el archivo <code className="font-mono">apple-developer-merchantid-domain-association</code> de Whop o Stripe para activar Apple Pay en tu dominio.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
+                    Subir archivo
+                    <input
+                      type="file"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > 50_000) {
+                          setError("El archivo de Apple Pay supera el tamaño máximo (50 KB).");
+                          return;
+                        }
+                        const text = (await file.text()).trim();
+                        setStoreApplePayEdit(text);
+                        setFeedback("Archivo de Apple Pay cargado. Haz clic en Guardar cambios para publicarlo.");
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  {storeApplePayEdit.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setStoreApplePayEdit("")}
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                </div>
+              </div>
+              <textarea
+                rows={3}
+                value={storeApplePayEdit}
+                onChange={(e) => setStoreApplePayEdit(e.target.value)}
+                placeholder="Pega aquí el contenido del archivo apple-developer-merchantid-domain-association o usa el botón Subir archivo..."
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-mono text-[11px] leading-relaxed"
+              />
+              <p className="text-[11px] text-slate-500">
+                Se publica automáticamente sin login en:{" "}
+                <a
+                  href={`${props.appUrl}/.well-known/apple-developer-merchantid-domain-association`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-teal-700 underline hover:text-teal-800"
+                >
+                  {props.appUrl}/.well-known/apple-developer-merchantid-domain-association
+                </a>
               </p>
             </div>
 

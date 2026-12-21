@@ -346,6 +346,7 @@ export default async function DashboardPage(props: {
         hasDiscordWebhook: Boolean(s.discordWebhookEncrypted),
         hasSlackWebhook: Boolean(s.slackWebhookEncrypted),
         emailCustomizationJson: s.emailCustomizationJson,
+        applePayDomainAssociation: s.applePayDomainAssociation,
         isDefault: s.isDefault,
       }))}
       initialProducts={storeProducts.map((p) => ({

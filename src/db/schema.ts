@@ -50,6 +50,7 @@ export const stores = sqliteTable(
     emailCustomizationJson: text("email_customization_json")
       .notNull()
       .default("{}"),
+    applePayDomainAssociation: text("apple_pay_domain_association"),
     isDefault: integer("is_default", { mode: "boolean" })
       .notNull()
       .default(false),

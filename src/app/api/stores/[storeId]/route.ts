@@ -57,6 +57,7 @@ const updateStoreSchema = z.object({
         .or(z.literal("")),
     })
     .optional(),
+  applePayDomainAssociation: z.string().max(50_000).nullable().optional(),
   isDefault: z.boolean().optional(),
 });
 
@@ -277,6 +278,12 @@ export async function PATCH(
           : {}),
         ...(encryptedSlackWebhook !== undefined
           ? { slackWebhookEncrypted: encryptedSlackWebhook }
+          : {}),
+        ...(body.applePayDomainAssociation !== undefined
+          ? {
+              applePayDomainAssociation:
+                body.applePayDomainAssociation?.trim() || null,
+            }
           : {}),
         ...(cleanEmailCustomizationJson !== undefined
           ? { emailCustomizationJson: cleanEmailCustomizationJson }
