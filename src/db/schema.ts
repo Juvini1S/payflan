@@ -51,6 +51,14 @@ export const stores = sqliteTable(
       .notNull()
       .default("{}"),
     applePayDomainAssociation: text("apple_pay_domain_association"),
+    metaPixelId: text("meta_pixel_id"),
+    ga4MeasurementId: text("ga4_measurement_id"),
+    tiktokPixelId: text("tiktok_pixel_id"),
+    abandonedRecoveryEnabled: integer("abandoned_recovery_enabled", {
+      mode: "boolean",
+    })
+      .notNull()
+      .default(false),
     isDefault: integer("is_default", { mode: "boolean" })
       .notNull()
       .default(false),
@@ -304,6 +312,7 @@ export const orders = sqliteTable(
     proofFileKey: text("proof_file_key"),
     proofReference: text("proof_reference"),
     paidAt: text("paid_at"),
+    abandonedReminderSentAt: text("abandoned_reminder_sent_at"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },

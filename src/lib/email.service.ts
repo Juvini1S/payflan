@@ -750,3 +750,103 @@ export async function sendOrderShippedEmail(input: {
 
   console.log(`[PayFlan Email] Order shipped for ${input.toEmail} | ${input.orderNumber} | ${input.trackingCarrier || ""} ${input.trackingNumber || ""}`);
 }
+
+export async function sendAbandonedCheckoutEmail(input: {
+  toEmail: string;
+  customerName?: string | null;
+  storeName: string;
+  productName: string;
+  amountFormatted: string;
+  resumeUrl: string;
+  supportEmail?: string | null;
+  accentColor?: string | null;
+}): Promise<{ sent: boolean; provider: string }> {
+  const provider = (await getEnv("EMAIL_PROVIDER")) || "console";
+  const from = (await getEnv("EMAIL_FROM")) || "noreply@localhost";
+  const apiKey = await getEnv("RESEND_API_KEY");
+  const accent = input.accentColor || "#0f766e";
+  const greeting = resolveGreetingName(input.customerName, input.toEmail);
+  const subject = `Tu pedido en ${input.storeName} te espera — ${input.productName}`;
+  const text = [
+    `${greeting ? `Hola ${greeting},` : "Hola,"}`,
+    ``,
+    `Notamos que dejaste pendiente tu compra de ${input.productName} (${input.amountFormatted}) en ${input.storeName}.`,
+    `Si tuviste algún inconveniente o deseas completarla ahora, puedes retomar tu checkout aquí:`,
+    input.resumeUrl,
+    ``,
+    input.supportEmail
+      ? `¿Necesitas ayuda? Responde a ${input.supportEmail}.`
+      : "",
+    `— ${input.storeName}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8" /></head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
+  <div style="text-align:center;padding:28px 16px;background-color:#f1f5f9;">
+    <div style="max-width:560px;margin:0 auto;text-align:left;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;">
+        <tr>
+          <td style="padding:24px 28px;border-bottom:1px solid #f1f5f9;">
+            <strong style="font-size:17px;color:#0f172a;">${escapeHtml(input.storeName)}</strong>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:26px 28px;line-height:1.6;">
+            <h1 style="margin:0 0 10px;font-size:20px;font-weight:800;color:#0f172a;">¿Olvidaste completar tu compra?</h1>
+            <p style="margin:0 0 16px;font-size:14px;color:#475569;">
+              ${greeting ? `Hola <strong>${escapeHtml(greeting)}</strong>,` : "Hola,"} notamos que dejaste pendiente tu pedido en <strong>${escapeHtml(input.storeName)}</strong>.
+            </p>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:0 0 22px;font-size:14px;">
+              <p style="margin:0 0 4px;font-weight:700;color:#0f172a;">${escapeHtml(input.productName)}</p>
+              <p style="margin:0;font-size:13px;color:#475569;">Monto: <strong>${escapeHtml(input.amountFormatted)}</strong></p>
+            </div>
+            <p style="margin:0;">
+              <a href="${escapeHtml(input.resumeUrl)}" style="display:inline-block;background:${escapeHtml(accent)};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 22px;border-radius:10px;">
+                Retomar mi compra &rarr;
+              </a>
+            </p>
+            ${input.supportEmail ? `<p style="font-size:12px;color:#64748b;margin:22px 0 0;">¿Tuviste algún problema al pagar? Responde a <strong>${escapeHtml(input.supportEmail)}</strong></p>` : ""}
+          </td>
+        </tr>
+      </table>
+      <p style="font-size:11px;color:#94a3b8;margin:18px 0 0;text-align:center;">
+        Enviado por <strong>${escapeHtml(input.storeName)}</strong> · Powered by <strong>PayFlan</strong>
+      </p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  if (provider === "resend" && apiKey) {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.toEmail],
+        subject,
+        html,
+        text,
+        ...(input.supportEmail ? { reply_to: input.supportEmail } : {}),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new Error(`Resend HTTP ${res.status}: ${errBody.slice(0, 140)}`);
+    }
+    return { sent: true, provider: "resend" };
+  }
+
+  console.log(
+    `[PayFlan Email] Abandoned checkout reminder for ${input.toEmail} | ${input.productName} | ${input.resumeUrl}`,
+  );
+  return { sent: false, provider };
+}

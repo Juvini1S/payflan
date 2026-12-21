@@ -16,6 +16,7 @@ import { getEnv } from "@/lib/env";
 import { parseGatewayFeeConfig } from "@/lib/pricing";
 import { resolveStoreForRequest } from "@/lib/store-resolver";
 import { CheckoutForm } from "@/components/CheckoutForm";
+import { ConversionPixels } from "@/components/ConversionPixels";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -312,6 +313,15 @@ export default async function BuyProductPage(props: {
           initialCurrency={search.currency?.trim().toUpperCase()}
           initialExtraSeats={initialExtraSeats}
           renewLicense={activeRenewLicense}
+        />
+        <ConversionPixels
+          metaPixelId={store.metaPixelId}
+          ga4MeasurementId={store.ga4MeasurementId}
+          tiktokPixelId={store.tiktokPixelId}
+          event="InitiateCheckout"
+          valueCents={variants[0]?.priceCents ?? product.basePriceCents}
+          currency={variants[0]?.currency ?? product.currency}
+          contentName={product.name}
         />
         <div className="mt-10 flex justify-center">
           <PoweredByBadge />

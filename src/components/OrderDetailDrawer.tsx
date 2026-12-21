@@ -23,6 +23,7 @@ export interface DrawerOrderData {
   status: string;
   totalCents: number;
   refundedCents: number;
+  gatewayFeeCents?: number;
   currency: string;
   proofReference: string | null;
   createdAt: string;
@@ -132,11 +133,35 @@ export function OrderDetailDrawer(props: {
           {/* Amount & Gateway */}
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Total de la orden
+              {order.gatewayFeeCents && order.gatewayFeeCents > 0
+                ? "Ganancia neta"
+                : "Total de la orden"}
             </p>
             <p className="mt-1 text-2xl font-extrabold tabular-nums text-slate-950">
-              {formatMoney(order.totalCents, order.currency)}
+              {formatMoney(
+                Math.max(
+                  0,
+                  order.totalCents -
+                    order.refundedCents -
+                    (order.gatewayFeeCents ?? 0),
+                ),
+                order.currency,
+              )}
             </p>
+            {order.gatewayFeeCents && order.gatewayFeeCents > 0 ? (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">
+                <span>
+                  Bruto cobrado:{" "}
+                  <strong>{formatMoney(order.totalCents, order.currency)}</strong>
+                </span>
+                <span>
+                  Comisión pasarela:{" "}
+                  <strong>
+                    {formatMoney(order.gatewayFeeCents, order.currency)}
+                  </strong>
+                </span>
+              </div>
+            ) : null}
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
               <span>
                 Pasarela:{" "}

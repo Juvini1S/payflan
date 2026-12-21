@@ -58,6 +58,25 @@ const updateStoreSchema = z.object({
     })
     .optional(),
   applePayDomainAssociation: z.string().max(50_000).nullable().optional(),
+  metaPixelId: z
+    .string()
+    .trim()
+    .regex(/^([0-9]{5,25})?$/, "Meta Pixel ID debe contener solo dígitos (5-25).")
+    .nullable()
+    .optional(),
+  ga4MeasurementId: z
+    .string()
+    .trim()
+    .regex(/^(G-[A-Z0-9]{4,20})?$/i, "GA4 Measurement ID debe tener formato G-XXXXXXXX.")
+    .nullable()
+    .optional(),
+  tiktokPixelId: z
+    .string()
+    .trim()
+    .regex(/^([A-Z0-9]{8,30})?$/i, "TikTok Pixel ID debe ser alfanumérico (8-30).")
+    .nullable()
+    .optional(),
+  abandonedRecoveryEnabled: z.boolean().optional(),
   isDefault: z.boolean().optional(),
 });
 
@@ -284,6 +303,23 @@ export async function PATCH(
               applePayDomainAssociation:
                 body.applePayDomainAssociation?.trim() || null,
             }
+          : {}),
+        ...(body.metaPixelId !== undefined
+          ? { metaPixelId: body.metaPixelId?.trim() || null }
+          : {}),
+        ...(body.ga4MeasurementId !== undefined
+          ? {
+              ga4MeasurementId:
+                body.ga4MeasurementId?.trim().toUpperCase() || null,
+            }
+          : {}),
+        ...(body.tiktokPixelId !== undefined
+          ? {
+              tiktokPixelId: body.tiktokPixelId?.trim().toUpperCase() || null,
+            }
+          : {}),
+        ...(body.abandonedRecoveryEnabled !== undefined
+          ? { abandonedRecoveryEnabled: body.abandonedRecoveryEnabled }
           : {}),
         ...(cleanEmailCustomizationJson !== undefined
           ? { emailCustomizationJson: cleanEmailCustomizationJson }

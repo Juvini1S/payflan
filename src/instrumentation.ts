@@ -6,6 +6,7 @@ export async function register() {
   const globalState = globalThis as typeof globalThis & {
     __paymentsBackupTimerStarted?: boolean;
     __paymentsExpiryReminderTimerStarted?: boolean;
+    __paymentsAbandonedRecoveryTimerStarted?: boolean;
   };
 
   // 1) Automatic Telegram SQLite DB backup scheduler (opt-in)
@@ -98,6 +99,35 @@ export async function register() {
     }, checkIntervalMs);
     if (typeof recurringTimer.unref === "function") {
       recurringTimer.unref();
+    }
+  }
+
+  // 3) Automatic abandoned checkout recovery emails (opt-in per store in Tienda & Marca)
+  if (!globalState.__paymentsAbandonedRecoveryTimerStarted) {
+    globalState.__paymentsAbandonedRecoveryTimerStarted = true;
+    const recoveryIntervalMs = 30 * 60 * 1000; // Every 30 minutes
+
+    const runRecoveryJob = async () => {
+      try {
+        const { runAbandonedCheckoutReminders } = await import(
+          "@/lib/abandoned-recovery.service"
+        );
+        const res = await runAbandonedCheckoutReminders();
+        if (res.sent > 0 || res.errors.length > 0) {
+          console.log(
+            `[Payments Recovery] Checked ${res.checked} pending orders, sent ${res.sent} reminder(s), errors=${res.errors.length}.`,
+          );
+        }
+      } catch (err) {
+        console.error("[Payments Recovery] Unexpected error:", err);
+      }
+    };
+
+    const recoveryTimer = setInterval(() => {
+      void runRecoveryJob();
+    }, recoveryIntervalMs);
+    if (typeof recoveryTimer.unref === "function") {
+      recoveryTimer.unref();
     }
   }
 }

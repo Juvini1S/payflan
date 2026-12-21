@@ -60,34 +60,57 @@ export async function GET(request: Request) {
     "subtotal",
     "discount",
     "tax",
+    "gateway_fee",
     "total",
     "refunded",
+    "net_earnings",
     "extra_seats",
     "gateway_payment_id",
     "proof_reference",
   ];
 
-  const rows = storeOrders.map((order) => [
-    order.orderNumber,
-    order.createdAt,
-    order.paidAt ?? "",
-    order.status,
-    productMap.get(order.productId)?.name ?? "",
-    order.variantId ? (variantMap.get(order.variantId)?.name ?? "") : "",
-    order.customerName,
-    order.customerEmail,
-    order.gatewayProvider,
-    order.gatewayMode,
-    order.currency,
-    formatCentsDecimal(order.subtotalCents),
-    formatCentsDecimal(order.discountCents),
-    formatCentsDecimal(order.taxCents),
-    formatCentsDecimal(order.totalCents),
-    formatCentsDecimal(order.refundedCents),
-    order.extraSeats,
-    order.gatewayPaymentId ?? "",
-    order.proofReference ?? "",
-  ]);
+  const rows = storeOrders.map((order) => {
+    let feeCents = 0;
+    try {
+      const parsed = JSON.parse(order.customDataJson || "{}") as Record<
+        string,
+        unknown
+      >;
+      const rawFee = Number(parsed?.gateway_fee_cents ?? 0);
+      if (Number.isFinite(rawFee) && rawFee > 0) {
+        feeCents = Math.min(order.totalCents, Math.round(rawFee));
+      }
+    } catch {
+      feeCents = 0;
+    }
+    const netEarningsCents = Math.max(
+      0,
+      order.totalCents - order.refundedCents - feeCents,
+    );
+    return [
+      order.orderNumber,
+      order.createdAt,
+      order.paidAt ?? "",
+      order.status,
+      productMap.get(order.productId)?.name ?? "",
+      order.variantId ? (variantMap.get(order.variantId)?.name ?? "") : "",
+      order.customerName,
+      order.customerEmail,
+      order.gatewayProvider,
+      order.gatewayMode,
+      order.currency,
+      formatCentsDecimal(order.subtotalCents),
+      formatCentsDecimal(order.discountCents),
+      formatCentsDecimal(order.taxCents),
+      formatCentsDecimal(feeCents),
+      formatCentsDecimal(order.totalCents),
+      formatCentsDecimal(order.refundedCents),
+      formatCentsDecimal(netEarningsCents),
+      order.extraSeats,
+      order.gatewayPaymentId ?? "",
+      order.proofReference ?? "",
+    ];
+  });
 
   const csv = buildCsv(headers, rows);
   const dateStamp = new Date().toISOString().slice(0, 10);

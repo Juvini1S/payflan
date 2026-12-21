@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { and, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   apiKeys,
@@ -318,6 +318,102 @@ export default async function DashboardPage(props: {
     },
   ];
 
+  // Consolidated Multi-store summary when owner has 2+ stores
+  let multiStoreSummary: {
+    storeCount: number;
+    totalPaidOrders: number;
+    netByCurrency: Record<
+      string,
+      { grossCents: number; feeCents: number; netCents: number }
+    >;
+    perStore: Array<{
+      id: string;
+      name: string;
+      slug: string;
+      paidOrders: number;
+      netByCurrency: Record<string, number>;
+    }>;
+  } | null = null;
+
+  if (userStores.length > 1) {
+    const allStoreIds = userStores.map((s) => s.id);
+    const allPaidOrders = await db.query.orders.findMany({
+      where: and(
+        inArray(orders.storeId, allStoreIds),
+        eq(orders.status, "paid"),
+      ),
+    });
+
+    const netByCurrency: Record<
+      string,
+      { grossCents: number; feeCents: number; netCents: number }
+    > = {};
+    const perStoreMap = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        slug: string;
+        paidOrders: number;
+        netByCurrency: Record<string, number>;
+      }
+    >(
+      userStores.map((s) => [
+        s.id,
+        {
+          id: s.id,
+          name: s.name,
+          slug: s.slug,
+          paidOrders: 0,
+          netByCurrency: {},
+        },
+      ]),
+    );
+
+    for (const o of allPaidOrders) {
+      const cur = o.currency.toUpperCase();
+      const gross = Math.max(0, o.totalCents - o.refundedCents);
+      let fee = 0;
+      try {
+        const parsed = JSON.parse(o.customDataJson || "{}") as Record<
+          string,
+          unknown
+        >;
+        const rawFee = Number(parsed?.gateway_fee_cents ?? 0);
+        if (Number.isFinite(rawFee) && rawFee > 0) {
+          fee = Math.min(gross, Math.round(rawFee));
+        }
+      } catch {
+        fee = 0;
+      }
+      const net = Math.max(0, gross - fee);
+
+      const prev = netByCurrency[cur] ?? {
+        grossCents: 0,
+        feeCents: 0,
+        netCents: 0,
+      };
+      netByCurrency[cur] = {
+        grossCents: prev.grossCents + gross,
+        feeCents: prev.feeCents + fee,
+        netCents: prev.netCents + net,
+      };
+
+      const st = perStoreMap.get(o.storeId);
+      if (st) {
+        st.paidOrders += 1;
+        st.netByCurrency[cur] = (st.netByCurrency[cur] || 0) + net;
+      }
+    }
+
+    multiStoreSummary = {
+      storeCount: userStores.length,
+      totalPaidOrders: allPaidOrders.length,
+      netByCurrency,
+      perStore: Array.from(perStoreMap.values()),
+    };
+  }
+
   return (
     <DashboardWorkspace
       key={activeStore?.id ?? "no-store"}
@@ -347,6 +443,10 @@ export default async function DashboardPage(props: {
         hasSlackWebhook: Boolean(s.slackWebhookEncrypted),
         emailCustomizationJson: s.emailCustomizationJson,
         applePayDomainAssociation: s.applePayDomainAssociation,
+        metaPixelId: s.metaPixelId,
+        ga4MeasurementId: s.ga4MeasurementId,
+        tiktokPixelId: s.tiktokPixelId,
+        abandonedRecoveryEnabled: s.abandonedRecoveryEnabled,
         isDefault: s.isDefault,
       }))}
       initialProducts={storeProducts.map((p) => ({
@@ -420,6 +520,7 @@ export default async function DashboardPage(props: {
       crmCustomers={crmCustomers}
       activeMrrCents={activeMrrCents}
       setupDiagnostics={setupDiagnostics}
+      multiStoreSummary={multiStoreSummary}
     />
   );
 }

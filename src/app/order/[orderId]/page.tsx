@@ -17,6 +17,7 @@ import { formatMoney } from "@/lib/pricing";
 import type { GatewayMode } from "@/gateways/types";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CopyLicenseButton } from "@/components/CopyLicenseButton";
+import { ConversionPixels } from "@/components/ConversionPixels";
 import { GitHubAccessClaimCard } from "@/components/GitHubAccessClaimCard";
 import { PendingOrderPoller } from "@/components/PendingOrderPoller";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
@@ -437,6 +438,18 @@ export default async function OrderStatusPage(props: {
             </>
           )}
         </div>
+        {order.status === "paid" && store && (
+          <ConversionPixels
+            metaPixelId={store.metaPixelId}
+            ga4MeasurementId={store.ga4MeasurementId}
+            tiktokPixelId={store.tiktokPixelId}
+            event="Purchase"
+            valueCents={order.totalCents}
+            currency={order.currency}
+            orderId={order.id}
+            contentName={product?.name}
+          />
+        )}
         {!hidePoweredBy && (
           <div className="mt-6 flex justify-center border-t border-slate-100 pt-4">
             <PoweredByBadge />

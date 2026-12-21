@@ -50,6 +50,10 @@ interface StoreItem {
   hasSlackWebhook: boolean;
   emailCustomizationJson: string;
   applePayDomainAssociation: string | null;
+  metaPixelId?: string | null;
+  ga4MeasurementId?: string | null;
+  tiktokPixelId?: string | null;
+  abandonedRecoveryEnabled?: boolean;
   isDefault: boolean;
 }
 
@@ -237,6 +241,21 @@ export function DashboardWorkspace(props: {
   crmCustomers?: CrmCustomerRow[];
   activeMrrCents?: number;
   setupDiagnostics?: SetupRuntimeDiagnostic[];
+  multiStoreSummary?: {
+    storeCount: number;
+    totalPaidOrders: number;
+    netByCurrency: Record<
+      string,
+      { grossCents: number; feeCents: number; netCents: number }
+    >;
+    perStore: Array<{
+      id: string;
+      name: string;
+      slug: string;
+      paidOrders: number;
+      netByCurrency: Record<string, number>;
+    }>;
+  } | null;
 }) {
   const router = useRouter();
   const validTabs: DashboardTab[] = [
@@ -449,6 +468,20 @@ export function DashboardWorkspace(props: {
   const [storeApplePayEdit, setStoreApplePayEdit] = useState(
     activeStore?.applePayDomainAssociation ?? "",
   );
+  const [storeMetaPixelEdit, setStoreMetaPixelEdit] = useState(
+    activeStore?.metaPixelId ?? "",
+  );
+  const [storeGa4Edit, setStoreGa4Edit] = useState(
+    activeStore?.ga4MeasurementId ?? "",
+  );
+  const [storeTiktokPixelEdit, setStoreTiktokPixelEdit] = useState(
+    activeStore?.tiktokPixelId ?? "",
+  );
+  const [storeAbandonedRecoveryEdit, setStoreAbandonedRecoveryEdit] = useState(
+    Boolean(activeStore?.abandonedRecoveryEnabled),
+  );
+  const [runningAbandonedRecovery, setRunningAbandonedRecovery] =
+    useState(false);
   const [storeDomainsAllowlist, setStoreDomainsAllowlist] = useState(() => {
     try {
       const parsed = JSON.parse(
@@ -1399,6 +1432,10 @@ export function DashboardWorkspace(props: {
         supportEmail: storeSupportEdit || null,
         licenseApiUrl: storeLicenseApiEdit.trim() || null,
         applePayDomainAssociation: storeApplePayEdit.trim() || null,
+        metaPixelId: storeMetaPixelEdit.trim() || null,
+        ga4MeasurementId: storeGa4Edit.trim() || null,
+        tiktokPixelId: storeTiktokPixelEdit.trim() || null,
+        abandonedRecoveryEnabled: storeAbandonedRecoveryEdit,
         allowedRedirectDomains,
         currencyRates,
         telegramAlertsEnabled: storeTgEnabled,
@@ -1930,13 +1967,19 @@ export function DashboardWorkspace(props: {
     const prod = props.initialProducts.find((p) => p.id === ord.productId);
     let isRenewal = false;
     let renewLicId: string | null = null;
+    let gatewayFeeCents = 0;
     try {
       const meta = JSON.parse(ord.customDataJson || "{}") as {
         renew_license_id?: string;
+        gateway_fee_cents?: string | number;
       };
       if (meta.renew_license_id) {
         isRenewal = true;
         renewLicId = meta.renew_license_id;
+      }
+      const rawFee = Number(meta.gateway_fee_cents ?? 0);
+      if (Number.isFinite(rawFee) && rawFee > 0) {
+        gatewayFeeCents = Math.min(ord.totalCents, Math.round(rawFee));
       }
     } catch {
       // ignore
@@ -1957,6 +2000,7 @@ export function DashboardWorkspace(props: {
       status: ord.status,
       totalCents: ord.totalCents,
       refundedCents: ord.refundedCents,
+      gatewayFeeCents,
       currency: ord.currency,
       proofReference: ord.proofReference,
       createdAt: ord.createdAt,
@@ -2649,6 +2693,70 @@ export function DashboardWorkspace(props: {
                     name: p.name,
                   }))}
                 />
+              )}
+
+              {props.multiStoreSummary && (
+                <section className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                        Resumen consolidado · {props.multiStoreSummary.storeCount} tiendas
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                        {Object.keys(props.multiStoreSummary.netByCurrency)
+                          .length === 0 ? (
+                          <span className="text-xl font-extrabold text-slate-900 tabular-nums">
+                            {formatMoney(0, activeStore?.defaultCurrency || "USD")}
+                          </span>
+                        ) : (
+                          Object.entries(
+                            props.multiStoreSummary.netByCurrency,
+                          ).map(([cur, t]) => (
+                            <span
+                              key={cur}
+                              className="text-xl font-extrabold text-slate-900 tabular-nums"
+                            >
+                              {formatMoney(t.netCents, cur)}{" "}
+                              <span className="text-xs font-medium text-slate-500">
+                                neto
+                              </span>
+                            </span>
+                          ))
+                        )}
+                        <span className="text-xs font-medium text-slate-600">
+                          · {props.multiStoreSummary.totalPaidOrders} orden(es) pagadas en total
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {props.multiStoreSummary.perStore.map((st) => {
+                        const isCurrent = st.id === selectedStoreId;
+                        const summaryText = Object.entries(st.netByCurrency)
+                          .map(([c, cents]) => formatMoney(cents, c))
+                          .join(" + ");
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() =>
+                              router.push(`/dashboard?store=${st.id}`)
+                            }
+                            className={`rounded-xl border px-3 py-1.5 text-left text-xs transition ${
+                              isCurrent
+                                ? "border-emerald-400 bg-white font-semibold text-slate-900 shadow-2xs"
+                                : "border-slate-200/80 bg-white/70 text-slate-600 hover:bg-white hover:text-slate-900"
+                            }`}
+                          >
+                            <span className="font-semibold">{st.name}</span>
+                            <span className="ml-1.5 text-[11px] text-slate-500 tabular-nums">
+                              {summaryText || "0 ventas"} ({st.paidOrders})
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
               )}
 
               {dashPrefs.kpis && (
@@ -4992,6 +5100,112 @@ export function DashboardWorkspace(props: {
                 >
                   {props.appUrl}/.well-known/apple-developer-merchantid-domain-association
                 </a>
+              </p>
+            </div>
+
+            {/* Conversion Pixels (Meta, GA4, TikTok) */}
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Píxeles de conversión y analítica (opcional)
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Dispara automáticamente <code className="font-mono">InitiateCheckout</code> al abrir el checkout y <code className="font-mono">Purchase</code> al confirmarse el pago.
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">
+                    Meta Pixel ID
+                  </label>
+                  <input
+                    value={storeMetaPixelEdit}
+                    onChange={(e) => setStoreMetaPixelEdit(e.target.value)}
+                    placeholder="123456789012345"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">
+                    Google Analytics 4 (GA4)
+                  </label>
+                  <input
+                    value={storeGa4Edit}
+                    onChange={(e) => setStoreGa4Edit(e.target.value)}
+                    placeholder="G-XXXXXXXXXX"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">
+                    TikTok Pixel ID
+                  </label>
+                  <input
+                    value={storeTiktokPixelEdit}
+                    onChange={(e) => setStoreTiktokPixelEdit(e.target.value)}
+                    placeholder="CXXXXXXXXXXXXXXXXX"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Abandoned Checkout Recovery */}
+            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="flex cursor-pointer items-center gap-2.5 text-sm font-bold text-slate-900">
+                  <input
+                    type="checkbox"
+                    checked={storeAbandonedRecoveryEdit}
+                    onChange={(e) =>
+                      setStoreAbandonedRecoveryEdit(e.target.checked)
+                    }
+                    className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                  />
+                  <span>Recuperación automática de pagos abandonados</span>
+                </label>
+                <button
+                  type="button"
+                  disabled={runningAbandonedRecovery}
+                  onClick={async () => {
+                    setRunningAbandonedRecovery(true);
+                    setError("");
+                    setFeedback("");
+                    try {
+                      const res = await fetch("/api/admin/abandoned-recovery", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ storeId: selectedStoreId }),
+                      });
+                      const data = (await res.json()) as {
+                        sent?: number;
+                        checked?: number;
+                        skippedAlreadyPaid?: number;
+                        error?: string;
+                      };
+                      if (!res.ok) {
+                        setError(
+                          data.error ||
+                            "No se pudo ejecutar la recuperación de pagos.",
+                        );
+                      } else {
+                        setFeedback(
+                          `Revisadas ${data.checked ?? 0} órdenes pendientes (>1h): ${data.sent ?? 0} recordatorio(s) enviados.`,
+                        );
+                      }
+                    } finally {
+                      setRunningAbandonedRecovery(false);
+                    }
+                  }}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  {runningAbandonedRecovery
+                    ? "Revisando..."
+                    : "Revisar y enviar ahora"}
+                </button>
+              </div>
+              <p className="text-xs text-slate-500">
+                Si un comprador deja una orden en <code className="font-mono">pending</code> por más de 1 hora sin haber completado la compra, PayFlan le envía 1 solo correo amable con su enlace directo para retomar el pago.
               </p>
             </div>
 
