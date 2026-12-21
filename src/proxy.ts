@@ -110,31 +110,9 @@ export function proxy(request: NextRequest) {
     request.nextUrl.protocol === "https:" ||
     Boolean(appUrl?.startsWith("https://"));
 
-  // 1. Force HTTPS when deployed behind HTTPS APP_URL and hit over plaintext HTTP
-  if (
-    !isDev &&
-    !isLocalHost &&
-    appUrl?.startsWith("https://") &&
-    forwardedProto === "http" &&
-    pathname !== "/api/health"
-  ) {
-    const fallbackHost = (() => {
-      try {
-        return new URL(appUrl).host;
-      } catch {
-        return "";
-      }
-    })();
-    const targetHost =
-      host && !host.startsWith("0.0.0.0") ? host : fallbackHost;
-    if (targetHost) {
-      const httpsUrl = request.nextUrl.clone();
-      httpsUrl.protocol = "https:";
-      httpsUrl.host = targetHost;
-      httpsUrl.port = "";
-      return NextResponse.redirect(httpsUrl, 307);
-    }
-  }
+  // Note: HTTPS redirection is intentionally delegated to the edge / reverse proxy
+  // (Cloudflare, Nginx, Caddy, aaPanel) to avoid infinite redirect loops when an
+  // upstream proxy forwards X-Forwarded-Proto: http to the internal Docker container.
 
   const isApi = pathname.startsWith("/api/");
   const clientIp = getClientIp(request);
