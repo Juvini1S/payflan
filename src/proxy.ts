@@ -118,9 +118,22 @@ export function proxy(request: NextRequest) {
     forwardedProto === "http" &&
     pathname !== "/api/health"
   ) {
-    const httpsUrl = request.nextUrl.clone();
-    httpsUrl.protocol = "https:";
-    return NextResponse.redirect(httpsUrl, 308);
+    const fallbackHost = (() => {
+      try {
+        return new URL(appUrl).host;
+      } catch {
+        return "";
+      }
+    })();
+    const targetHost =
+      host && !host.startsWith("0.0.0.0") ? host : fallbackHost;
+    if (targetHost) {
+      const httpsUrl = request.nextUrl.clone();
+      httpsUrl.protocol = "https:";
+      httpsUrl.host = targetHost;
+      httpsUrl.port = "";
+      return NextResponse.redirect(httpsUrl, 307);
+    }
   }
 
   const isApi = pathname.startsWith("/api/");
