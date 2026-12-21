@@ -259,6 +259,9 @@ export const whopGateway: PaymentGatewayAdapter = {
       // Keep `initial_price: 0` on subscriptions so the buyer is only charged once today.
       initial_price: isSubscription ? 0 : priceDecimal,
       currency: currencyLower,
+      // Keep checkout strictly in the product's base currency (e.g. USD) instead of
+      // local presentment conversion, which unlocks ACH, Wire, and Crypto methods.
+      adaptive_pricing_enabled: false,
     };
 
     if (productId) {
@@ -285,12 +288,7 @@ export const whopGateway: PaymentGatewayAdapter = {
       variantPayload.billing_period = input.billingInterval === "year" ? 365 : 30;
     }
 
-    const checkout = await whopRequest<{
-      id: string;
-      purchase_url?: string;
-      variant?: { id?: string };
-      plan?: { id?: string };
-    }>(ctx.mode, "/checkout_configurations", apiKey, {
+    const checkoutBody = {
       account_id: accountId,
       mode: "payment",
       redirect_url: input.successUrl,
@@ -302,7 +300,40 @@ export const whopGateway: PaymentGatewayAdapter = {
         ...(input.metadata ?? {}),
       },
       variant: variantPayload,
-    });
+    };
+
+    let checkout: {
+      id: string;
+      purchase_url?: string;
+      variant?: { id?: string };
+      plan?: { id?: string };
+    };
+    try {
+      checkout = await whopRequest<{
+        id: string;
+        purchase_url?: string;
+        variant?: { id?: string };
+        plan?: { id?: string };
+      }>(ctx.mode, "/checkout_configurations", apiKey, checkoutBody);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (/adaptive_pricing/i.test(msg)) {
+        const { adaptive_pricing_enabled: _unused, ...fallbackVariant } =
+          variantPayload;
+        void _unused;
+        checkout = await whopRequest<{
+          id: string;
+          purchase_url?: string;
+          variant?: { id?: string };
+          plan?: { id?: string };
+        }>(ctx.mode, "/checkout_configurations", apiKey, {
+          ...checkoutBody,
+          variant: fallbackVariant,
+        });
+      } else {
+        throw err;
+      }
+    }
 
     if (!checkout.purchase_url) {
       throw new Error("Whop did not return a purchase_url.");
