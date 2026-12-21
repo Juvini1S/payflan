@@ -4,17 +4,27 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { formatMoney } from "@/lib/pricing";
 import { PoweredByBadge } from "./PoweredByBadge";
+import { StorefrontCartDrawer, type CartItemEntry } from "./StorefrontCartDrawer";
 import { ThemeToggle } from "./ThemeToggle";
 
 export interface StorefrontStore {
   id: string;
   slug: string;
   name: string;
+  storeType?: string;
   description: string;
   logoUrl: string | null;
   primaryColor: string;
   defaultCurrency: string;
   supportEmail: string | null;
+}
+
+export interface StorefrontGateway {
+  provider: string;
+  displayName: string;
+  mode: string;
+  feePercent?: number;
+  feeFixedCents?: number;
 }
 
 export interface StorefrontProduct {
@@ -24,6 +34,9 @@ export interface StorefrontProduct {
   description: string;
   category: string;
   coverUrl: string | null;
+  deliveryType?: string;
+  stockQuantity?: number | null;
+  shippingCents?: number;
   pricingModel: string;
   billingInterval: string | null;
   basePriceCents: number;
@@ -38,12 +51,70 @@ export function StorefrontView(props: {
   store: StorefrontStore;
   products: StorefrontProduct[];
   enabledGatewayNames: string[];
+  enabledGateways?: StorefrontGateway[];
   explicitStoreSlug?: string;
   isOwner?: boolean;
   hidePoweredBy?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cartItems, setCartItems] = useState<CartItemEntry[]>([]);
+
+  const supportsCart =
+    props.store.storeType === "physical" ||
+    props.store.storeType === "hybrid" ||
+    props.products.some((p) => p.deliveryType === "physical");
+  const totalCartUnits = cartItems.reduce((s, i) => s + i.quantity, 0);
+
+  function addToCart(product: StorefrontProduct) {
+    setCartItems((prev) => {
+      const existing = prev.find((i) => i.product.id === product.id);
+      const maxQty =
+        product.deliveryType === "physical" &&
+        product.stockQuantity !== null &&
+        product.stockQuantity !== undefined
+          ? Math.max(0, product.stockQuantity)
+          : 50;
+      if (maxQty === 0) return prev;
+      if (existing) {
+        return prev.map((i) =>
+          i.product.id === product.id
+            ? { ...i, quantity: Math.min(maxQty, i.quantity + 1) }
+            : i,
+        );
+      }
+      return [
+        ...prev,
+        {
+          product: {
+            id: product.id,
+            name: product.name,
+            coverUrl: product.coverUrl,
+            deliveryType: product.deliveryType || "mixed",
+            stockQuantity: product.stockQuantity,
+            shippingCents: product.shippingCents,
+            basePriceCents: product.basePriceCents,
+            currency: product.currency,
+          },
+          quantity: 1,
+        },
+      ];
+    });
+    setCartOpen(true);
+  }
+
+  function updateCartQty(productId: string, delta: number) {
+    setCartItems((prev) =>
+      prev
+        .map((i) =>
+          i.product.id === productId
+            ? { ...i, quantity: i.quantity + delta }
+            : i,
+        )
+        .filter((i) => i.quantity > 0),
+    );
+  }
 
   const brandColor = props.store.primaryColor || "#059669";
 
@@ -119,6 +190,21 @@ export function StorefrontView(props: {
           </Link>
 
           <nav className="flex items-center gap-2 sm:gap-2.5">
+            {supportsCart && (
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                className="relative inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50/40 hover:text-emerald-800 sm:text-sm"
+              >
+                <span>🛒</span>
+                <span>Carrito</span>
+                {totalCartUnits > 0 && (
+                  <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                    {totalCartUnits}
+                  </span>
+                )}
+              </button>
+            )}
             <Link
               href="/portal"
               className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 sm:text-sm"
@@ -145,7 +231,13 @@ export function StorefrontView(props: {
             <div className="max-w-3xl">
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/80 bg-emerald-50 px-3.5 py-1 text-xs font-semibold text-emerald-800">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                <span>Tienda oficial · Entrega digital inmediata</span>
+                <span>
+                  {props.store.storeType === "physical"
+                    ? "Tienda oficial · Envíos a domicilio"
+                    : props.store.storeType === "hybrid"
+                      ? "Tienda oficial · Digital y Envíos"
+                      : "Tienda oficial · Entrega digital inmediata"}
+                </span>
               </div>
 
               <div className="mt-5 flex items-center gap-4">
@@ -395,9 +487,37 @@ export function StorefrontView(props: {
                           )}
                         </p>
                       </div>
-                      <span className="btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold transition">
-                        Ver producto →
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {supportsCart &&
+                          product.pricingModel === "one_time" &&
+                          product.variantCount === 0 && (
+                            <button
+                              type="button"
+                              disabled={
+                                product.deliveryType === "physical" &&
+                                product.stockQuantity !== null &&
+                                product.stockQuantity !== undefined &&
+                                product.stockQuantity <= 0
+                              }
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                addToCart(product);
+                              }}
+                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-40"
+                            >
+                              {product.deliveryType === "physical" &&
+                              product.stockQuantity !== null &&
+                              product.stockQuantity !== undefined &&
+                              product.stockQuantity <= 0
+                                ? "Agotado"
+                                : "+ Carrito"}
+                            </button>
+                          )}
+                        <span className="btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold transition">
+                          Ver producto →
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </Link>
@@ -447,6 +567,23 @@ export function StorefrontView(props: {
           </div>
         </div>
       </footer>
+
+      {supportsCart && (
+        <StorefrontCartDrawer
+          open={cartOpen}
+          onClose={() => setCartOpen(false)}
+          storeId={props.store.id}
+          storeName={props.store.name}
+          defaultCurrency={props.store.defaultCurrency}
+          items={cartItems}
+          gateways={props.enabledGateways ?? []}
+          onUpdateQty={updateCartQty}
+          onRemoveItem={(id) =>
+            setCartItems((prev) => prev.filter((i) => i.product.id !== id))
+          }
+          onClearCart={() => setCartItems([])}
+        />
+      )}
     </div>
   );
 }

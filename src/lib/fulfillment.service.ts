@@ -187,8 +187,37 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     where: eq(products.id, order.productId),
   });
 
-  // Decrement physical stock atomically when a physical order is paid
-  if (
+  // Decrement physical stock atomically when a physical or multi-item cart order is paid
+  let parsedCartItems: Array<{
+    productId: string;
+    name: string;
+    quantity: number;
+    deliveryType?: string;
+  }> = [];
+  if (order.customDataJson) {
+    try {
+      const meta = JSON.parse(order.customDataJson) as { cart_items?: string };
+      if (meta.cart_items) {
+        parsedCartItems = JSON.parse(meta.cart_items);
+      }
+    } catch {
+      parsedCartItems = [];
+    }
+  }
+
+  if (parsedCartItems.length > 0) {
+    for (const item of parsedCartItems) {
+      if (item.deliveryType === "physical" && item.quantity > 0) {
+        await db
+          .update(products)
+          .set({
+            stockQuantity: sql`CASE WHEN ${products.stockQuantity} IS NULL THEN NULL ELSE MAX(0, ${products.stockQuantity} - ${Math.max(1, Math.floor(item.quantity))}) END`,
+            updatedAt: now,
+          })
+          .where(eq(products.id, item.productId));
+      }
+    }
+  } else if (
     product?.deliveryType === "physical" &&
     product.stockQuantity !== null &&
     product.stockQuantity !== undefined

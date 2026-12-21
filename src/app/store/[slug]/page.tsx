@@ -47,6 +47,7 @@ export default async function StoreBySlugPage(props: {
       store={data.store}
       products={data.products}
       enabledGatewayNames={data.enabledGatewayNames}
+      enabledGateways={data.enabledGateways}
       explicitStoreSlug={store.slug}
       isOwner={Boolean(auth && auth.user.id === store.ownerId)}
       hidePoweredBy={Boolean(canWhiteLabel && store.whiteLabelEnabled)}

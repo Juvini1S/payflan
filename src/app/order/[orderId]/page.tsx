@@ -285,6 +285,42 @@ export default async function OrderStatusPage(props: {
           </div>
         )}
 
+        {(() => {
+          if (!order.customDataJson) return null;
+          try {
+            const meta = JSON.parse(order.customDataJson) as { cart_items?: string };
+            if (!meta.cart_items) return null;
+            const items = JSON.parse(meta.cart_items) as Array<{
+              productId: string;
+              name: string;
+              quantity: number;
+              unitPriceCents: number;
+            }>;
+            if (!Array.isArray(items) || items.length === 0) return null;
+            return (
+              <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs">
+                <p className="font-bold uppercase tracking-wider text-slate-500">
+                  Artículos del pedido
+                </p>
+                <ul className="mt-2 space-y-1 text-slate-700">
+                  {items.map((it) => (
+                    <li key={it.productId} className="flex justify-between gap-2">
+                      <span>
+                        {it.name} <strong>×{it.quantity}</strong>
+                      </span>
+                      <span className="tabular-nums font-medium">
+                        {formatMoney(it.unitPriceCents * it.quantity, order.currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          } catch {
+            return null;
+          }
+        })()}
+
         {order.status === "paid" && (order.shippingStatus || order.shippingAddressJson) && (() => {
           let addr: {
             fullName?: string;

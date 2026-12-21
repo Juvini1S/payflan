@@ -10,9 +10,11 @@ import {
   stores,
 } from "@/db/schema";
 import type {
+  StorefrontGateway,
   StorefrontProduct,
   StorefrontStore,
 } from "@/components/StorefrontView";
+import { parseGatewayFeeConfig } from "./pricing";
 
 export async function loadStorefrontData(
   store: typeof stores.$inferSelect,
@@ -20,6 +22,7 @@ export async function loadStorefrontData(
   store: StorefrontStore;
   products: StorefrontProduct[];
   enabledGatewayNames: string[];
+  enabledGateways: StorefrontGateway[];
 }> {
   const db = await getDb();
   const [publishedProducts, variants, files, gateways] = await Promise.all([
@@ -50,6 +53,31 @@ export async function loadStorefrontData(
   const enabledGatewayNames = Array.from(
     new Set(gateways.map((g) => g.displayName)),
   );
+  const uniqueGateways = Array.from(
+    gateways
+      .reduce((map, g) => {
+        const prev = map.get(g.provider);
+        if (!prev || g.mode === "live") map.set(g.provider, g);
+        return map;
+      }, new Map<string, (typeof gateways)[number]>())
+      .values(),
+  );
+  const enabledGateways: StorefrontGateway[] = uniqueGateways.map((g) => {
+    let parsedPublic: unknown = {};
+    try {
+      parsedPublic = JSON.parse(g.publicConfigJson || "{}");
+    } catch {
+      parsedPublic = {};
+    }
+    const fee = parseGatewayFeeConfig(parsedPublic);
+    return {
+      provider: g.provider,
+      displayName: g.displayName,
+      mode: g.mode,
+      feePercent: fee.feePercent,
+      feeFixedCents: fee.feeFixedCents,
+    };
+  });
 
   const storefrontProducts: StorefrontProduct[] = publishedProducts.map((p) => {
     const prodVariants = variants.filter((v) => v.productId === p.id);
@@ -66,6 +94,9 @@ export async function loadStorefrontData(
       description: p.description,
       category: p.category,
       coverUrl: p.coverUrl,
+      deliveryType: p.deliveryType,
+      stockQuantity: p.stockQuantity,
+      shippingCents: p.shippingCents,
       pricingModel: p.pricingModel,
       billingInterval: p.billingInterval,
       basePriceCents: p.basePriceCents,
@@ -82,6 +113,7 @@ export async function loadStorefrontData(
       id: store.id,
       slug: store.slug,
       name: store.name,
+      storeType: store.storeType,
       description: store.description,
       logoUrl: store.logoUrl,
       primaryColor: store.primaryColor,
@@ -90,5 +122,6 @@ export async function loadStorefrontData(
     },
     products: storefrontProducts,
     enabledGatewayNames,
+    enabledGateways,
   };
 }
