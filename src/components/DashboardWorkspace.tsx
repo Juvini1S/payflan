@@ -6,6 +6,12 @@ import { useRouter } from "next/navigation";
 import type { GatewayMetadata } from "@/gateways/types";
 import type { VerifiedLicenseResult } from "@/lib/platform-license";
 import { formatMoney } from "@/lib/pricing";
+import {
+  detectDefaultFeeRegion,
+  FEE_REGION_OPTIONS,
+  getGatewayFeePreset,
+  type FeeRegionId,
+} from "@/lib/gateway-fee-presets";
 import type {
   WebhookCatalogProvider,
   WebhookProductPreset,
@@ -390,6 +396,14 @@ export function DashboardWorkspace(props: {
   );
   const [gwFeePercent, setGwFeePercent] = useState("");
   const [gwFeeFixed, setGwFeeFixed] = useState("");
+  const [feeRegion, setFeeRegion] = useState<FeeRegionId>(() =>
+    detectDefaultFeeRegion(
+      activeStore?.defaultCurrency,
+      typeof Intl !== "undefined"
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone
+        : undefined,
+    ),
+  );
   const [editingFeeGwId, setEditingFeeGwId] = useState<string | null>(null);
   const [editFeePct, setEditFeePct] = useState("");
   const [editFeeFixed, setEditFeeFixed] = useState("");
@@ -4403,13 +4417,49 @@ export function DashboardWorkspace(props: {
               )}
 
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2.5">
-                <div>
-                  <p className="text-xs font-semibold text-slate-800">
-                    Comisión de pasarela al comprador (opcional)
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Si deseas trasladar el fee al cliente, aparecerá desglosado en el Resumen de orden antes de pagar. Déjalo en 0 si la tienda lo absorbe.
-                  </p>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-800">
+                      Comisión de pasarela al comprador (opcional)
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Si deseas trasladar el fee al cliente, aparecerá desglosado en el Resumen de orden antes de pagar. Déjalo en 0 si la tienda lo absorbe.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <select
+                      aria-label="País o región de comisiones"
+                      value={feeRegion}
+                      onChange={(e) => setFeeRegion(e.target.value as FeeRegionId)}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700"
+                    >
+                      {FEE_REGION_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const preset = getGatewayFeePreset(
+                          gwProvider,
+                          feeRegion,
+                          activeStore?.defaultCurrency || "USD",
+                        );
+                        setGwFeePercent(
+                          preset.feePercent > 0 ? String(preset.feePercent) : "0",
+                        );
+                        setGwFeeFixed(
+                          preset.feeFixed > 0 ? preset.feeFixed.toFixed(2) : "0",
+                        );
+                        setFeedback(`Tarifa sugerida aplicada: ${preset.note}`);
+                      }}
+                      className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                    >
+                      ⚡ Autocompletar tarifa
+                    </button>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -4532,44 +4582,90 @@ export function DashboardWorkspace(props: {
                         </div>
 
                         {isEditing && (
-                          <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-2.5">
-                            <div className="w-28">
-                              <label className="block text-[11px] font-medium text-slate-500">
-                                Fee (%)
-                              </label>
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                max="25"
-                                placeholder="0"
-                                value={editFeePct}
-                                onChange={(e) => setEditFeePct(e.target.value)}
-                                className="mt-0.5 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
-                              />
+                          <div className="space-y-2 border-t border-slate-100 pt-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <select
+                                aria-label="Región de tarifa sugerida"
+                                value={feeRegion}
+                                onChange={(e) =>
+                                  setFeeRegion(e.target.value as FeeRegionId)
+                                }
+                                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700"
+                              >
+                                {FEE_REGION_OPTIONS.map((opt) => (
+                                  <option key={opt.id} value={opt.id}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const preset = getGatewayFeePreset(
+                                    g.provider,
+                                    feeRegion,
+                                    activeStore?.defaultCurrency || "USD",
+                                  );
+                                  setEditFeePct(
+                                    preset.feePercent > 0
+                                      ? String(preset.feePercent)
+                                      : "0",
+                                  );
+                                  setEditFeeFixed(
+                                    preset.feeFixed > 0
+                                      ? preset.feeFixed.toFixed(2)
+                                      : "0",
+                                  );
+                                  setFeedback(
+                                    `Tarifa sugerida (${g.displayName}): ${preset.note}`,
+                                  );
+                                }}
+                                className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                              >
+                                ⚡ Autocompletar tarifa
+                              </button>
                             </div>
-                            <div className="w-32">
-                              <label className="block text-[11px] font-medium text-slate-500">
-                                Fijo ({activeStore?.defaultCurrency || "USD"})
-                              </label>
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                placeholder="0.00"
-                                value={editFeeFixed}
-                                onChange={(e) => setEditFeeFixed(e.target.value)}
-                                className="mt-0.5 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
-                              />
+                            <div className="flex flex-wrap items-end gap-2">
+                              <div className="w-28">
+                                <label className="block text-[11px] font-medium text-slate-500">
+                                  Fee (%)
+                                </label>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  max="25"
+                                  placeholder="0"
+                                  value={editFeePct}
+                                  onChange={(e) => setEditFeePct(e.target.value)}
+                                  className="mt-0.5 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+                                />
+                              </div>
+                              <div className="w-32">
+                                <label className="block text-[11px] font-medium text-slate-500">
+                                  Fijo ({activeStore?.defaultCurrency || "USD"})
+                                </label>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  placeholder="0.00"
+                                  value={editFeeFixed}
+                                  onChange={(e) =>
+                                    setEditFeeFixed(e.target.value)
+                                  }
+                                  className="mt-0.5 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                disabled={savingFeeGwId === g.id}
+                                onClick={() => void handleSaveGatewayFee(g.id)}
+                                className="rounded-lg btn-primary px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                              >
+                                {savingFeeGwId === g.id ? "..." : "Guardar fee"}
+                              </button>
                             </div>
-                            <button
-                              type="button"
-                              disabled={savingFeeGwId === g.id}
-                              onClick={() => void handleSaveGatewayFee(g.id)}
-                              className="rounded-lg btn-primary px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-                            >
-                              {savingFeeGwId === g.id ? "..." : "Guardar fee"}
-                            </button>
                           </div>
                         )}
                       </div>
