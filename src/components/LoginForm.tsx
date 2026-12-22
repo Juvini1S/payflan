@@ -4,14 +4,18 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ThemeToggle } from "./ThemeToggle";
+import { LanguageToggle } from "./LanguageToggle";
 import { CustomSelect } from "./CustomSelect";
 import { BrandLogo } from "./BrandLogo";
+import type { AppLocale } from "@/lib/i18n";
 
 export function LoginForm(props: {
+  locale?: AppLocale;
   allowRegistration?: boolean;
   isFirstSetup?: boolean;
   initialMode?: "login" | "register";
 }) {
+  const isEs = props.locale === "es";
   const allowRegistration = props.allowRegistration ?? true;
   const isFirstSetup = props.isFirstSetup ?? false;
   const router = useRouter();
@@ -23,7 +27,7 @@ export function LoginForm(props: {
   const [storeType, setStoreType] = useState<"digital" | "physical" | "hybrid">(
     "digital",
   );
-  const [currency, setCurrency] = useState("GTQ");
+  const [currency, setCurrency] = useState(isEs ? "GTQ" : "USD");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -104,11 +108,14 @@ export function LoginForm(props: {
         {/* Center Pitch & Highlights */}
         <div className="relative z-10 my-auto py-10">
           <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-slate-950 xl:text-[34px]">
-            Cobra directo con tu propia infraestructura.
+            {isEs
+              ? "Cobra directo con tu propia infraestructura."
+              : "Accept payments on your own infrastructure."}
           </h2>
           <p className="mt-3.5 max-w-md text-sm leading-6 text-slate-600">
-            Administra tus productos digitales, licencias, suscripciones y
-            pasarelas desde un solo panel, sin comisiones intermedias.
+            {isEs
+              ? "Administra tus productos digitales y físicos, licencias, suscripciones y pasarelas desde un solo panel, sin comisiones intermedias."
+              : "Manage digital & physical products, software licenses, subscriptions, and 15 gateways from one panel with 0% platform fees."}
           </p>
 
           <div className="mt-8 space-y-4">
@@ -195,8 +202,9 @@ export function LoginForm(props: {
               href="/portal"
               className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
             >
-              Portal de Clientes
+              {isEs ? "Portal de Clientes" : "Customer Portal"}
             </Link>
+            <LanguageToggle initialLocale={props.locale} />
             <ThemeToggle variant="icon" />
           </div>
         </div>
@@ -208,24 +216,30 @@ export function LoginForm(props: {
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 {mode === "register"
-                  ? "Configuración inicial"
+                  ? isEs ? "Configuración inicial" : "Initial setup"
                   : mode === "forgot"
-                    ? "Recuperación segura"
-                    : "Panel de comercio"}
+                    ? isEs ? "Recuperación segura" : "Secure recovery"
+                    : isEs ? "Panel de comercio" : "Merchant dashboard"}
               </span>
               <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">
                 {mode === "register"
-                  ? "Crear cuenta y tienda"
+                  ? isEs ? "Crear cuenta y tienda" : "Create account & store"
                   : mode === "forgot"
-                    ? "Restablecer contraseña"
-                    : "Bienvenido de vuelta"}
+                    ? isEs ? "Restablecer contraseña" : "Reset password"
+                    : isEs ? "Bienvenido de vuelta" : "Welcome back"}
               </h1>
               <p className="mt-1.5 text-sm text-slate-500">
                 {mode === "register"
-                  ? "Configura tu cuenta de administrador y tu primera tienda en segundos."
+                  ? isEs
+                    ? "Configura tu cuenta de administrador y tu primera tienda en segundos."
+                    : "Set up your owner account and first store in seconds."
                   : mode === "forgot"
-                    ? "Te enviaremos un enlace de un solo uso válido por 30 minutos."
-                    : "Inicia sesión para gestionar ventas, licencias y pasarelas."}
+                    ? isEs
+                      ? "Te enviaremos un enlace de un solo uso válido por 30 minutos."
+                      : "We'll send you a one-time reset link valid for 30 minutes."
+                    : isEs
+                      ? "Inicia sesión para gestionar ventas, licencias y pasarelas."
+                      : "Sign in to manage orders, licenses, and payment gateways."}
               </p>
             </div>
 
@@ -244,7 +258,7 @@ export function LoginForm(props: {
                       : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
-                  Entrar
+                  {isEs ? "Entrar" : "Sign in"}
                 </button>
                 <button
                   type="button"
@@ -259,7 +273,7 @@ export function LoginForm(props: {
                       : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
-                  Registrarse
+                  {isEs ? "Registrarse" : "Sign up"}
                 </button>
               </div>
             )}

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { requireSession } from "@/lib/auth";
 import { getEnv } from "@/lib/env";
+import { getServerLocale } from "@/lib/i18n.server";
 import { LoginForm } from "@/components/LoginForm";
 
 export const dynamic = "force-dynamic";
@@ -27,8 +28,11 @@ export default async function LoginPage(props: {
       ? "register"
       : "login";
 
+  const locale = await getServerLocale();
+
   return (
     <LoginForm
+      locale={locale}
       allowRegistration={allowRegistration}
       isFirstSetup={isFirstSetup}
       initialMode={initialMode}

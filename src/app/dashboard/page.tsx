@@ -24,6 +24,7 @@ import { getAppUrl, getEnv } from "@/lib/env";
 import { getPlatformLicenseStatus } from "@/lib/platform-license.service";
 import { parseGatewayFeeConfig } from "@/lib/pricing";
 import { discoverStoreWebhookPresets } from "@/lib/webhook-presets.service";
+import { getServerLocale } from "@/lib/i18n.server";
 import { DashboardWorkspace } from "@/components/DashboardWorkspace";
 
 export const dynamic = "force-dynamic";
@@ -414,9 +415,12 @@ export default async function DashboardPage(props: {
     };
   }
 
+  const locale = await getServerLocale();
+
   return (
     <DashboardWorkspace
       key={activeStore?.id ?? "no-store"}
+      locale={locale}
       user={{ name: auth.user.name, email: auth.user.email }}
       appUrl={appUrl}
       defaultExternalLicenseApiUrl={(await getEnv("EXTERNAL_LICENSE_API_URL"))?.trim() || ""}

@@ -127,8 +127,11 @@ export default async function HomePage() {
     ? hubStores[0]?.logoUrl ?? null
     : null;
 
+  const locale = await getServerLocale();
+
   return (
     <InstanceHub
+      locale={locale}
       stores={hubStores}
       hasAnyUser={hasAnyUser}
       currentUser={

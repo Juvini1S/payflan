@@ -24,6 +24,8 @@ import {
 } from "@/lib/platform-license";
 import { CustomSelect } from "./CustomSelect";
 import { BrandLogo } from "./BrandLogo";
+import { LanguageToggle } from "./LanguageToggle";
+import type { AppLocale } from "@/lib/i18n";
 import { IssuedProLedgerPanel } from "./IssuedProLedgerPanel";
 import { SecurityAuditPanel } from "./SecurityAuditPanel";
 import { StoreProSettingsPanel } from "./StoreProSettingsPanel";
@@ -225,6 +227,7 @@ function formatFileSize(bytes: number): string {
 }
 
 export function DashboardWorkspace(props: {
+  locale?: AppLocale;
   user: { name: string; email: string };
   appUrl: string;
   defaultExternalLicenseApiUrl?: string;
@@ -263,6 +266,7 @@ export function DashboardWorkspace(props: {
     }>;
   } | null;
 }) {
+  const isEs = props.locale === "es";
   const router = useRouter();
   const validTabs: DashboardTab[] = [
     "orders",
@@ -2045,20 +2049,20 @@ export function DashboardWorkspace(props: {
   })();
 
   const TAB_TITLES: Record<DashboardTab, string> = {
-    orders: "Inicio",
+    orders: isEs ? "Inicio" : "Overview",
     products:
       activeStore?.storeType === "physical"
-        ? "Productos e Inventario"
-        : "Productos & Archivos",
-    customers: "Clientes",
-    licenses: "Licencias",
-    coupons: "Cupones",
-    gateways: "Pasarelas de Pago",
+        ? isEs ? "Productos e Inventario" : "Products & Inventory"
+        : isEs ? "Productos & Archivos" : "Products & Files",
+    customers: isEs ? "Clientes" : "Customers",
+    licenses: isEs ? "Licencias" : "Licenses",
+    coupons: isEs ? "Cupones" : "Coupons",
+    gateways: isEs ? "Pasarelas de Pago" : "Payment Gateways",
     developers: "API & Webhooks",
-    settings: "Tienda & Marca",
-    security: "Seguridad & Auditoría",
-    setup: "Puesta en marcha",
-    pro: "Multi-tienda & Pro",
+    settings: isEs ? "Tienda & Marca" : "Store & Brand",
+    security: isEs ? "Seguridad & Auditoría" : "Security & Audit",
+    setup: isEs ? "Puesta en marcha" : "Getting Started",
+    pro: isEs ? "Multi-tienda & Pro" : "Multi-store & Pro",
   };
 
   function selectTab(nextTab: DashboardTab) {
@@ -2081,23 +2085,26 @@ export function DashboardWorkspace(props: {
     <div className="flex h-full flex-col justify-between bg-white px-4 py-5">
       <div className="space-y-6">
         {/* Brand */}
-        <div className="flex items-center justify-between px-2">
-          <Link
-            href={`/dashboard?store=${encodeURIComponent(selectedStoreId)}`}
-            onClick={() => selectTab("orders")}
-          >
-            <BrandLogo size="md" />
-          </Link>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${
-              props.initialLicense.valid
-                ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80"
-                : "bg-slate-100 text-slate-600"
-            }`}
-          >
-            {props.initialLicense.valid ? "PRO" : "CORE"}
-          </span>
-        </div>
+          <div className="flex items-center justify-between px-2">
+            <Link
+              href={`/dashboard?store=${encodeURIComponent(selectedStoreId)}`}
+              onClick={() => selectTab("orders")}
+            >
+              <BrandLogo size="md" />
+            </Link>
+            <div className="flex items-center gap-1.5">
+              <LanguageToggle initialLocale={props.locale} />
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${
+                  props.initialLicense.valid
+                    ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {props.initialLicense.valid ? "PRO" : "CORE"}
+              </span>
+            </div>
+          </div>
 
         {/* Navigation */}
         <nav className="space-y-1.5 text-[13.5px]">
@@ -2123,7 +2130,7 @@ export function DashboardWorkspace(props: {
                 d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z"
               />
             </svg>
-            <span>Inicio</span>
+            <span>{isEs ? "Inicio" : "Overview"}</span>
           </button>
 
           {/* Store group (collapsible with vertical tree line) */}
@@ -2147,7 +2154,7 @@ export function DashboardWorkspace(props: {
                     d="M3 9l1.5-5h15L21 9M4 9h16v10a1 1 0 01-1 1H5a1 1 0 01-1-1V9z"
                   />
                 </svg>
-                <span>Tienda</span>
+                <span>{isEs ? "Tienda" : "Store"}</span>
               </span>
               <span className="text-[10px] text-slate-400">
                 {storeGroupOpen ? "▴" : "▾"}
@@ -2158,15 +2165,15 @@ export function DashboardWorkspace(props: {
               <div className="ml-5 mt-1 space-y-0.5 border-l border-slate-200/90 pl-3">
                 {(
                   [
-                    ["products", "Productos", props.initialProducts.length],
-                    ["customers", "Clientes", props.crmCustomers?.length ?? 0],
+                    ["products", isEs ? "Productos" : "Products", props.initialProducts.length],
+                    ["customers", isEs ? "Clientes" : "Customers", props.crmCustomers?.length ?? 0],
                     ...(activeStore?.storeType !== "physical"
                       ? ([
-                          ["licenses", "Licencias", props.initialLicenses.length],
+                          ["licenses", isEs ? "Licencias" : "Licenses", props.initialLicenses.length],
                         ] as const)
                       : []),
-                    ["coupons", "Cupones", props.initialCoupons.length],
-                    ["gateways", "Pasarelas", enabledGatewaysCount],
+                    ["coupons", isEs ? "Cupones" : "Coupons", props.initialCoupons.length],
+                    ["gateways", isEs ? "Pasarelas" : "Gateways", enabledGatewaysCount],
                   ] as const
                 ).map(([id, label, count]) => {
                   const active = tab === id;
@@ -2235,7 +2242,7 @@ export function DashboardWorkspace(props: {
                     d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"
                   />
                 </svg>
-                <span>Plataforma</span>
+                <span>{isEs ? "Plataforma" : "Platform"}</span>
               </span>
               <span className="text-[10px] text-slate-400">
                 {platformGroupOpen ? "▴" : "▾"}
@@ -2246,11 +2253,11 @@ export function DashboardWorkspace(props: {
               <div className="ml-5 mt-1 space-y-0.5 border-l border-slate-200/90 pl-3">
                 {(
                   [
-                    ["setup", "Puesta en marcha"],
+                    ["setup", isEs ? "Puesta en marcha" : "Getting Started"],
                     ["developers", "API & Webhooks"],
-                    ["settings", "Tienda & Marca"],
-                    ["security", "Seguridad & Auditoría"],
-                    ["pro", "Multi-tienda & Pro"],
+                    ["settings", isEs ? "Tienda & Marca" : "Store & Brand"],
+                    ["security", isEs ? "Seguridad & Auditoría" : "Security & Audit"],
+                    ["pro", isEs ? "Multi-tienda & Pro" : "Multi-store & Pro"],
                   ] as const
                 ).map(([id, label]) => {
                   const active = tab === id;
@@ -2778,7 +2785,7 @@ export function DashboardWorkspace(props: {
                   <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        Ganancia neta
+                        {isEs ? "Ganancia neta" : "Net earnings"}
                       </p>
                       <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
                     </div>
@@ -2786,10 +2793,12 @@ export function DashboardWorkspace(props: {
                       {Object.keys(revenueByCurrency).length === 0 ? (
                         <>
                           <p className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-                            {formatMoney(0, activeStore?.defaultCurrency || "GTQ")}
+                            {formatMoney(0, activeStore?.defaultCurrency || "USD")}
                           </p>
                           <p className="text-xs text-slate-500">
-                            Sin comisiones de pasarela
+                            {isEs
+                              ? "Sin comisiones de pasarela"
+                              : "Excluding gateway fees"}
                           </p>
                         </>
                       ) : (
@@ -2800,8 +2809,12 @@ export function DashboardWorkspace(props: {
                             </p>
                             <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
                               {totals.feeCents > 0
-                                ? `Bruto: ${formatMoney(totals.grossCents, cur)} · Comisión: ${formatMoney(totals.feeCents, cur)}`
-                                : `Bruto cobrado: ${formatMoney(totals.grossCents, cur)}`}
+                                ? isEs
+                                  ? `Bruto: ${formatMoney(totals.grossCents, cur)} · Comisión: ${formatMoney(totals.feeCents, cur)}`
+                                  : `Gross: ${formatMoney(totals.grossCents, cur)} · Fees: ${formatMoney(totals.feeCents, cur)}`
+                                : isEs
+                                  ? `Bruto cobrado: ${formatMoney(totals.grossCents, cur)}`
+                                  : `Gross collected: ${formatMoney(totals.grossCents, cur)}`}
                             </p>
                           </div>
                         ))
@@ -2811,7 +2824,7 @@ export function DashboardWorkspace(props: {
                   <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        Órdenes pagadas
+                        {isEs ? "Órdenes pagadas" : "Paid orders"}
                       </p>
                       {paidOrdersDeltaPct !== null ? (
                         <span

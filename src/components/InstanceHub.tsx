@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { BRAND_NAME } from "@/lib/brand";
 import { BrandLogo } from "@/components/BrandLogo";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import type { AppLocale } from "@/lib/i18n";
 
 export interface HubStoreItem {
   id: string;
@@ -16,6 +18,7 @@ export interface HubStoreItem {
 }
 
 export function InstanceHub(props: {
+  locale?: AppLocale;
   stores: HubStoreItem[];
   hasAnyUser: boolean;
   currentUser: {
@@ -24,6 +27,7 @@ export function InstanceHub(props: {
     logoUrl: string | null;
   } | null;
 }) {
+  const isEs = props.locale === "es";
   const hasStores = props.stores.length > 0;
   const isSingleStore = props.stores.length === 1;
   const isLoggedIn = Boolean(props.currentUser);
@@ -56,13 +60,18 @@ export function InstanceHub(props: {
               href="/portal"
               className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 sm:text-sm"
             >
-              Portal de Clientes
+              {isEs ? "Portal de Clientes" : "Customer Portal"}
             </Link>
+            <LanguageToggle initialLocale={props.locale} />
             <ThemeToggle variant="icon" />
             {props.currentUser ? (
               <Link
                 href="/dashboard"
-                title={`Ir al Dashboard (${props.currentUser.email})`}
+                title={
+                  isEs
+                    ? `Ir al Dashboard (${props.currentUser.email})`
+                    : `Go to Dashboard (${props.currentUser.email})`
+                }
                 className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-3 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-teal-300 hover:bg-slate-50"
               >
                 {props.currentUser.logoUrl ? (
@@ -77,7 +86,7 @@ export function InstanceHub(props: {
                   </span>
                 )}
                 <span className="hidden max-w-[110px] truncate sm:inline">
-                  {props.currentUser.name || "Mi cuenta"}
+                  {props.currentUser.name || (isEs ? "Mi cuenta" : "My account")}
                 </span>
               </Link>
             ) : (
@@ -85,7 +94,9 @@ export function InstanceHub(props: {
                 href={authHref}
                 className="btn-primary rounded-lg px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm"
               >
-                {isFreshInstall ? "Registrarse" : "Iniciar sesión"}
+                {isFreshInstall
+                  ? isEs ? "Registrarse" : "Sign up"
+                  : isEs ? "Iniciar sesión" : "Sign in"}
               </Link>
             )}
           </nav>
@@ -100,15 +111,23 @@ export function InstanceHub(props: {
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             <span>
               {hasStores
-                ? "Centro de tiendas · Pagos 100% PCI-free"
-                : "Instalación lista · Configuración inicial"}
+                ? isEs
+                  ? "Centro de tiendas · Pagos 100% PCI-free"
+                  : "Store Hub · 100% PCI-free Payments"
+                : isEs
+                  ? "Instalación lista · Configuración inicial"
+                  : "Ready to launch · Initial setup"}
             </span>
           </div>
 
           <h1 className="mx-auto mt-4 max-w-2xl text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
             {hasStores
-              ? "Explora nuestras tiendas digitales"
-              : `Tu instancia de ${BRAND_NAME} está lista`}
+              ? isEs
+                ? "Explora nuestras tiendas"
+                : "Explore our stores"
+              : isEs
+                ? `Tu instancia de ${BRAND_NAME} está lista`
+                : `Your ${BRAND_NAME} instance is ready`}
           </h1>
 
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">
