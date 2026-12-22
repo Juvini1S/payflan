@@ -7,6 +7,7 @@ import {
   CheckoutElement,
   WhopElements,
 } from "@whop/elements-react";
+import type { AppLocale } from "@/lib/i18n";
 
 const whopLoaderPromise = typeof window !== "undefined" ? loadWhop() : null;
 
@@ -18,10 +19,13 @@ export function WhopEmbeddedCheckout(props: {
   mode: "sandbox" | "live";
   storeName: string;
   customerEmail?: string;
+  locale?: AppLocale;
   inline?: boolean;
   onSuccess?: (redirectUrl: string) => void;
   onCancel?: () => void;
 }) {
+  const isEs = props.locale === "es";
+  const whopLocale = isEs ? "es" : "en";
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -89,14 +93,18 @@ export function WhopEmbeddedCheckout(props: {
         {loading && !loadError && (
           <div className="flex flex-col items-center justify-center gap-3 py-12 text-xs text-slate-500">
             <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-amber-500" />
-            <span>Cargando formulario seguro de Whop...</span>
+            <span>
+              {isEs
+                ? "Cargando formulario seguro de Whop..."
+                : "Loading secure Whop checkout..."}
+            </span>
           </div>
         )}
 
         <WhopElements
           elements={whopLoaderPromise}
           environment={props.mode === "sandbox" ? "sandbox" : "production"}
-          locale="es"
+          locale={whopLocale}
           appearance={{
             theme: {
               appearance: theme,
@@ -108,7 +116,9 @@ export function WhopEmbeddedCheckout(props: {
             setLoading(false);
             setLoadError(
               err.message ||
-                "No se pudo cargar el formulario embebido de Whop.",
+                (isEs
+                  ? "No se pudo cargar el formulario embebido de Whop."
+                  : "Could not load Whop embedded checkout."),
             );
           }}
         >
@@ -141,12 +151,16 @@ export function WhopEmbeddedCheckout(props: {
             : "flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-5 py-3 text-[11px] text-slate-500"
         }
       >
-        <span>¿Problemas con el formulario?</span>
+        <span>
+          {isEs
+            ? "¿Problemas con el formulario?"
+            : "Having trouble with the form?"}
+        </span>
         <a
           href={props.checkoutUrl}
           className="font-semibold text-amber-700 hover:underline"
         >
-          Abrir en pantalla completa →
+          {isEs ? "Abrir en pantalla completa →" : "Open full-screen checkout →"}
         </a>
       </div>
     </div>

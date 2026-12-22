@@ -9,6 +9,7 @@ import {
   type CurrencyRatesMap,
 } from "@/lib/currency";
 import { calculateGatewayFeeCents, formatMoney } from "@/lib/pricing";
+import type { AppLocale } from "@/lib/i18n";
 import {
   GatewayBrandIcon,
   getGatewayHelperText,
@@ -38,6 +39,7 @@ const PAYPAL_SUPPORTED_CURRENCIES = new Set([
 ]);
 
 export function CheckoutForm(props: {
+  locale?: AppLocale;
   storeId: string;
   storeName: string;
   storeColor: string;
@@ -90,6 +92,7 @@ export function CheckoutForm(props: {
     seatLimit: number | null;
   };
 }) {
+  const isEs = props.locale === "es";
   const router = useRouter();
   const [email, setEmail] = useState(props.prefillEmail);
   const [name, setName] = useState("");
@@ -652,9 +655,9 @@ export function CheckoutForm(props: {
                   {props.product.pricingModel === "subscription" &&
                   activeBillingInterval
                     ? activeBillingInterval === "year"
-                      ? "Suscripción anual"
-                      : "Suscripción mensual"
-                    : "Pago único · Entrega inmediata"}
+                      ? isEs ? "Suscripción anual" : "Annual subscription"
+                      : isEs ? "Suscripción mensual" : "Monthly subscription"
+                    : isEs ? "Pago único · Entrega inmediata" : "One-time payment · Instant delivery"}
                 </span>
               </div>
               <div>
@@ -662,7 +665,9 @@ export function CheckoutForm(props: {
                   {props.product.name}
                 </p>
                 <p className="mt-1 text-sm text-white/75">
-                  Checkout seguro directo con pasarelas certificadas PCI
+                  {isEs
+                    ? "Checkout seguro directo con pasarelas certificadas PCI"
+                    : "Direct PCI-free checkout via certified payment gateways"}
                 </p>
               </div>
             </div>
@@ -677,31 +682,41 @@ export function CheckoutForm(props: {
             </p>
           ) : (
             <p className="text-base text-slate-700">
-              Al completar tu compra recibirás acceso inmediato a tu producto digital en tu correo y en el portal de clientes.
+              {isEs
+                ? "Al completar tu compra recibirás acceso inmediato a tu producto digital en tu correo y en el portal de clientes."
+                : "Upon completing your purchase you will receive instant access via email and in the Customer Portal."}
             </p>
           )}
 
           <div className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Qué incluye esta compra
+              {isEs ? "Qué incluye esta compra" : "What's included"}
             </p>
             <ul className="mt-3 space-y-2 text-sm text-slate-700">
               {props.product.licenseEnabled && (
                 <li className="flex items-center gap-2">
                   <span className="text-teal-600">✓</span>
-                  Llave de licencia automática{" "}
+                  {isEs ? "Llave de licencia automática " : "Instant license key "}
                   {totalSeatsIncluded !== null
-                    ? `(${totalSeatsIncluded} cuentas incluidas)`
-                    : "(cuentas ilimitadas · activación inmediata)"}
+                    ? isEs
+                      ? `(${totalSeatsIncluded} cuentas incluidas)`
+                      : `(${totalSeatsIncluded} seats included)`
+                    : isEs
+                      ? "(cuentas ilimitadas · activación inmediata)"
+                      : "(unlimited seats · instant activation)"}
                 </li>
               )}
               <li className="flex items-center gap-2">
                 <span className="text-teal-600">✓</span>
-                Acceso inmediato en el Portal de Clientes y recibo de orden
+                {isEs
+                  ? "Acceso inmediato en el Portal de Clientes y recibo de orden"
+                  : "Instant access in the Customer Portal and email receipt"}
               </li>
               <li className="flex items-center gap-2">
                 <span className="text-teal-600">✓</span>
-                Pago procesado 100% por la pasarela (tus datos de tarjeta nunca tocan este servidor)
+                {isEs
+                  ? "Pago procesado 100% por la pasarela (tus datos de tarjeta nunca tocan este servidor)"
+                  : "100% PCI-free processing (your card details never touch this server)"}
               </li>
             </ul>
           </div>
@@ -711,7 +726,7 @@ export function CheckoutForm(props: {
         {props.variants.length > 0 && (
           <div className="space-y-2.5">
             <label className="block text-sm font-semibold text-slate-900">
-              Elige tu plan / variante
+              {isEs ? "Elige tu plan / variante" : "Choose your plan / variant"}
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
               {props.variants.map((v) => (
@@ -759,13 +774,15 @@ export function CheckoutForm(props: {
           {props.renewLicense && (
             <div className="border-b border-emerald-200/80 bg-emerald-50/75 px-6 py-4 dark:border-emerald-500/30 dark:bg-emerald-500/10">
               <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-                ↻ Renovación de licencia existente
+                {isEs ? "↻ Renovación de licencia existente" : "↻ Renewing existing license"}
               </p>
               <p className="mt-1 font-mono text-xs font-semibold text-emerald-950 break-all dark:text-emerald-100">
                 {props.renewLicense.licenseKey}
               </p>
               <p className="mt-1 text-[11px] text-emerald-800/90 dark:text-emerald-300/80">
-                Al completar el pago se extenderá automáticamente esta misma clave sin tener que reactivarla.
+                {isEs
+                  ? "Al completar el pago se extenderá automáticamente esta misma clave sin tener que reactivarla."
+                  : "Once paid, this exact license key will be extended automatically—no need to reactivate."}
               </p>
             </div>
           )}
@@ -773,7 +790,7 @@ export function CheckoutForm(props: {
           <div className="space-y-4 p-6">
             <div>
               <label className="block text-sm font-medium text-slate-800">
-                Correo electrónico <span className="text-red-500">*</span>
+                {isEs ? "Correo electrónico" : "Email address"} <span className="text-red-500">*</span>
               </label>
               <input
                 type="email"
@@ -783,7 +800,7 @@ export function CheckoutForm(props: {
                   setEmail(e.target.value);
                   if (error) setError("");
                 }}
-                placeholder="tu@correo.com"
+                placeholder={isEs ? "tu@correo.com" : "you@example.com"}
                 className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/15"
               />
             </div>
@@ -791,13 +808,16 @@ export function CheckoutForm(props: {
             {!isPhysical && (
               <div>
                 <label className="block text-sm font-medium text-slate-800">
-                  Nombre <span className="font-normal text-slate-400">(opcional)</span>
+                  {isEs ? "Nombre" : "Name"}{" "}
+                  <span className="font-normal text-slate-400">
+                    {isEs ? "(opcional)" : "(optional)"}
+                  </span>
                 </label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Tu nombre"
+                  placeholder={isEs ? "Tu nombre" : "Your name"}
                   className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/15"
                 />
               </div>
@@ -807,7 +827,7 @@ export function CheckoutForm(props: {
               <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Datos de envío
+                    {isEs ? "Datos de envío" : "Shipping details"}
                   </p>
                   {props.product.stockQuantity !== null &&
                     props.product.stockQuantity !== undefined && (
@@ -819,8 +839,10 @@ export function CheckoutForm(props: {
                         }`}
                       >
                         {isOutOfStock
-                          ? "Agotado"
-                          : `En stock: ${props.product.stockQuantity}`}
+                          ? isEs ? "Agotado" : "Out of stock"
+                          : isEs
+                            ? `En stock: ${props.product.stockQuantity}`
+                            : `In stock: ${props.product.stockQuantity}`}
                       </span>
                     )}
                 </div>
@@ -830,7 +852,7 @@ export function CheckoutForm(props: {
                     required
                     value={shipFullName}
                     onChange={(e) => setShipFullName(e.target.value)}
-                    placeholder="Nombre completo *"
+                    placeholder={isEs ? "Nombre completo *" : "Full name *"}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                   />
                   <input
@@ -838,7 +860,7 @@ export function CheckoutForm(props: {
                     required
                     value={shipPhone}
                     onChange={(e) => setShipPhone(e.target.value)}
-                    placeholder="Teléfono / WhatsApp *"
+                    placeholder={isEs ? "Teléfono / WhatsApp *" : "Phone / WhatsApp *"}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                   />
                 </div>
@@ -847,7 +869,7 @@ export function CheckoutForm(props: {
                   required
                   value={shipAddress}
                   onChange={(e) => setShipAddress(e.target.value)}
-                  placeholder="Dirección exacta (calle, zona, casa/apto) *"
+                  placeholder={isEs ? "Dirección exacta (calle, zona, casa/apto) *" : "Street address, apt/suite *"}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                 />
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -856,14 +878,14 @@ export function CheckoutForm(props: {
                     required
                     value={shipCity}
                     onChange={(e) => setShipCity(e.target.value)}
-                    placeholder="Ciudad / Departamento *"
+                    placeholder={isEs ? "Ciudad / Departamento *" : "City / State *"}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                   />
                   <input
                     type="text"
                     value={shipNotes}
                     onChange={(e) => setShipNotes(e.target.value)}
-                    placeholder="Referencia (opcional)"
+                    placeholder={isEs ? "Referencia (opcional)" : "Delivery notes (optional)"}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                   />
                 </div>
@@ -873,7 +895,7 @@ export function CheckoutForm(props: {
             {props.product.pricingModel === "pwyw" && (
               <div>
                 <label className="block text-sm font-medium text-slate-800">
-                  Monto a pagar ({activeCurrency})
+                  {isEs ? "Monto a pagar" : "Amount to pay"} ({activeCurrency})
                 </label>
                 <input
                   type="number"
@@ -894,7 +916,9 @@ export function CheckoutForm(props: {
                 className="mt-0.5 rounded border-slate-300 accent-amber-500"
               />
               <span>
-                Enviarme actualizaciones del producto y novedades de {props.storeName}.
+                {isEs
+                  ? `Enviarme actualizaciones del producto y novedades de ${props.storeName}.`
+                  : `Send me product updates and news from ${props.storeName}.`}
               </span>
             </label>
 
@@ -906,7 +930,7 @@ export function CheckoutForm(props: {
                   onClick={() => setShowCouponInput(true)}
                   className="text-xs font-semibold text-amber-700 hover:text-amber-800 hover:underline"
                 >
-                  Agregar código de descuento
+                  {isEs ? "Agregar código de descuento" : "Add discount code"}
                 </button>
               ) : (
                 <div className="space-y-1.5">
@@ -917,7 +941,7 @@ export function CheckoutForm(props: {
                       onChange={(e) =>
                         setCouponInput(e.target.value.toUpperCase())
                       }
-                      placeholder="CODIGO20"
+                      placeholder={isEs ? "CODIGO20" : "CODE20"}
                       className="flex-1 rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs uppercase"
                     />
                     <button
@@ -926,7 +950,7 @@ export function CheckoutForm(props: {
                       onClick={() => void refreshPreview(couponInput)}
                       className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                     >
-                      {couponLoading ? "..." : "Aplicar"}
+                      {couponLoading ? "..." : isEs ? "Aplicar" : "Apply"}
                     </button>
                   </div>
                   {appliedCoupon && (
@@ -955,7 +979,9 @@ export function CheckoutForm(props: {
 
           {/* SECTION 2 — Order Summary */}
           <div className="space-y-3 border-t border-slate-200/80 px-6 py-5 text-sm">
-            <p className="font-semibold text-slate-900">Resumen de orden</p>
+            <p className="font-semibold text-slate-900">
+              {isEs ? "Resumen de orden" : "Order summary"}
+            </p>
             <div className="flex items-center justify-between gap-2 text-slate-600">
               <span className="truncate">
                 {selectedVariant
@@ -1066,7 +1092,7 @@ export function CheckoutForm(props: {
 
             {discountCents > 0 && (
               <div className="flex items-center justify-between text-emerald-700">
-                <span>Descuento ({appliedCoupon})</span>
+                <span>{isEs ? "Descuento" : "Discount"} ({appliedCoupon})</span>
                 <span className="tabular-nums">
                   -{formatMoney(discountCents, activeCurrency)}
                 </span>
@@ -1076,7 +1102,8 @@ export function CheckoutForm(props: {
             {gatewayFeeCents > 0 && activeGateway && (
               <div className="flex items-center justify-between text-slate-500">
                 <span>
-                  Comisión {getGatewayShortName(activeGateway.provider, activeGateway.displayName)}
+                  {isEs ? "Comisión" : "Processing fee"}{" "}
+                  {getGatewayShortName(activeGateway.provider, activeGateway.displayName)}
                 </span>
                 <span className="tabular-nums text-slate-700 dark:text-zinc-300">
                   {formatMoney(gatewayFeeCents, activeCurrency)}
@@ -1175,17 +1202,22 @@ export function CheckoutForm(props: {
                           checkoutUrl={embeddedWhop.checkoutUrl}
                           mode={embeddedWhop.mode}
                           storeName={props.storeName}
+                          locale={props.locale}
                           customerEmail={email.trim() || undefined}
                           onSuccess={(redirectUrl) => router.push(redirectUrl)}
                           onCancel={() => setEmbeddedWhop(null)}
                         />
                       ) : !isEmailValid ? (
                         <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-5 text-center text-xs text-slate-500 dark:border-white/15 dark:bg-zinc-900/50 dark:text-zinc-400">
-                          Ingresa tu correo electrónico arriba para cargar el formulario seguro de <strong>Whop</strong>.
+                          {isEs ? (
+                            <>Ingresa tu correo electrónico arriba para cargar el formulario seguro de <strong>Whop</strong>.</>
+                          ) : (
+                            <>Enter your email address above to load the secure <strong>Whop</strong> checkout.</>
+                          )}
                         </div>
                       ) : error ? (
                         <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-xs text-slate-600 dark:border-white/15 dark:bg-zinc-900/50 dark:text-zinc-300">
-                          <span>No se pudo cargar Whop.</span>
+                          <span>{isEs ? "No se pudo cargar Whop." : "Could not load Whop."}</span>
                           <button
                             type="button"
                             onClick={() => {
@@ -1195,14 +1227,16 @@ export function CheckoutForm(props: {
                             }}
                             className="font-semibold text-amber-700 hover:underline dark:text-amber-400"
                           >
-                            ↻ Reintentar
+                            {isEs ? "↻ Reintentar" : "↻ Retry"}
                           </button>
                         </div>
                       ) : (
                         <div className="flex flex-col items-center justify-center gap-2.5 py-10 text-xs text-slate-500">
                           <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-amber-500" />
                           <span>
-                            Cargando formulario seguro de Whop ({formatMoney(grandTotalCents, activeCurrency)})...
+                            {isEs
+                              ? `Cargando formulario seguro de Whop (${formatMoney(grandTotalCents, activeCurrency)})...`
+                              : `Loading secure Whop checkout (${formatMoney(grandTotalCents, activeCurrency)})...`}
                           </span>
                         </div>
                       )

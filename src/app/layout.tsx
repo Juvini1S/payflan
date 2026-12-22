@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: `${BRAND_NAME} — ${BRAND_TAGLINE}`,
   description:
-    "Orquestador modular de pasarelas globales, LatAm y Guatemala con checkout universal, licencias, suscripciones, multi-tienda y dominios personalizados.",
+    "Self-hosted payment gateway orchestrator and digital/physical commerce platform with universal checkout, licenses, subscriptions, multi-store, and custom domains.",
   icons: {
     icon: [
       { url: "/brand/isotipo.svg", type: "image/svg+xml" },
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: `${BRAND_NAME} — ${BRAND_TAGLINE}`,
     description:
-      "Plataforma self-hosted de tiendas digitales y físicas, licencias, suscripciones y 15 pasarelas de pago sin comisiones intermedias.",
+      "Self-hosted digital & physical stores, licenses, subscriptions, and 15 PCI-free payment gateways with 0% platform fees.",
     siteName: BRAND_NAME,
     images: [
       {
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: `${BRAND_NAME} — ${BRAND_TAGLINE}`,
     description:
-      "Plataforma self-hosted de tiendas digitales y físicas, licencias, suscripciones y 15 pasarelas de pago.",
+      "Self-hosted digital & physical stores, licenses, subscriptions, and 15 PCI-free payment gateways.",
     images: [BRAND_OG_IMAGE],
   },
 };
@@ -45,7 +45,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

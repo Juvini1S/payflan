@@ -16,11 +16,13 @@ import { hasPlatformProFeature } from "@/lib/platform-license.service";
 import { formatMoney } from "@/lib/pricing";
 import type { GatewayMode } from "@/gateways/types";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { CopyLicenseButton } from "@/components/CopyLicenseButton";
 import { ConversionPixels } from "@/components/ConversionPixels";
 import { GitHubAccessClaimCard } from "@/components/GitHubAccessClaimCard";
 import { PendingOrderPoller } from "@/components/PendingOrderPoller";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
+import { getServerLocale } from "@/lib/i18n.server";
 
 export const dynamic = "force-dynamic";
 
@@ -116,7 +118,7 @@ export default async function OrderStatusPage(props: {
     }
   }
 
-  const [auth, store, product, directLicense, files, canWhiteLabel] = await Promise.all([
+  const [auth, store, product, directLicense, files, canWhiteLabel, locale] = await Promise.all([
     requireSession(),
     db.query.stores.findFirst({ where: eq(stores.id, order.storeId) }),
     db.query.products.findFirst({ where: eq(products.id, order.productId) }),
@@ -127,7 +129,9 @@ export default async function OrderStatusPage(props: {
       where: eq(productFiles.productId, order.productId),
     }),
     hasPlatformProFeature("white_label").catch(() => false),
+    getServerLocale(),
   ]);
+  const isEs = locale === "es";
 
   let license = directLicense;
   let isRenewalOrder = false;
@@ -188,17 +192,20 @@ export default async function OrderStatusPage(props: {
               {order.status}
             </span>
           </div>
-          <ThemeToggle variant="icon" />
+          <div className="flex items-center gap-2">
+            <LanguageToggle initialLocale={locale} />
+            <ThemeToggle variant="icon" />
+          </div>
         </div>
 
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
           {order.status === "paid"
             ? isRenewalOrder
-              ? "¡Licencia renovada!"
-              : "¡Pago confirmado!"
+              ? isEs ? "¡Licencia renovada!" : "License renewed!"
+              : isEs ? "¡Pago confirmado!" : "Payment confirmed!"
             : order.status === "awaiting_verification"
-              ? "Comprobante en revisión"
-              : `Estado de orden: ${order.status}`}
+              ? isEs ? "Comprobante en revisión" : "Receipt under review"
+              : isEs ? `Estado de orden: ${order.status}` : `Order status: ${order.status}`}
         </h1>
         <p className="mt-2 text-sm text-slate-600">
           {product?.name} —{" "}
@@ -208,7 +215,9 @@ export default async function OrderStatusPage(props: {
         </p>
         {isStoreOwner && (
           <p className="mt-1 text-xs text-slate-500">
-            Cliente: <span className="font-medium text-slate-700">{order.customerEmail}</span> · Pasarela:{" "}
+            {isEs ? "Cliente:" : "Customer:"}{" "}
+            <span className="font-medium text-slate-700">{order.customerEmail}</span> ·{" "}
+            {isEs ? "Pasarela:" : "Gateway:"}{" "}
             <span className="capitalize">{order.gatewayProvider.replace(/_/g, " ")}</span>
           </p>
         )}
@@ -220,12 +229,16 @@ export default async function OrderStatusPage(props: {
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
                   {isProToken
-                    ? "Token Payments Pro (Ed25519)"
-                    : "Tu llave de licencia"}
+                    ? isEs ? "Token PayFlan Pro (Ed25519)" : "PayFlan Pro Token (Ed25519)"
+                    : isEs ? "Tu llave de licencia" : "Your license key"}
                 </p>
                 <CopyLicenseButton
                   value={license.licenseKey}
-                  label={isProToken ? "Copiar token" : "Copiar clave"}
+                  label={
+                    isProToken
+                      ? isEs ? "Copiar token" : "Copy token"
+                      : isEs ? "Copiar clave" : "Copy key"
+                  }
                 />
               </div>
               <p
@@ -238,26 +251,33 @@ export default async function OrderStatusPage(props: {
               {isProToken ? (
                 <div className="mt-2.5 space-y-1 text-xs text-teal-800">
                   <p>
-                    <strong>Tiendas permitidas:</strong>{" "}
-                    {license.seatLimit === null ? "Ilimitadas" : license.seatLimit}
+                    <strong>{isEs ? "Tiendas permitidas:" : "Allowed stores:"}</strong>{" "}
+                    {license.seatLimit === null
+                      ? isEs ? "Ilimitadas" : "Unlimited"
+                      : license.seatLimit}
                     {license.expiresAt
-                      ? ` · Vigencia hasta ${new Date(license.expiresAt).toLocaleDateString("es-GT")}`
-                      : " · Licencia vitalicia"}
+                      ? ` · ${isEs ? "Vigencia hasta" : "Valid until"} ${new Date(license.expiresAt).toLocaleDateString(isEs ? "es-GT" : "en-US")}`
+                      : isEs ? " · Licencia vitalicia" : " · Lifetime license"}
                   </p>
                   <p>
-                    <strong>Cómo activar:</strong> En tu instancia self-hosted de
-                    Payments ve a <strong>Dashboard → Multi-tienda &amp; Pro</strong>,
-                    pega este token y haz clic en <strong>Activar Licencia Pro</strong>.
+                    <strong>{isEs ? "Cómo activar:" : "How to activate:"}</strong>{" "}
+                    {isEs ? (
+                      <>En tu instancia self-hosted de PayFlan ve a <strong>Dashboard → Multi-tienda &amp; Pro</strong>, pega este token y haz clic en <strong>Activar Licencia Pro</strong>.</>
+                    ) : (
+                      <>In your self-hosted PayFlan instance go to <strong>Dashboard → Multi-store &amp; Pro</strong>, paste this token, and click <strong>Activate Pro License</strong>.</>
+                    )}
                   </p>
                 </div>
               ) : (
                 <div className="mt-2 space-y-0.5 text-xs text-teal-800">
                   <p>
-                    <strong>Activación:</strong> 1 instancia activa a la vez (puedes
-                    desactivarla para moverla a otra instalación).
+                    <strong>{isEs ? "Activación:" : "Activation:"}</strong>{" "}
+                    {isEs
+                      ? "1 instancia activa a la vez (puedes desactivarla para moverla a otra instalación)."
+                      : "1 active instance at a time (you can deactivate it anytime to move to another server)."}
                   </p>
                   <p>
-                    <strong>Asientos / cuentas incluidos:</strong>{" "}
+                    <strong>{isEs ? "Asientos / cuentas incluidos:" : "Seats / accounts included:"}</strong>{" "}
                     {license.seatLimit === null ? "Ilimitados" : license.seatLimit}
                   </p>
                 </div>
@@ -406,19 +426,19 @@ export default async function OrderStatusPage(props: {
                 href={`/dashboard?store=${encodeURIComponent(order.storeId)}`}
                 className="btn-primary rounded-lg px-4 py-2 font-medium transition"
               >
-                ← Volver al Dashboard
+                {isEs ? "← Volver al Dashboard" : "← Back to Dashboard"}
               </Link>
               <Link
                 href={portalHref}
                 className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 transition hover:bg-slate-50"
               >
-                Ver en Portal
+                {isEs ? "Ver en Portal" : "View in Portal"}
               </Link>
               <Link
                 href={storeHref}
                 className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-600 transition hover:bg-slate-50"
               >
-                Tienda
+                {isEs ? "Tienda" : "Store"}
               </Link>
             </>
           ) : (
@@ -427,13 +447,13 @@ export default async function OrderStatusPage(props: {
                 href={portalHref}
                 className="btn-primary rounded-lg px-4 py-2 font-medium transition"
               >
-                Ir al Portal de Clientes
+                {isEs ? "Ir al Portal de Clientes" : "Open Customer Portal"}
               </Link>
               <Link
                 href={storeHref}
                 className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 transition hover:bg-slate-50"
               >
-                Volver a la tienda
+                {isEs ? "Volver a la tienda" : "Back to store"}
               </Link>
             </>
           )}

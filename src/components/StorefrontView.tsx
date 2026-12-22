@@ -5,7 +5,9 @@ import Link from "next/link";
 import { formatMoney } from "@/lib/pricing";
 import { PoweredByBadge } from "./PoweredByBadge";
 import { StorefrontCartDrawer, type CartItemEntry } from "./StorefrontCartDrawer";
+import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
+import type { AppLocale } from "@/lib/i18n";
 
 export interface StorefrontStore {
   id: string;
@@ -48,6 +50,7 @@ export interface StorefrontProduct {
 }
 
 export function StorefrontView(props: {
+  locale?: AppLocale;
   store: StorefrontStore;
   products: StorefrontProduct[];
   enabledGatewayNames: string[];
@@ -56,6 +59,7 @@ export function StorefrontView(props: {
   isOwner?: boolean;
   hidePoweredBy?: boolean;
 }) {
+  const isEs = props.locale === "es";
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [cartOpen, setCartOpen] = useState(false);
@@ -184,7 +188,7 @@ export function StorefrontView(props: {
                 {props.store.name}
               </span>
               <span className="hidden text-[11px] font-medium text-slate-400 sm:block">
-                Tienda oficial
+                {isEs ? "Tienda oficial" : "Official store"}
               </span>
             </div>
           </Link>
@@ -197,7 +201,7 @@ export function StorefrontView(props: {
                 className="relative inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50/40 hover:text-emerald-800 sm:text-sm"
               >
                 <span>🛒</span>
-                <span>Carrito</span>
+                <span>{isEs ? "Carrito" : "Cart"}</span>
                 {totalCartUnits > 0 && (
                   <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
                     {totalCartUnits}
@@ -209,7 +213,7 @@ export function StorefrontView(props: {
               href="/portal"
               className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 sm:text-sm"
             >
-              Mis compras
+              {isEs ? "Mis compras" : "My Orders"}
             </Link>
             {props.isOwner && (
               <Link
@@ -219,6 +223,7 @@ export function StorefrontView(props: {
                 Dashboard
               </Link>
             )}
+            <LanguageToggle initialLocale={props.locale} />
             <ThemeToggle variant="icon" />
           </nav>
         </div>
@@ -233,10 +238,16 @@ export function StorefrontView(props: {
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 <span>
                   {props.store.storeType === "physical"
-                    ? "Tienda oficial · Envíos a domicilio"
+                    ? isEs
+                      ? "Tienda oficial · Envíos a domicilio"
+                      : "Official store · Doorstep shipping"
                     : props.store.storeType === "hybrid"
-                      ? "Tienda oficial · Digital y Envíos"
-                      : "Tienda oficial · Entrega digital inmediata"}
+                      ? isEs
+                        ? "Tienda oficial · Digital y Envíos"
+                        : "Official store · Digital & Shipping"
+                      : isEs
+                        ? "Tienda oficial · Entrega digital inmediata"
+                        : "Official store · Instant digital delivery"}
                 </span>
               </div>
 

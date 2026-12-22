@@ -17,8 +17,10 @@ import { parseGatewayFeeConfig } from "@/lib/pricing";
 import { resolveStoreForRequest } from "@/lib/store-resolver";
 import { CheckoutForm } from "@/components/CheckoutForm";
 import { ConversionPixels } from "@/components/ConversionPixels";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { getServerLocale } from "@/lib/i18n.server";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +66,7 @@ export default async function BuyProductPage(props: {
   const { slug } = await props.params;
   const search = await props.searchParams;
   const reqHeaders = await headers();
+  const locale = await getServerLocale();
 
   const db = await getDb();
   let resolvedStore = await resolveStoreForRequest({
@@ -244,10 +247,11 @@ export default async function BuyProductPage(props: {
             </span>
           </div>
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200/70">
+            <span className="hidden items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200/70 sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Pago seguro PCI-free
+              {locale === "es" ? "Pago seguro PCI-free" : "PCI-free secure checkout"}
             </span>
+            <LanguageToggle initialLocale={locale} />
             <ThemeToggle variant="icon" />
           </div>
         </div>
@@ -255,6 +259,7 @@ export default async function BuyProductPage(props: {
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
         <CheckoutForm
+          locale={locale}
           storeId={store.id}
           storeName={store.name}
           storeColor={store.primaryColor || "#0f766e"}

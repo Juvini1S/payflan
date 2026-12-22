@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import type { AppLocale } from "@/lib/i18n";
 import { formatMoney } from "@/lib/pricing";
 import type {
   PortalDashboardData,
@@ -191,12 +193,14 @@ function NavIcon({ name }: { name: PortalSection }) {
 }
 
 export function CustomerPortalWorkspace(props: {
+  locale?: AppLocale;
   initialPortal: PortalDashboardData | null;
   storeBranding: PortalStoreBranding | null;
   initialEmail?: string;
   initialOrder?: string;
   initialNotice?: string;
 }) {
+  const isEs = props.locale === "es";
   const [portal, setPortal] = useState<PortalDashboardData | null>(
     props.initialPortal,
   );
@@ -627,8 +631,9 @@ export function CustomerPortalWorkspace(props: {
                 href={backHref}
                 className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
               >
-                ← Volver a la tienda
+                {isEs ? "← Volver a la tienda" : "← Back to store"}
               </Link>
+              <LanguageToggle initialLocale={props.locale} />
               <ThemeToggle variant="icon" />
             </div>
           </div>
@@ -657,11 +662,13 @@ export function CustomerPortalWorkspace(props: {
                 <BrandLogo size="md" showText={false} />
               )}
               <h1 className="text-2xl font-extrabold tracking-tight text-slate-950">
-                Portal de Clientes
+                {isEs ? "Portal de Clientes" : "Customer Portal"}
               </h1>
             </div>
             <p className="mt-2 text-sm text-slate-500">
-              Accede a tus compras, licencias, descargas digitales y suscripciones.
+              {isEs
+                ? "Accede a tus compras, licencias, descargas digitales y suscripciones."
+                : "Access your purchases, license keys, digital downloads, and subscriptions."}
             </p>
           </div>
 
@@ -670,17 +677,23 @@ export function CustomerPortalWorkspace(props: {
             <div className="mb-5">
               <h2 className="text-base font-bold text-slate-950">
                 {authMode === "otp"
-                  ? "Código de acceso por correo"
+                  ? isEs ? "Código de acceso por correo" : "Email sign-in code"
                   : authMode === "order"
-                    ? "Entrar con número de orden"
-                    : "Recuperar llaves de licencia"}
+                    ? isEs ? "Entrar con número de orden" : "Sign in with order number"
+                    : isEs ? "Recuperar llaves de licencia" : "Recover license keys"}
               </h2>
               <p className="mt-1 text-xs leading-5 text-slate-500">
                 {authMode === "otp"
-                  ? "Recibe un código seguro de 6 dígitos que expira en 15 minutos."
+                  ? isEs
+                    ? "Recibe un código seguro de 6 dígitos que expira en 15 minutos."
+                    : "Receive a secure 6-digit verification code valid for 15 minutes."
                   : authMode === "order"
-                    ? "Usa el correo de tu compra y el número de orden confirmada (ORD-...)."
-                    : "Te reenviaremos tus llaves de licencia activas y enlaces de descarga por correo."}
+                    ? isEs
+                      ? "Usa el correo de tu compra y el número de orden confirmada (ORD-...)."
+                      : "Use your purchase email and confirmed order number (ORD-...)."
+                    : isEs
+                      ? "Te reenviaremos tus llaves de licencia activas y enlaces de descarga por correo."
+                      : "We will resend your active license keys and download links via email."}
               </p>
             </div>
 
@@ -688,14 +701,14 @@ export function CustomerPortalWorkspace(props: {
               <form onSubmit={handleRequestOtp} className="space-y-4">
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Correo de compra
+                    {isEs ? "Correo de compra" : "Purchase email"}
                   </label>
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="tu@correo.com"
+                    placeholder={isEs ? "tu@correo.com" : "you@example.com"}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/15"
                   />
                 </div>
@@ -713,7 +726,7 @@ export function CustomerPortalWorkspace(props: {
                   className="flex w-full items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/80 px-4 py-3 text-left transition hover:bg-slate-100/80"
                 >
                   <span className="text-xs font-semibold text-slate-700">
-                    Usar número de orden
+                    {isEs ? "Usar número de orden" : "Use order number instead"}
                   </span>
                   <span className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-slate-300 transition">
                     <span className="inline-block h-4.5 w-4.5 translate-x-1 rounded-full bg-white shadow-xs transition" />

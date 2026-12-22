@@ -6,6 +6,7 @@ import { stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { hasPlatformProFeature } from "@/lib/platform-license.service";
 import { loadStorefrontData } from "@/lib/storefront.service";
+import { getServerLocale } from "@/lib/i18n.server";
 import { StorefrontView } from "@/components/StorefrontView";
 
 export const dynamic = "force-dynamic";
@@ -37,13 +38,15 @@ export default async function StoreBySlugPage(props: {
   });
   if (!store) notFound();
 
-  const [data, auth, canWhiteLabel] = await Promise.all([
+  const [data, auth, canWhiteLabel, locale] = await Promise.all([
     loadStorefrontData(store),
     requireSession().catch(() => null),
     hasPlatformProFeature("white_label").catch(() => false),
+    getServerLocale(),
   ]);
   return (
     <StorefrontView
+      locale={locale}
       store={data.store}
       products={data.products}
       enabledGatewayNames={data.enabledGatewayNames}

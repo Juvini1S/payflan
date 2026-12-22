@@ -8,6 +8,7 @@ import { requireSession } from "@/lib/auth";
 import { hasPlatformProFeature } from "@/lib/platform-license.service";
 import { resolveCustomDomainStore } from "@/lib/store-resolver";
 import { loadStorefrontData } from "@/lib/storefront.service";
+import { getServerLocale } from "@/lib/i18n.server";
 import { StorefrontView } from "@/components/StorefrontView";
 import { InstanceHub, type HubStoreItem } from "@/components/InstanceHub";
 
@@ -46,13 +47,15 @@ export default async function HomePage() {
 
   // If accessed through a verified store custom domain, render that store's Storefront directly
   if (customDomainStore) {
-    const [data, auth, canWhiteLabel] = await Promise.all([
+    const [data, auth, canWhiteLabel, locale] = await Promise.all([
       loadStorefrontData(customDomainStore),
       requireSession().catch(() => null),
       hasPlatformProFeature("white_label").catch(() => false),
+      getServerLocale(),
     ]);
     return (
       <StorefrontView
+        locale={locale}
         store={data.store}
         products={data.products}
         enabledGatewayNames={data.enabledGatewayNames}
