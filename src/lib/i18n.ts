@@ -40,3 +40,22 @@ export function setClientLocale(locale: AppLocale): void {
 export function tLocale<T>(locale: AppLocale, en: T, es: T): T {
   return locale === "es" ? es : en;
 }
+
+/**
+ * Supports optional bilingual product/store descriptions without extra DB columns.
+ * Format: "<English text>\n---es---\n<Spanish text>"
+ * Plain text without the separator is returned as-is in both languages.
+ */
+export function localizeBilingualText(
+  raw: string | null | undefined,
+  locale: AppLocale = "en",
+): string {
+  const text = (raw || "").trim();
+  if (!text) return "";
+  const match = text.match(/^(.*?)\r?\n?\s*---es---\s*\r?\n?([\s\S]*)$/i);
+  if (!match) return text;
+  const enPart = match[1].trim();
+  const esPart = match[2].trim();
+  if (locale === "es") return esPart || enPart;
+  return enPart || esPart;
+}

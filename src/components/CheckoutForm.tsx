@@ -9,7 +9,7 @@ import {
   type CurrencyRatesMap,
 } from "@/lib/currency";
 import { calculateGatewayFeeCents, formatMoney } from "@/lib/pricing";
-import type { AppLocale } from "@/lib/i18n";
+import { localizeBilingualText, type AppLocale } from "@/lib/i18n";
 import {
   GatewayBrandIcon,
   getGatewayHelperText,
@@ -678,7 +678,7 @@ export function CheckoutForm(props: {
         <div className="space-y-4 text-sm leading-7 text-slate-600">
           {props.product.description ? (
             <p className="whitespace-pre-wrap text-base text-slate-700">
-              {props.product.description}
+              {localizeBilingualText(props.product.description, props.locale)}
             </p>
           ) : (
             <p className="text-base text-slate-700">

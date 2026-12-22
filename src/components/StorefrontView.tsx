@@ -7,7 +7,7 @@ import { PoweredByBadge } from "./PoweredByBadge";
 import { StorefrontCartDrawer, type CartItemEntry } from "./StorefrontCartDrawer";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
-import type { AppLocale } from "@/lib/i18n";
+import { localizeBilingualText, type AppLocale } from "@/lib/i18n";
 
 export interface StorefrontStore {
   id: string;
@@ -266,7 +266,7 @@ export function StorefrontView(props: {
 
               {props.store.description ? (
                 <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
-                  {props.store.description}
+                  {localizeBilingualText(props.store.description, props.locale)}
                 </p>
               ) : (
                 <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600">
@@ -458,8 +458,10 @@ export function StorefrontView(props: {
                     </h2>
 
                     <p className="mt-2 line-clamp-2 flex-1 text-sm leading-6 text-slate-600">
-                      {product.description ||
-                        "Producto digital con entrega inmediata y pago seguro."}
+                      {localizeBilingualText(product.description, props.locale) ||
+                        (isEs
+                          ? "Producto digital con entrega inmediata y pago seguro."
+                          : "Instant digital delivery with secure checkout.")}
                     </p>
 
                     <div className="mt-4 flex flex-wrap gap-1.5">
