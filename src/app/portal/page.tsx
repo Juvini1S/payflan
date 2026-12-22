@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { CustomerPortalWorkspace } from "@/components/CustomerPortalWorkspace";
 import { getCustomerSession } from "@/lib/auth";
 import { BRAND_NAME } from "@/lib/brand";
+import { isDemoMode } from "@/lib/demo-mode";
+import { ensureDemoSeeded } from "@/lib/demo-seed.service";
 import { getServerLocale } from "@/lib/i18n.server";
 import {
   loadCustomerPortalData,
@@ -36,6 +38,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CustomerPortalPage(props: {
   searchParams: Promise<{ email?: string; order?: string }>;
 }) {
+  const demoMode = isDemoMode();
+  if (demoMode) {
+    await ensureDemoSeeded();
+  }
+
   const [search, reqHeaders, session, locale] = await Promise.all([
     props.searchParams,
     headers(),
@@ -80,6 +87,7 @@ export default async function CustomerPortalPage(props: {
   return (
     <CustomerPortalWorkspace
       locale={locale}
+      demoMode={demoMode}
       initialPortal={initialPortal}
       storeBranding={customStoreBranding}
       initialEmail={search.email?.trim().toLowerCase() || ""}

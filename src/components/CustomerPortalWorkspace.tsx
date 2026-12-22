@@ -194,6 +194,7 @@ function NavIcon({ name }: { name: PortalSection }) {
 
 export function CustomerPortalWorkspace(props: {
   locale?: AppLocale;
+  demoMode?: boolean;
   initialPortal: PortalDashboardData | null;
   storeBranding: PortalStoreBranding | null;
   initialEmail?: string;
@@ -696,6 +697,79 @@ export function CustomerPortalWorkspace(props: {
                       : "We will resend your active license keys and download links via email."}
               </p>
             </div>
+
+            {props.demoMode && (
+              <div className="mb-5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3.5">
+                <p className="text-xs font-semibold text-emerald-900">
+                  {isEs
+                    ? "⚡ Probar Portal de Clientes Demo (1 clic)"
+                    : "⚡ Try Demo Customer Portal (1 click)"}
+                </p>
+                <p className="mt-0.5 text-[11px] text-emerald-800/90">
+                  {isEs
+                    ? "Elige un comprador de ejemplo para ver licencias, suscripciones o envíos:"
+                    : "Pick a sample buyer to explore licenses, subscriptions, or shipping tracking:"}
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {[
+                    {
+                      label: isEs ? "Licencia Pro" : "Pro License",
+                      email: "alex.rivera@example.com",
+                      order: "ORD-DEMO-1001",
+                    },
+                    {
+                      label: isEs ? "Suscripción" : "Subscription",
+                      email: "sarah.chen@example.com",
+                      order: "ORD-DEMO-1002",
+                    },
+                    {
+                      label: isEs ? "Envío físico" : "Physical Order",
+                      email: "elena.gomez@example.com",
+                      order: "ORD-ROAST-2001",
+                    },
+                  ].map((sample) => (
+                    <button
+                      key={sample.order}
+                      type="button"
+                      disabled={loading}
+                      onClick={async () => {
+                        setLoading(true);
+                        setError("");
+                        setInfoMessage("");
+                        try {
+                          const res = await fetch("/api/portal/session", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              email: sample.email,
+                              orderNumber: sample.order,
+                            }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok) {
+                            throw new Error(data.error || "Demo portal sign-in failed.");
+                          }
+                          setPortal(data.portal);
+                          setProfileName(data.portal.customerName || "");
+                          setProfilePhone(data.portal.customerPhone || "");
+                          setProfileCountry(data.portal.customerCountry || "");
+                          setSection("home");
+                        } catch (err) {
+                          setError(
+                            err instanceof Error ? err.message : "Demo portal error",
+                          );
+                        } finally {
+                          setLoading(false);
+                        }
+                      }}
+                      className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 shadow-2xs transition hover:bg-emerald-600 hover:text-white disabled:opacity-50"
+                    >
+                      {sample.label} →
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {authMode === "otp" && !otpSent && (
               <form onSubmit={handleRequestOtp} className="space-y-4">
