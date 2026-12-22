@@ -96,7 +96,7 @@ export function CheckoutForm(props: {
   const router = useRouter();
   const [email, setEmail] = useState(props.prefillEmail);
   const [name, setName] = useState("");
-  const [marketingOptIn, setMarketingOptIn] = useState(true);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [variantId, setVariantId] = useState(props.preselectedVariantId);
   const availableCurrencies = getAvailableCheckoutCurrencies(
     props.product.currency,
