@@ -20,6 +20,7 @@ export type AppEnvKey =
   | "EXPIRY_REMINDER_DAYS"
   | "CRON_SECRET"
   | "ALLOW_PUBLIC_SIGNUP"
+  | "DEMO_MODE"
   | "CORS_ALLOWED_ORIGINS"
   | "SKIP_EMAIL_MX_CHECK"
   | "PORT"

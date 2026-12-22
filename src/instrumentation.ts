@@ -3,6 +3,16 @@ export async function register() {
     return;
   }
 
+  // 0) Auto-seed Demo Mode database if DEMO_MODE=true
+  if (String(process.env.DEMO_MODE || "").trim().toLowerCase() === "true") {
+    try {
+      const { ensureDemoSeeded } = await import("@/lib/demo-seed.service");
+      await ensureDemoSeeded();
+    } catch (err) {
+      console.error("[PayFlan Demo] Auto-seed error:", err);
+    }
+  }
+
   const globalState = globalThis as typeof globalThis & {
     __paymentsBackupTimerStarted?: boolean;
     __paymentsExpiryReminderTimerStarted?: boolean;

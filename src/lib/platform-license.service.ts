@@ -7,10 +7,12 @@ import { decryptWithSecret, encryptWithSecret, sha256Hex } from "./crypto";
 import { getAppUrl, getEnv, requireEnv } from "./env";
 import {
   DEFAULT_LICENSE_PUBLIC_KEY,
+  PLATFORM_PRO_FEATURES,
   verifySignedPlatformLicense,
   type PlatformProFeature,
   type VerifiedLicenseResult,
 } from "./platform-license";
+import { DEMO_EMAIL, isDemoMode } from "./demo-mode";
 
 const SINGLETON_ID = "default";
 const DEFAULT_PRO_LICENSE_API_URL = "https://licenses.payflan.com";
@@ -39,6 +41,18 @@ async function getInstallationInstanceId(): Promise<{
 }
 
 export async function getPlatformLicenseStatus(): Promise<VerifiedLicenseResult> {
+  if (isDemoMode()) {
+    return {
+      valid: true,
+      status: "active",
+      plan: "pro",
+      licenseKey: "DEMO-PRO-PREVIEW",
+      holderEmail: DEMO_EMAIL,
+      features: [...PLATFORM_PRO_FEATURES],
+      maxStores: null,
+      expiresAt: null,
+    };
+  }
   const db = await getDb();
   const row = await db.query.platformLicenses.findFirst({
     where: eq(platformLicenses.id, SINGLETON_ID),

@@ -8,9 +8,11 @@ import { LanguageToggle } from "./LanguageToggle";
 import { CustomSelect } from "./CustomSelect";
 import { BrandLogo } from "./BrandLogo";
 import type { AppLocale } from "@/lib/i18n";
+import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo-mode";
 
 export function LoginForm(props: {
   locale?: AppLocale;
+  demoMode?: boolean;
   allowRegistration?: boolean;
   isFirstSetup?: boolean;
   initialMode?: "login" | "register";
@@ -28,8 +30,8 @@ export function LoginForm(props: {
     "digital",
   );
   const [currency, setCurrency] = useState(isEs ? "GTQ" : "USD");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(props.demoMode ? DEMO_EMAIL : "");
+  const [password, setPassword] = useState(props.demoMode ? DEMO_PASSWORD : "");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -242,6 +244,56 @@ export function LoginForm(props: {
                       : "Sign in to manage orders, licenses, and payment gateways."}
               </p>
             </div>
+
+            {props.demoMode && mode === "login" && (
+              <div className="mt-5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3.5">
+                <p className="text-xs font-semibold text-emerald-900">
+                  {isEs
+                    ? "Demo interactiva (solo lectura · Pro activo)"
+                    : "Interactive Live Demo (read-only · Pro unlocked)"}
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-emerald-800/90">
+                  {DEMO_EMAIL} / {DEMO_PASSWORD}
+                </p>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={async () => {
+                    setError("");
+                    setLoading(true);
+                    try {
+                      const res = await fetch("/api/auth/login", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          email: DEMO_EMAIL,
+                          password: DEMO_PASSWORD,
+                        }),
+                      });
+                      const data = (await res.json()) as { error?: string };
+                      if (!res.ok) {
+                        throw new Error(data.error || "Demo login failed.");
+                      }
+                      router.push("/dashboard");
+                      router.refresh();
+                    } catch (err) {
+                      setError(
+                        err instanceof Error
+                          ? err.message
+                          : "Demo login error",
+                      );
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  className="btn-primary mt-2.5 w-full rounded-xl py-2.5 text-xs font-bold text-white transition disabled:opacity-60"
+                >
+                  {loading
+                    ? isEs ? "Entrando..." : "Entering demo..."
+                    : isEs ? "⚡ Entrar a la Demo en 1 clic" : "⚡ Enter Live Demo (1 click)"}
+                </button>
+              </div>
+            )}
 
             {allowRegistration && !isFirstSetup && mode !== "forgot" && (
               <div className="mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold">

@@ -125,6 +125,30 @@ export function proxy(request: NextRequest) {
 
   // 2. Strict CORS handling for API endpoints
   if (isApi) {
+    // Live Demo Mode read-only guard: allow demo login/logout, checkout previews & portal lookup only
+    const isDemoMode =
+      String(process.env.DEMO_MODE || "").trim().toLowerCase() === "true";
+    if (isDemoMode && STATE_CHANGING_METHODS.has(request.method)) {
+      const demoAllowedWrite =
+        pathname === "/api/auth/login" ||
+        pathname === "/api/auth/logout" ||
+        pathname === "/api/checkout/preview" ||
+        pathname.startsWith("/api/portal/");
+      if (!demoAllowedWrite) {
+        return applySecurityHeaders(
+          NextResponse.json(
+            {
+              error:
+                "Read-only in Live Demo Mode. Deploy your own PayFlan instance to save changes.",
+            },
+            { status: 403 },
+          ),
+          isHttps,
+          isDev,
+          pathname,
+        );
+      }
+    }
     const requestOrigin = request.headers.get("origin")?.trim();
     const normalizedOrigin = requestOrigin
       ? (() => {

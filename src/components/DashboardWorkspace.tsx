@@ -228,6 +228,7 @@ function formatFileSize(bytes: number): string {
 
 export function DashboardWorkspace(props: {
   locale?: AppLocale;
+  demoMode?: boolean;
   user: { name: string; email: string };
   appUrl: string;
   defaultExternalLicenseApiUrl?: string;
@@ -2618,6 +2619,27 @@ export function DashboardWorkspace(props: {
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-7 sm:px-8">
+          {props.demoMode && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-900">
+              <span>
+                <strong>
+                  {isEs ? "⚡ Modo Demo en vivo:" : "⚡ Live Demo Mode:"}
+                </strong>{" "}
+                {isEs
+                  ? "Explora libremente las 2 tiendas, CRM, Drawer de órdenes y funciones Pro. Guardar cambios está deshabilitado en la demo."
+                  : "Explore both stores, CRM, order drawer, and all Pro features freely. Saving or deleting data is disabled in demo mode."}
+              </span>
+              <a
+                href="https://payflan.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 font-bold text-teal-800 underline hover:text-teal-950"
+              >
+                {isEs ? "Desplegar mi PayFlan →" : "Deploy your own →"}
+              </a>
+            </div>
+          )}
+
           {feedback && (
             <div className="mb-5 flex items-center justify-between rounded-xl border border-emerald-200/80 bg-emerald-50/90 px-4 py-3 text-sm font-medium text-emerald-900">
               <span>{feedback}</span>
