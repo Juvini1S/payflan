@@ -175,6 +175,7 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
   const [finish, setFinish] = useState<CardFinish>(defaultFinish);
   const [flipped, setFlipped] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const flippedRef = useRef(false);
@@ -346,6 +347,314 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
     }
   }
 
+  async function handleDownloadPng() {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const W = 762;
+      const H = 1068;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      // Ticket rounded-rect path with 4 semi-circular notches
+      const r = 60;
+      const nr = 34;
+      const drawTicketPath = () => {
+        ctx.beginPath();
+        ctx.moveTo(r, 0);
+        ctx.lineTo(W / 2 - nr, 0);
+        ctx.arc(W / 2, 0, nr, Math.PI, 0, true);
+        ctx.lineTo(W - r, 0);
+        ctx.quadraticCurveTo(W, 0, W, r);
+        ctx.lineTo(W, H / 2 - nr);
+        ctx.arc(W, H / 2, nr, -Math.PI / 2, Math.PI / 2, true);
+        ctx.lineTo(W, H - r);
+        ctx.quadraticCurveTo(W, H, W - r, H);
+        ctx.lineTo(W / 2 + nr, H);
+        ctx.arc(W / 2, H, nr, 0, Math.PI, true);
+        ctx.lineTo(r, H);
+        ctx.quadraticCurveTo(0, H, 0, H - r);
+        ctx.lineTo(0, H / 2 + nr);
+        ctx.arc(0, H / 2, nr, Math.PI / 2, -Math.PI / 2, true);
+        ctx.lineTo(0, r);
+        ctx.quadraticCurveTo(0, 0, r, 0);
+        ctx.closePath();
+      };
+
+      ctx.save();
+      drawTicketPath();
+      ctx.clip();
+
+      // Metallic gradient background per selected finish
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      if (finish === "payflan") {
+        grad.addColorStop(0, "#f3c97a");
+        grad.addColorStop(0.36, "#c8892c");
+        grad.addColorStop(0.72, "#7c4a12");
+        grad.addColorStop(1, "#23160a");
+      } else if (finish === "emerald") {
+        grad.addColorStop(0, "#0d5c46");
+        grad.addColorStop(0.48, "#06382b");
+        grad.addColorStop(1, "#031f18");
+      } else if (finish === "gold") {
+        grad.addColorStop(0, "#dfbe7e");
+        grad.addColorStop(0.42, "#a87f3d");
+        grad.addColorStop(0.74, "#e6c687");
+        grad.addColorStop(1, "#876026");
+      } else {
+        grad.addColorStop(0, "#27272c");
+        grad.addColorStop(0.52, "#151519");
+        grad.addColorStop(1, "#1e1e24");
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle metallic highlight sheen
+      const sheen = ctx.createRadialGradient(W * 0.35, H * 0.25, 20, W * 0.35, H * 0.25, W * 0.7);
+      sheen.addColorStop(0, "rgba(255,255,255,0.22)");
+      sheen.addColorStop(0.5, "rgba(255,255,255,0.04)");
+      sheen.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = sheen;
+      ctx.fillRect(0, 0, W, H);
+
+      // Fine deterministic speckle grain
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      for (let gx = 18; gx < W; gx += 42) {
+        for (let gy = 18; gy < H; gy += 42) {
+          ctx.beginPath();
+          ctx.arc(gx + ((gy * 7) % 19), gy + ((gx * 5) % 17), 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const pad = 62;
+      if (!flipped) {
+        // FRONT FACE
+        ctx.fillStyle = theme.text;
+        ctx.font = "700 32px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(props.storeName.toUpperCase().slice(0, 18), pad, pad + 26);
+
+        ctx.fillStyle = theme.muted;
+        ctx.textAlign = "right";
+        ctx.fillText(shortDate, W - pad, pad + 26);
+
+        // Holographic multi-wave flower ring
+        const cx = W / 2;
+        const cy = H * 0.46;
+        const holoGrad = ctx.createLinearGradient(cx - 220, cy - 220, cx + 220, cy + 220);
+        holoGrad.addColorStop(0, theme.gradStops[0]);
+        holoGrad.addColorStop(0.25, theme.gradStops[1]);
+        holoGrad.addColorStop(0.5, theme.gradStops[2]);
+        holoGrad.addColorStop(0.75, theme.gradStops[3]);
+        holoGrad.addColorStop(1, theme.gradStops[4]);
+
+        const waveSpecs: Array<[number, number, number, number]> = [
+          [184, 38, 0.0, 4.2],
+          [184, 32, 0.35, 3.6],
+          [184, 26, 0.7, 3.0],
+          [184, 20, 1.05, 2.5],
+          [184, 14, 1.4, 2.1],
+        ];
+        for (const [baseR, amp, phase, lw] of waveSpecs) {
+          ctx.beginPath();
+          for (let i = 0; i <= 220; i++) {
+            const t = (i / 220) * Math.PI * 2;
+            const rr = baseR + amp * Math.sin(8 * t + phase);
+            const x = cx + rr * Math.cos(t);
+            const y = cy + rr * Math.sin(t);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.strokeStyle = holoGrad;
+          ctx.lineWidth = lw;
+          ctx.stroke();
+        }
+
+        // Center emblem circle
+        ctx.beginPath();
+        ctx.arc(cx, cy, 118, 0, Math.PI * 2);
+        ctx.fillStyle = theme.badgeBg;
+        ctx.fill();
+        ctx.strokeStyle = theme.badgeBorder;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Draw store logo if loadable, otherwise crisp flan / initials
+        let drewLogo = false;
+        if (props.storeLogoUrl) {
+          try {
+            const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+              const el = new Image();
+              el.crossOrigin = "anonymous";
+              el.onload = () => resolve(el);
+              el.onerror = () => reject(new Error("logo load failed"));
+              el.src = props.storeLogoUrl!;
+            });
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, 94, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.drawImage(img, cx - 94, cy - 94, 188, 188);
+            ctx.restore();
+            drewLogo = true;
+          } catch {
+            drewLogo = false;
+          }
+        }
+        if (!drewLogo) {
+          ctx.fillStyle = theme.text;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = isPayFlanBrand
+            ? "96px 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif"
+            : "800 68px ui-monospace, SFMono-Regular, Menlo, monospace";
+          ctx.fillText(isPayFlanBrand ? "🍮" : storeInitials, cx, cy + 4);
+        }
+
+        // Product name
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = theme.text;
+        ctx.font = "700 32px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(props.productName.toUpperCase().slice(0, 24), cx, cy + 280);
+
+        // Bottom left: Issued to
+        ctx.textAlign = "left";
+        ctx.fillStyle = theme.muted;
+        ctx.font = "600 24px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(isEs ? "EMITIDA A" : "ISSUED TO", pad, H - pad - 44);
+        ctx.fillStyle = theme.text;
+        ctx.font = "700 34px system-ui, -apple-system, sans-serif";
+        ctx.fillText(holderDisplay.slice(0, 20), pad, H - pad);
+
+        // Bottom right: Barcode + order number
+        let bx = W - pad - 240;
+        ctx.fillStyle = theme.barcodeFill;
+        bars.forEach((w, idx) => {
+          if (idx % 2 === 0 && bx + w * 4.5 <= W - pad) {
+            ctx.fillRect(bx, H - pad - 80, w * 4.2, 56);
+          }
+          bx += w * 5.2;
+        });
+        ctx.textAlign = "right";
+        ctx.fillStyle = theme.muted;
+        ctx.font = "600 22px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(
+          props.orderNumber ? `N.° ${props.orderNumber.slice(-8)}` : "VERIFIED",
+          W - pad,
+          H - pad,
+        );
+      } else {
+        // BACK FACE
+        ctx.textAlign = "left";
+        ctx.fillStyle = theme.muted;
+        ctx.font = "600 24px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(isEs ? "DESDE" : "SINCE", pad, pad + 26);
+        ctx.fillStyle = theme.text;
+        ctx.font = "700 34px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(monthYear, pad, pad + 72);
+
+        ctx.fillStyle = theme.muted;
+        ctx.font = "600 24px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(isEs ? "PLAN / LICENCIA" : "PLAN / LICENSE", pad, pad + 144);
+        ctx.fillStyle = theme.text;
+        ctx.font = "800 34px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(props.productName.toUpperCase().slice(0, 22), pad, pad + 190);
+
+        ctx.fillStyle = theme.muted;
+        ctx.font = "600 24px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(isEs ? "TITULAR" : "HOLDER", pad, pad + 262);
+        ctx.fillStyle = theme.text;
+        ctx.font = "700 32px system-ui, -apple-system, sans-serif";
+        ctx.fillText(holderDisplay.slice(0, 24), pad, pad + 306);
+
+        ctx.textAlign = "right";
+        ctx.font = "800 40px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(storeInitials, W - pad, pad + 38);
+
+        // Real scannable QR box (pure #ffffff background!)
+        const qrBoxSize = 256;
+        const qrX = pad;
+        const qrY = H * 0.47;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.roundRect(qrX, qrY, qrBoxSize, qrBoxSize, 22);
+        ctx.fill();
+
+        const qrPad = 20;
+        const cellSize = (qrBoxSize - qrPad * 2) / qrData.size;
+        ctx.fillStyle = "#09090b";
+        for (const c of qrData.cells) {
+          ctx.fillRect(
+            qrX + qrPad + c.x * cellSize,
+            qrY + qrPad + c.y * cellSize,
+            Math.ceil(cellSize),
+            Math.ceil(cellSize),
+          );
+        }
+
+        // Right of QR: Store + key preview
+        const infoX = qrX + qrBoxSize + 32;
+        ctx.textAlign = "left";
+        ctx.fillStyle = theme.text;
+        ctx.font = "700 32px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(props.storeName.toUpperCase().slice(0, 14), infoX, qrY + 84);
+        ctx.fillStyle = theme.muted;
+        ctx.font = "500 26px system-ui, -apple-system, sans-serif";
+        ctx.fillText(
+          isEs ? "Licencia verificada" : "Verified license",
+          infoX,
+          qrY + 128,
+        );
+        ctx.fillStyle = theme.text;
+        ctx.font = "600 22px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(shortKey, infoX, qrY + 184);
+
+        // Bottom bar
+        ctx.strokeStyle = theme.badgeBorder;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pad, H - pad - 94);
+        ctx.lineTo(W - pad, H - pad - 94);
+        ctx.stroke();
+
+        ctx.fillStyle = theme.text;
+        ctx.font = "700 30px system-ui, -apple-system, sans-serif";
+        ctx.fillText(holderDisplay.slice(0, 20), pad, H - pad - 24);
+        ctx.textAlign = "right";
+        ctx.fillStyle = theme.muted;
+        ctx.font = "600 22px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(fullMonth, W - pad, H - pad - 48);
+        ctx.fillStyle = theme.text;
+        ctx.font = "700 32px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(fullYear, W - pad, H - pad - 14);
+      }
+
+      ctx.restore();
+
+      // Subtle metallic rim stroke
+      drawTicketPath();
+      ctx.strokeStyle = theme.border;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      const slug = (props.storeSlug || props.storeName || "payflan")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-");
+      const link = document.createElement("a");
+      link.download = `${slug}-license-pass-${flipped ? "qr" : "front"}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   const cardWidth = props.compact ? 228 : 254;
   const cardHeight = props.compact ? 320 : 356;
 
@@ -365,6 +674,18 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             {isEs ? "↻ Girar 180°" : "↻ Flip 180°"}
+          </button>
+          <button
+            type="button"
+            disabled={downloading}
+            onClick={() => void handleDownloadPng()}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+          >
+            {downloading
+              ? "..."
+              : isEs
+                ? "⬇ Guardar PNG"
+                : "⬇ Save PNG"}
           </button>
           <button
             type="button"
