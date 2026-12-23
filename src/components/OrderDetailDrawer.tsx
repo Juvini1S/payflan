@@ -26,6 +26,7 @@ export interface DrawerOrderData {
   gatewayFeeCents?: number;
   currency: string;
   proofReference: string | null;
+  proofFileKey?: string | null;
   createdAt: string;
   productName?: string;
   isRenewal?: boolean;
@@ -47,6 +48,7 @@ export function OrderDetailDrawer(props: {
   order: DrawerOrderData | null;
   onClose: () => void;
   onApproveManual: (orderId: string) => void;
+  onRejectManual?: (orderId: string) => void;
   onRefund: (orderId: string) => void;
   onShippingUpdated?: () => void;
 }) {
@@ -87,7 +89,9 @@ export function OrderDetailDrawer(props: {
         ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200"
         : order.status === "refunded" || order.status === "partially_refunded"
           ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
-          : "bg-slate-100 text-slate-600";
+          : order.status === "rejected"
+            ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200"
+            : "bg-slate-100 text-slate-600";
 
   return (
     <div
@@ -203,14 +207,44 @@ export function OrderDetailDrawer(props: {
                 <p className="text-xs text-slate-500">{order.customerName}</p>
               )}
             </div>
-            {order.proofReference && (
+            {(order.proofReference || order.proofFileKey) && (
               <div className="border-t border-slate-100 pt-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Comprobante bancario
-                </p>
-                <p className="mt-0.5 font-mono text-xs font-semibold text-slate-800">
-                  {order.proofReference}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Comprobante bancario
+                  </p>
+                  {order.proofFileKey && (
+                    <a
+                      href={`/api/orders/${order.id}/proof`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-md border border-teal-200/80 bg-emerald-50/70 px-2 py-0.5 text-[11px] font-semibold text-teal-800 hover:bg-emerald-100/80"
+                    >
+                      Abrir archivo ↗
+                    </a>
+                  )}
+                </div>
+                {order.proofReference && (
+                  <p className="mt-1 font-mono text-xs font-semibold text-slate-800">
+                    Ref: {order.proofReference}
+                  </p>
+                )}
+                {order.proofFileKey &&
+                  /\.(png|jpe?g|webp)$/i.test(order.proofFileKey) && (
+                    <a
+                      href={`/api/orders/${order.id}/proof`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 block overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50 transition hover:opacity-95"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={`/api/orders/${order.id}/proof`}
+                        alt={`Comprobante ${order.orderNumber}`}
+                        className="max-h-56 w-full object-contain"
+                      />
+                    </a>
+                  )}
               </div>
             )}
           </div>
@@ -382,13 +416,24 @@ export function OrderDetailDrawer(props: {
           </Link>
           <div className="flex items-center gap-2">
             {order.status === "awaiting_verification" && (
-              <button
-                type="button"
-                onClick={() => props.onApproveManual(order.id)}
-                className="btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold text-white"
-              >
-                Aprobar pago
-              </button>
+              <>
+                {props.onRejectManual && (
+                  <button
+                    type="button"
+                    onClick={() => props.onRejectManual?.(order.id)}
+                    className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                  >
+                    Rechazar
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => props.onApproveManual(order.id)}
+                  className="btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold text-white"
+                >
+                  Aprobar pago
+                </button>
+              </>
             )}
             {order.status === "paid" && (
               <button

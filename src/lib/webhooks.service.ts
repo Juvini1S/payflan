@@ -11,6 +11,7 @@ export type OutboundWebhookEvent =
   | "order.paid"
   | "order.refunded"
   | "order.awaiting_verification"
+  | "order.rejected"
   | "license.created"
   | "license.updated"
   | "license.revoked"

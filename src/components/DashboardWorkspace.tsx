@@ -124,6 +124,7 @@ interface OrderItem {
   refundedCents: number;
   currency: string;
   proofReference: string | null;
+  proofFileKey?: string | null;
   quantity?: number;
   shippingCents?: number;
   shippingAddressJson?: string | null;
@@ -768,6 +769,28 @@ export function DashboardWorkspace(props: {
     setFeedback(
       `Orden aprobada y entregada.${data.licenseKey ? ` Licencia emitida: ${data.licenseKey}` : ""}`,
     );
+    router.refresh();
+  }
+
+  async function handleRejectOrder(orderId: string) {
+    const reason = window.prompt(
+      "¿Rechazar esta transferencia bancaria? (Opcional: escribe el motivo para tu registro contable)",
+      "",
+    );
+    if (reason === null) return;
+    setError("");
+    setFeedback("");
+    const res = await fetch(`/api/orders/${orderId}/reject`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: reason.trim() }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "No se pudo rechazar la orden.");
+      return;
+    }
+    setFeedback("Transferencia rechazada (comprobante conservado en registro).");
     router.refresh();
   }
 
@@ -2022,6 +2045,7 @@ export function DashboardWorkspace(props: {
       gatewayFeeCents,
       currency: ord.currency,
       proofReference: ord.proofReference,
+      proofFileKey: ord.proofFileKey ?? null,
       createdAt: ord.createdAt,
       productName: prod?.name,
       isRenewal,
@@ -2988,19 +3012,39 @@ export function DashboardWorkspace(props: {
                                 Ref: {order.proofReference}
                               </span>
                             )}
+                            {order.proofFileKey && (
+                              <a
+                                href={`/api/orders/${order.id}/proof`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="ml-2 inline-flex items-center gap-1 rounded-md border border-teal-200/80 bg-emerald-50/70 px-2 py-0.5 text-[11px] font-semibold text-teal-800 hover:bg-emerald-100/80"
+                              >
+                                Ver boleta ↗
+                              </a>
+                            )}
                           </td>
                           <td
                             className="flex gap-2 py-3.5"
                             onClick={(e) => e.stopPropagation()}
                           >
                             {order.status === "awaiting_verification" && (
-                              <button
-                                type="button"
-                                onClick={() => void handleApproveOrder(order.id)}
-                                className="rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1 text-xs font-semibold text-white shadow-2xs hover:opacity-95"
-                              >
-                                Aprobar
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleApproveOrder(order.id)}
+                                  className="rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1 text-xs font-semibold text-white shadow-2xs hover:opacity-95"
+                                >
+                                  Aprobar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRejectOrder(order.id)}
+                                  className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                                >
+                                  Rechazar
+                                </button>
+                              </>
                             )}
                             {order.status === "paid" && (
                               <button
@@ -5756,6 +5800,10 @@ export function DashboardWorkspace(props: {
         onApproveManual={(orderId) => {
           setSelectedDrawerOrderId(null);
           void handleApproveOrder(orderId);
+        }}
+        onRejectManual={(orderId) => {
+          setSelectedDrawerOrderId(null);
+          void handleRejectOrder(orderId);
         }}
         onRefund={(orderId) => {
           setSelectedDrawerOrderId(null);
