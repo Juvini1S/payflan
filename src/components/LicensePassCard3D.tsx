@@ -178,8 +178,7 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
   const [downloading, setDownloading] = useState(false);
 
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const flippedRef = useRef(false);
-  flippedRef.current = flipped;
+  const flipRequestRef = useRef(0);
 
   // Deterministic holographic wave paths
   const waves = useMemo(
@@ -219,7 +218,7 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
     [props.orderNumber, props.licenseKey],
   );
 
-  // Smooth 60fps 3D drag + gentle idle float animation
+  // Smooth 60fps free 360° spin with momentum/inertia + gentle idle float
   useEffect(() => {
     const el = cardRef.current;
     if (!el) return;
@@ -227,24 +226,54 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
     let rafId = 0;
     let rotX = 5;
     let rotY = -12;
-    let targetRotX = 5;
-    let targetRotY = -12;
+    let velX = 0;
+    let velY = 0;
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
     let idleTime = 0;
+    let lastFlipSeq = flipRequestRef.current;
+    let targetSnapY: number | null = null;
+    let coasting = false;
 
     const tick = () => {
+      if (flipRequestRef.current !== lastFlipSeq) {
+        lastFlipSeq = flipRequestRef.current;
+        const currentNearest = Math.round(rotY / 180) * 180;
+        targetSnapY = currentNearest + 180;
+        velX = 0;
+        velY = 0;
+        coasting = false;
+      }
+
       if (!dragging) {
-        idleTime += 0.018;
-        const baseY = flippedRef.current ? 180 : 0;
-        const autoX = Math.sin(idleTime * 0.85) * 4.5;
-        const autoY = baseY + Math.cos(idleTime * 0.65) * 9;
-        rotX += (autoX - rotX) * 0.07;
-        rotY += (autoY - rotY) * 0.07;
-      } else {
-        rotX += (targetRotX - rotX) * 0.25;
-        rotY += (targetRotY - rotY) * 0.25;
+        if (targetSnapY !== null) {
+          rotY += (targetSnapY - rotY) * 0.1;
+          rotX += (0 - rotX) * 0.1;
+          if (Math.abs(targetSnapY - rotY) < 0.4) {
+            rotY = targetSnapY;
+            targetSnapY = null;
+            const norm = ((rotY % 360) + 360) % 360;
+            setFlipped(norm > 90 && norm < 270);
+          }
+        } else if (coasting) {
+          rotY += velY;
+          rotX = Math.max(-70, Math.min(70, rotX + velX));
+          velY *= 0.945;
+          velX *= 0.92;
+          if (Math.abs(velY) < 0.15 && Math.abs(velX) < 0.12) {
+            coasting = false;
+            const norm = ((rotY % 360) + 360) % 360;
+            setFlipped(norm > 90 && norm < 270);
+          }
+        } else {
+          idleTime += 0.018;
+          const nearestFace = Math.round(rotY / 180) * 180;
+          const autoX = Math.sin(idleTime * 0.85) * 4.5;
+          const autoY = nearestFace + Math.cos(idleTime * 0.65) * 8;
+          rotX += (autoX - rotX) * 0.05;
+          rotY += (autoY - rotY) * 0.05;
+        }
       }
 
       el.style.transform = `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`;
@@ -260,10 +289,12 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
 
     const onDown = (e: PointerEvent) => {
       dragging = true;
+      coasting = false;
+      targetSnapY = null;
+      velX = 0;
+      velY = 0;
       lastX = e.clientX;
       lastY = e.clientY;
-      targetRotX = rotX;
-      targetRotY = rotY;
       el.setPointerCapture(e.pointerId);
     };
     const onMove = (e: PointerEvent) => {
@@ -272,14 +303,21 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
-      targetRotY += dx * 0.65;
-      targetRotX = Math.max(-32, Math.min(32, targetRotX - dy * 0.45));
+      const stepY = dx * 0.85;
+      const stepX = -dy * 0.65;
+      rotY += stepY;
+      rotX = Math.max(-70, Math.min(70, rotX + stepX));
+      velY = velY * 0.4 + stepY * 0.6;
+      velX = velX * 0.4 + stepX * 0.6;
     };
     const onUp = () => {
       if (!dragging) return;
       dragging = false;
-      const norm = ((rotY % 360) + 360) % 360;
-      setFlipped(norm > 90 && norm < 270);
+      coasting = Math.abs(velY) > 0.25 || Math.abs(velX) > 0.2;
+      if (!coasting) {
+        const norm = ((rotY % 360) + 360) % 360;
+        setFlipped(norm > 90 && norm < 270);
+      }
     };
 
     el.addEventListener("pointerdown", onDown);
@@ -358,6 +396,7 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
       canvas.height = H;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      ctx.clearRect(0, 0, W, H);
 
       // Ticket rounded-rect path with top/bottom center notches & lower stub side notches (74%)
       const r = 60;
@@ -445,7 +484,7 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
 
         // Holographic multi-wave flower ring
         const cx = W / 2;
-        const cy = H * 0.46;
+        const cy = H * 0.41;
         const holoGrad = ctx.createLinearGradient(cx - 220, cy - 220, cx + 220, cy + 220);
         holoGrad.addColorStop(0, theme.gradStops[0]);
         holoGrad.addColorStop(0.25, theme.gradStops[1]);
@@ -590,9 +629,9 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
         ctx.fillText(storeInitials, W - pad, pad + 38);
 
         // Real scannable QR box (pure #ffffff background!)
-        const qrBoxSize = 256;
+        const qrBoxSize = 248;
         const qrX = pad;
-        const qrY = H * 0.47;
+        const qrY = H * 0.43;
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
         ctx.roundRect(qrX, qrY, qrBoxSize, qrBoxSize, 22);
@@ -627,13 +666,16 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
         ctx.font = "600 22px ui-monospace, SFMono-Regular, Menlo, monospace";
         ctx.fillText(shortKey, infoX, qrY + 184);
 
-        // Bottom bar
+        // Perforated dashed tear line aligned exactly with side notches
+        ctx.save();
+        ctx.setLineDash([8, 8]);
         ctx.strokeStyle = theme.badgeBorder;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(pad, H - pad - 94);
-        ctx.lineTo(W - pad, H - pad - 94);
+        ctx.moveTo(nr + 12, notchY);
+        ctx.lineTo(W - nr - 12, notchY);
         ctx.stroke();
+        ctx.restore();
 
         ctx.fillStyle = theme.text;
         ctx.font = "700 30px system-ui, -apple-system, sans-serif";
@@ -658,10 +700,25 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
       const slug = (props.storeSlug || props.storeName || "payflan")
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-");
-      const link = document.createElement("a");
-      link.download = `${slug}-license-pass-${flipped ? "qr" : "front"}.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
+      const filename = `${slug}-license-pass-${flipped ? "qr" : "front"}.png`;
+      await new Promise<void>((resolve) => {
+        canvas.toBlob((blob) => {
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.download = filename;
+            link.href = url;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+          } else {
+            const link = document.createElement("a");
+            link.download = filename;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+          }
+          resolve();
+        }, "image/png");
+      });
     } finally {
       setDownloading(false);
     }
@@ -682,7 +739,9 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setFlipped((f) => !f)}
+            onClick={() => {
+              flipRequestRef.current += 1;
+            }}
             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             {isEs ? "↻ Girar 180°" : "↻ Flip 180°"}
@@ -773,8 +832,8 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
             </div>
 
             {/* Holographic Center Ring + Brand Emblem */}
-            <div className="relative z-10 my-auto flex flex-col items-center justify-center">
-              <div className="relative flex h-44 w-44 items-center justify-center">
+            <div className="relative z-10 my-auto flex flex-col items-center justify-center pb-7">
+              <div className="relative flex h-40 w-40 items-center justify-center">
                 <svg
                   className="absolute inset-0 h-full w-full"
                   viewBox="0 0 200 200"
@@ -832,7 +891,7 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
             {/* Perforated dashed tear line connecting the lower side notches */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-4 z-10 border-t border-dashed opacity-55"
+              className="pointer-events-none absolute inset-x-4 z-10 -translate-y-1/2 border-t border-dashed opacity-60"
               style={{ top: "74%", borderColor: theme.badgeBorder }}
             />
 
@@ -956,7 +1015,7 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
             </div>
 
             {/* Real Scannable QR Code + Verification */}
-            <div className="relative z-10 my-2 flex items-center gap-3">
+            <div className="relative z-10 my-auto flex items-center gap-3 pb-7">
               <div
                 className="shrink-0 rounded-lg p-1.5 shadow-sm"
                 style={{ backgroundColor: "#ffffff" }}
@@ -1004,11 +1063,15 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
               </div>
             </div>
 
-            {/* Bottom Footer */}
+            {/* Perforated dashed tear line connecting the lower side notches */}
             <div
-              className="relative z-10 flex items-center justify-between border-t pt-2.5"
-              style={{ borderColor: theme.badgeBorder }}
-            >
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-4 z-10 -translate-y-1/2 border-t border-dashed opacity-60"
+              style={{ top: "74%", borderColor: theme.badgeBorder }}
+            />
+
+            {/* Bottom Footer */}
+            <div className="relative z-10 flex items-center justify-between pt-2">
               <div className="flex min-w-0 items-center gap-2">
                 <span
                   className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold"
