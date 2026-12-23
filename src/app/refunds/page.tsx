@@ -11,7 +11,7 @@ async function getPrimaryStoreInfo() {
     orderBy: [asc(stores.createdAt)],
   });
   return {
-    name: store?.name || "Payments Store",
+    name: store?.name || "PayFlan Store",
     supportEmail: store?.supportEmail || "soporte@ejemplo.com",
   };
 }

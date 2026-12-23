@@ -301,7 +301,11 @@ export default async function OrderStatusPage(props: {
                   </p>
                   <p>
                     <strong>{isEs ? "Asientos / cuentas incluidos:" : "Seats / accounts included:"}</strong>{" "}
-                    {license.seatLimit === null ? "Ilimitados" : license.seatLimit}
+                    {license.seatLimit === null
+                      ? isEs
+                        ? "Ilimitados"
+                        : "Unlimited"
+                      : license.seatLimit}
                   </p>
                 </div>
               )}
@@ -313,7 +317,7 @@ export default async function OrderStatusPage(props: {
         {order.status === "paid" && files.length > 0 && (
           <div className="mt-5 space-y-2">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Descargas disponibles
+              {isEs ? "Descargas disponibles" : "Available downloads"}
             </p>
             {files.map((file) => (
               <a
@@ -323,7 +327,7 @@ export default async function OrderStatusPage(props: {
               >
                 <span className="truncate pr-3">{file.filename}</span>
                 <span className="shrink-0 text-xs font-semibold text-teal-700">
-                  Descargar ↓
+                  {isEs ? "Descargar ↓" : "Download ↓"}
                 </span>
               </a>
             ))}
@@ -345,7 +349,7 @@ export default async function OrderStatusPage(props: {
             return (
               <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs">
                 <p className="font-bold uppercase tracking-wider text-slate-500">
-                  Artículos del pedido
+                  {isEs ? "Artículos del pedido" : "Order items"}
                 </p>
                 <ul className="mt-2 space-y-1 text-slate-700">
                   {items.map((it) => (

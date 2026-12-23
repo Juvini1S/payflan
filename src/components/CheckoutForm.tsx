@@ -1443,8 +1443,12 @@ export function CheckoutForm(props: {
                             <GatewayBrandIcon provider="manual_bank_gt" />
                             <span>
                               {busyProvider === "manual_bank_gt"
-                                ? "Generando referencia..."
-                                : `Ver cuentas bancarias · ${formatMoney(grandTotalCents, activeCurrency)}`}
+                                ? isEs
+                                  ? "Generando referencia..."
+                                  : "Generating reference..."
+                                : isEs
+                                  ? `Ver cuentas bancarias · ${formatMoney(grandTotalCents, activeCurrency)}`
+                                  : `View bank accounts · ${formatMoney(grandTotalCents, activeCurrency)}`}
                             </span>
                           </button>
                         </div>
@@ -1465,8 +1469,12 @@ export function CheckoutForm(props: {
                           <GatewayBrandIcon provider={activeGateway.provider} />
                           <span>
                             {busyProvider === activeGateway.provider
-                              ? "Conectando con pasarela..."
-                              : `Pagar ${formatMoney(grandTotalCents, activeCurrency)} con ${getGatewayShortName(activeGateway.provider, activeGateway.displayName)} →`}
+                              ? isEs
+                                ? "Conectando con pasarela..."
+                                : "Connecting to gateway..."
+                              : isEs
+                                ? `Pagar ${formatMoney(grandTotalCents, activeCurrency)} con ${getGatewayShortName(activeGateway.provider, activeGateway.displayName)} →`
+                                : `Pay ${formatMoney(grandTotalCents, activeCurrency)} with ${getGatewayShortName(activeGateway.provider, activeGateway.displayName)} →`}
                           </span>
                         </button>
                       </div>
