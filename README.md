@@ -1,121 +1,127 @@
 <p align="center">
-  <img src="public/brand/github-banner.webp" alt="PayFlan — Self-hosted online store platform" width="100%" />
+  <img src="public/brand/github-banner.webp" alt="PayFlan — Self-hosted digital & physical commerce platform" width="100%" />
 </p>
 
 # PayFlan
 
-**Motor self-hosted de pasarelas de pago y comercio digital para Guatemala, Latinoamérica y el mundo.**  
-Cobra directo en tu propia cuenta — **sin comisiones por transacción ni intermediarios** — desde un solo contenedor Docker o en Cloudflare Workers.
+**Self-hosted payment gateway orchestrator & digital/physical commerce platform for Global, LatAm, and Guatemala merchants.**  
+Accept payments directly into your own gateway account — **0% platform fees, 100% PCI-free** — from a single Docker container or Cloudflare Workers.
 
-[![Licencia](https://img.shields.io/badge/licencia-Apache%202.0%20%2B%20Pro-0d9488.svg)](LICENSE)
-[![Pasarelas](https://img.shields.io/badge/pasarelas-15%20PCI--free-0284c7.svg)](#pasarelas-soportadas)
-[![Guía rápida](https://img.shields.io/badge/docs-Gu%C3%ADa%20de%20Inicio-0f766e.svg)](docs/GUIA-INICIO.md)
-[![Deploy](https://img.shields.io/badge/deploy-Docker%20%7C%20Cloudflare%20Workers-10b981.svg)](#self-host-con-docker)
+[![Website](https://img.shields.io/badge/website-payflan.com-059669.svg)](https://payflan.com)
+[![Live Demo](https://img.shields.io/badge/demo-Live%20Interactive%20Demo-e11d48.svg)](https://demo.payflan.com/login)
+[![License](https://img.shields.io/badge/license-Apache%202.0%20%2B%20Pro-0d9488.svg)](LICENSE)
+[![Gateways](https://img.shields.io/badge/gateways-15%20PCI--free-0284c7.svg)](#supported-gateways)
+[![Quickstart EN](https://img.shields.io/badge/docs-Quickstart%20(EN)-0f766e.svg)](docs/QUICKSTART.md)
+[![Guía ES](https://img.shields.io/badge/docs-Gu%C3%ADa%20(ES)-0f766e.svg)](docs/GUIA-INICIO.md)
 
-> 📖 **¿Primera vez instalando PayFlan?** Sigue la [**Guía de Inicio Rápido paso a paso**](docs/GUIA-INICIO.md).
-
----
-
-## ¿Por qué PayFlan?
-
-- **100% tuyo, 0% comisión extra:** Tus compradores pagan directamente a tu cuenta de Whop, PayPal, Recurrente, Stripe, Mercado Pago o banco local.
-- **PCI-free por diseño:** Nunca toca ni almacena tarjetas en tu servidor (checkouts embebidos, Smart Buttons y flujos alojados oficiales).
-- **Todo en un solo binario / contenedor:** Storefront público, Checkout multi-moneda, Portal de Clientes, Emisor de Licencias de Software, Suscripciones, Cupones, Webhooks firmados, Alertas + Backups a Telegram y Modo Día / Modo Noche.
+> 🚀 **Try it right now:** Explore the [**Live Interactive Demo**](https://demo.payflan.com/login) (1-click Admin + Digital & Physical stores + [**Customer Portal Demo**](https://demo.payflan.com/portal)) or see PayFlan selling itself in production at [**app.payflan.com/store/payflan**](https://app.payflan.com/store/payflan).  
+> 📖 **Deploying for the first time?** Follow the step-by-step [**Quickstart Guide (English)**](docs/QUICKSTART.md) or [**Guía de Inicio Rápido (Español)**](docs/GUIA-INICIO.md).
 
 ---
 
-## Core (Gratis / Open-Source) vs PayFlan Pro
+## Why PayFlan?
 
-| Funcionalidad | PayFlan Core (Apache-2.0) | PayFlan Pro |
+- **100% yours, 0% platform fee:** Buyers pay straight into your Whop, PayPal, Recurrente, Stripe, Mercado Pago, or local bank account. No 5%–10% middleman tax, no payout holds.
+- **PCI-free by design:** Card data never touches your server (certified embedded iframes, Smart Buttons, and hosted checkout redirects).
+- **Digital, Physical & Hybrid commerce in one container:** Storefront, multi-currency checkout, shopping cart & shipping, 24/7 Customer Portal, Software License Authority, subscriptions, coupons, clickable external delivery links (MEGA, Dropbox, Drive, Notion), conversion pixels, abandoned cart recovery, HMAC webhooks, Telegram alerts + SQLite backups, bilingual **EN / ES** UI, and Light / Dark mode.
+
+---
+
+## PayFlan Core (Free / Open-Source) vs PayFlan Pro
+
+| Capability | PayFlan Core (Apache-2.0) | PayFlan Pro |
 | --- | :---: | :---: |
-| **15 pasarelas activas** (Globales, Guatemala y LatAm) | ✅ | ✅ |
-| Tiendas **Digitales, Físicas o Híbridas** (stock, carrito multi-producto y envíos) | ✅ | ✅ |
-| Productos digitales, archivos descargables y variantes (mensual/anual/vitalicia) | ✅ | ✅ |
-| Suscripciones con renovaciones automáticas y cancelación desde Portal | ✅ | ✅ |
-| Checkout multi-moneda (ej. USD ↔ GTQ), cupones y *pay-what-you-want* | ✅ | ✅ |
-| **Autoridad de licencias** (1 instancia activa, seats extra, `/api/v1/licenses/*`) | ✅ | ✅ |
-| Gráfica de ventas con comparativa de periodo + exportación a **CSV** | ✅ | ✅ |
-| API Keys con scopes + Webhooks `HMAC-SHA256` con botón **Reenviar** | ✅ | ✅ |
-| **Alertas nativas a Telegram** + **Backup automático SQLite → Telegram** | ✅ | ✅ |
-| Almacenamiento local o **Cloudflare R2** · Base SQLite, Turso o **Cloudflare D1** | ✅ | ✅ |
-| Interfaz moderna con **Modo Día / Modo Noche** | ✅ | ✅ |
-| **Multi-tienda ilimitada** (catálogo, marca, pasarelas y webhooks aislados) | 1 tienda | ✅ Ilimitadas |
-| **Dominios personalizados por tienda** (verificación DNS TXT + routing `Host`) | ❌ | ✅ Ilimitados |
-| **White-label en recibos y correos** (oculta el sello en comprobantes y emails) | ❌ | ✅ |
-| **Visor de Seguridad y Auditoría** (logins fallidos, CSRF, rate limits, webhooks) | ❌ | ✅ |
-| **Alertas multicanal en Discord y Slack** (webhooks cifrados por tienda) | ❌ | ✅ |
-| **Editor de Correos por tienda** (asunto, bienvenida, firma y color) | ❌ | ✅ |
-| **Entrega automática de Repos Privados de GitHub** (invitación de lectura post-pago) | ❌ | ✅ |
-| Firma criptográfica **Ed25519** (1 instancia activa transferible) | — | ✅ |
+| **15 active gateways** (Global, LatAm & Guatemala) + country-aware fee presets | ✅ | ✅ |
+| **Digital, Physical, or Hybrid stores** (stock tracking, multi-product cart & shipping) | ✅ | ✅ |
+| Protected digital downloads (Local / R2) + clickable external links (MEGA, Drive, Dropbox, Notion) | ✅ | ✅ |
+| One-time, monthly, annual & lifetime variants, subscriptions & **Pay-What-You-Want (PWYW)** | ✅ | ✅ |
+| Multi-currency checkout (USD, GTQ, EUR, MXN, etc.), coupons & optional fee pass-through | ✅ | ✅ |
+| Native per-store **Apple Pay domain association** (`.well-known/apple-developer-merchantid-domain-association`) | ✅ | ✅ |
+| **Software License Authority** (1 active instance, extra seats, `/api/v1/licenses/*`) | ✅ | ✅ |
+| **Net earnings vs Gross/Fees** analytics chart, period comparison & **CSV** export | ✅ | ✅ |
+| **Conversion Pixels** (Meta Pixel, GA4, TikTok Pixel) & **Abandoned Checkout Recovery** emails | ✅ | ✅ |
+| API Keys with scopes + `HMAC-SHA256` webhooks with 1-click **Retry** | ✅ | ✅ |
+| **Telegram real-time alerts** + **automatic SQLite → Telegram backups** | ✅ | ✅ |
+| Bilingual **English / Spanish (`EN \| ES`)** UI & Light / Dark mode | ✅ | ✅ |
+| **Unlimited Multi-Store** (isolated catalogs, branding, gateways & webhooks + consolidated overview) | 1 store | ✅ Unlimited |
+| **Custom Domains per store** (DNS TXT verification + `Host` routing) | ❌ | ✅ Unlimited |
+| **White-label receipts & emails** (removes the Powered by PayFlan badge) | ❌ | ✅ |
+| **Security & Audit Viewer** (failed logins, CSRF/rate-limit blocks, rejected webhooks) | ❌ | ✅ |
+| **Discord & Slack alerts** (encrypted per-store webhooks) | ❌ | ✅ |
+| **Per-store Email Editor** (custom subject, welcome copy, footer signature & accent color) | ❌ | ✅ |
+| **Automatic Private GitHub Repo Delivery** (read-only collaborator invite after payment) | ❌ | ✅ |
+| Offline-verifiable **Ed25519** license token (1 active instance, transferable anytime) | — | ✅ |
 
-> **¿Necesitas PayFlan Pro?**  
-> 👉 [**Obtener licencia PayFlan Pro ($25 USD · pago único)**](https://app.payflan.com/buy/payments-pro?store=payflan) — entrega instantánea de tu token oficial `PAYLIC1...` firmado con Ed25519. Actívalo en segundos desde **Dashboard → Multi-tienda & Pro**.
+> **Need PayFlan Pro?**  
+> 👉 [**Get PayFlan Pro ($25 USD · one-time payment)**](https://app.payflan.com/buy/payments-pro?store=payflan) — instant delivery of your signed `PAYLIC1...` Ed25519 token. Activate in seconds from **Dashboard → Multi-Store & Pro**.
 
 ---
 
-## Pasarelas soportadas
+## Supported Gateways
 
-| Región | Pasarelas incluidas (PCI-free) |
+| Region | Included Connectors (100% PCI-free) |
 | --- | --- |
-| **Globales** | **Whop** (checkout embebido + Apple Pay / Google Pay / ACH / Cripto), **PayPal** (Smart Buttons embebidos), **Stripe** (Checkout + suscripciones), **Cripto** (NOWPayments: USDT, USDC, BTC y +150 monedas) |
-| **Guatemala** | **Recurrente** (checkout embebido en tu dominio), **Transferencia Bancaria / Depósito / QR** (BI, Banrural, BAC, G&T con aprobación en 1 clic), **Tilopay**, **Pagalo**, **QPayPro**, **CyberSource / VisaNet-NeoNet** |
-| **Latinoamérica** | **Mercado Pago**, **Conekta**, **Openpay (BBVA)**, **PayU LatAm**, **dLocal Go** |
+| **Global** | **Whop** (embedded checkout + Apple Pay / Google Pay / ACH / Wire / Crypto), **PayPal** (embedded Smart Buttons), **Stripe** (Checkout + subscriptions), **Crypto** (NOWPayments: USDT, USDC, BTC & 200+ coins) |
+| **Guatemala** | **Recurrente** (embedded checkout on your domain), **Bank Transfer / Deposit / QR** (BI, Banrural, BAC, G&T with receipt upload & 1-click approval), **Tilopay**, **Pagalo**, **QPayPro**, **CyberSource / VisaNet-NeoNet** |
+| **Latin America** | **Mercado Pago**, **Conekta**, **Openpay (BBVA)**, **PayU LatAm**, **dLocal Go** |
 
 ---
 
-## Self-host con Docker (recomendado en VPS)
+## Self-Host with Docker (Recommended on VPS)
 
-Corre como un solo contenedor en cualquier VPS, Coolify, Dokploy o Portainer, con SQLite auto-migrado y archivos persistidos en `/data`.
+Runs as a single container on any VPS, Coolify, Dokploy, or Portainer, with auto-migrated SQLite and persistent uploads in `/app/data`.
 
 ```bash
 git clone https://github.com/Juvini1S/payflan && cd payflan
 cp .env.docker.example .env.docker
-# Edita APP_URL en .env.docker (AUTH_SECRET y ENCRYPTION_KEY se generan solos en /data/.secrets.env)
+# Edit APP_URL in .env.docker (AUTH_SECRET and ENCRYPTION_KEY auto-generate on first boot)
 docker compose -f docker-compose.image.yml up -d
 ```
 
-Para actualizar a la última versión:
+Update to the latest release anytime:
 
 ```bash
 docker compose -f docker-compose.image.yml pull && docker compose -f docker-compose.image.yml up -d
 ```
 
-¿Prefieres compilar localmente desde el código fuente? Usa `docker compose up -d --build`.
+Want to build from source instead? Run `docker compose up -d --build`.
 
-### Guías de despliegue completas
-- [Self-hosting con Docker (SQLite / Turso + Cloudflare R2 opcional)](docs/deploy-docker.md)
-- [Despliegue serverless en Cloudflare Workers (D1 + R2)](docs/deploy-cloudflare.md)
+### Full Deployment Guides
+- [Quickstart Guide (English)](docs/QUICKSTART.md)
+- [Guía de Inicio Rápido (Español)](docs/GUIA-INICIO.md)
+- [Docker Self-Hosting (SQLite / Turso + optional Cloudflare R2)](docs/deploy-docker.md)
+- [Serverless Deployment on Cloudflare Workers (D1 + R2)](docs/deploy-cloudflare.md)
 
 ---
 
-## API de Licencias de Software
+## Software License API
 
-Cualquier app (desktop, SaaS self-hosted, plugins, CLI) puede validar licencias emitidas por PayFlan con 3 endpoints públicos (regla estricta de **1 instancia activa a la vez**, con soporte para desactivar y mover de servidor):
+Any desktop app, self-hosted SaaS, plugin, or CLI can validate licenses issued by PayFlan using 3 public endpoints (enforces **1 active instance at a time**, transferable on deactivation):
 
 ```bash
-# 1. Activar licencia en una instancia
-curl -X POST https://tu-dominio.com/api/v1/licenses/activate \
+# 1. Activate a license on an instance
+curl -X POST https://your-domain.com/api/v1/licenses/activate \
   -H "Content-Type: application/json" \
-  -d '{"licenseKey":"PAY-PRO-...","instanceId":"srv-01","instanceName":"Producción"}'
+  -d '{"licenseKey":"PAY-PRO-...","instanceId":"srv-01","instanceName":"Production"}'
 
-# 2. Validar licencia activa
-curl -X POST https://tu-dominio.com/api/v1/licenses/validate \
+# 2. Validate an active license
+curl -X POST https://your-domain.com/api/v1/licenses/validate \
   -H "Content-Type: application/json" \
   -d '{"licenseKey":"PAY-PRO-...","instanceId":"srv-01"}'
 
-# 3. Desactivar para moverla a otra instalación
-curl -X POST https://tu-dominio.com/api/v1/licenses/deactivate \
+# 3. Deactivate to transfer to another server
+curl -X POST https://your-domain.com/api/v1/licenses/deactivate \
   -H "Content-Type: application/json" \
   -d '{"licenseKey":"PAY-PRO-...","instanceId":"srv-01"}'
 ```
 
-### Webhooks salientes (`HMAC-SHA256`)
+### Outbound Webhooks (`HMAC-SHA256`)
 
-Cada evento (`order.paid`, `order.refunded`, `subscription.renewed`, `subscription.cancelled`, `license.created`, `license.updated`, `license.revoked`, `license.reactivated`, etc.) se envía firmado en el header `X-Payments-Signature: t=<unix_ts>,v1=<hmac_sha256_hex>` calculado sobre `${timestamp}.${rawBody}`. Además puedes reenviar cualquier entrega fallida en 1 clic desde **Dashboard → API & Webhooks**.
+Every event (`order.paid`, `order.refunded`, `subscription.renewed`, `subscription.cancelled`, `license.created`, `license.updated`, `license.revoked`, `license.reactivated`, etc.) is signed via the `X-Payments-Signature: t=<unix_ts>,v1=<hmac_sha256_hex>` header computed over `${timestamp}.${rawBody}`. Failed deliveries can be retried in 1 click from **Dashboard → API & Webhooks**.
 
 ---
 
-## Desarrollo local
+## Local Development
 
 ```bash
 git clone https://github.com/Juvini1S/payflan && cd payflan
@@ -124,20 +130,20 @@ npm install
 npm run dev
 ```
 
-Abre [http://localhost:3000](http://localhost:3000) — la base SQLite se crea y migra automáticamente en `./data/payments.db`.
+Open [http://localhost:3000](http://localhost:3000) — SQLite initializes and migrates automatically in `./data/payments.db`.
 
-| Comando | Descripción |
+| Command | Description |
 | --- | --- |
-| `npm run dev` | Servidor de desarrollo (Next.js + SQLite local) |
-| `npm test` | Suite de pruebas unitarias (criptografía, pasarelas, licencias, R2, CSV) |
-| `npm run typecheck` | Verificación estricta de TypeScript (`tsc --noEmit`) |
-| `npm run build:docker` | Compila el bundle `standalone` para Docker |
-| `npm run build:cf` | Compila para Cloudflare Workers (`opennextjs-cloudflare`) |
+| `npm run dev` | Local development server (Next.js + SQLite) |
+| `npm test` | Unit test suite (crypto, gateways, licenses, R2, CSV, security) |
+| `npm run typecheck` | Strict TypeScript check (`tsc --noEmit`) |
+| `npm run build:docker` | Builds the standalone Docker bundle |
+| `npm run build:cf` | Builds for Cloudflare Workers (`opennextjs-cloudflare`) |
 
 ---
 
-## Seguridad y Licencia
+## Security & License
 
-- **Cifrado en reposo:** Credenciales de pasarelas, tokens de Telegram y secretos de webhook cifrados con **AES-256-GCM**.
-- **Verificación Pro sin internet:** Tokens `PAYLIC1...` firmados con **Ed25519** verificados contra la clave pública embebida en el binario.
-- **Licencia:** El núcleo open-source de Payments se distribuye bajo **Apache License 2.0**; las funcionalidades **Pro** (Multi-tienda y Dominios personalizados) requieren una licencia comercial oficial. Consulta [LICENSE](LICENSE) para más detalles.
+- **Encryption at rest:** Gateway credentials, Telegram tokens, and webhook secrets are encrypted with **AES-256-GCM**.
+- **Offline Pro verification:** `PAYLIC1...` tokens are signed with **Ed25519** and verified locally against the embedded public key.
+- **License:** PayFlan Core is open-source under the **Apache License 2.0**; **PayFlan Pro** commercial modules (Multi-Store, Custom Domains, White-label, Security Viewer, Discord/Slack, Email Editor, Private GitHub Repo Delivery) require an official Pro license. See [LICENSE](LICENSE) for details.
