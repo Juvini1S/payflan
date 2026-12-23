@@ -1,27 +1,74 @@
-Apache License 2.0 (Core) + Commercial Pro License Notice
+PayFlan Open-Core License
+Apache License 2.0 (Core) + Proprietary Commercial License (Pro & License Enforcement)
 
-Copyright (c) 2026 Payments Contributors
+Copyright (c) 2026 PayFlan (https://payflan.com). All rights reserved.
 
-1. Payments Core (Open Source — Apache License, Version 2.0)
-Unless explicitly marked as a Pro feature below, the source code of Payments
-is licensed under the Apache License, Version 2.0 (the "License"); you may not
-use this software except in compliance with the License. You may obtain a copy
-of the License at:
+================================================================================
+1. PAYFLAN CORE (OPEN SOURCE — APACHE LICENSE, VERSION 2.0)
+================================================================================
 
-    http://www.apache.org/licenses/LICENSE-2.0
+Except for the Proprietary PayFlan Pro Modules and License Enforcement Code
+defined in Section 2 below, the source code of PayFlan Core is licensed under
+the Apache License, Version 2.0 (the "Apache License"). You may obtain a copy
+of the Apache License at:
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+PayFlan Core grants you the right to self-host, run, and inspect PayFlan for
+one (1) store per instance with full access to all 15 PCI-free payment gateways,
+digital/physical/hybrid storefronts, multi-currency checkout, shopping cart and
+shipping, coupons, subscriptions, protected digital downloads, clickable
+delivery links, software license issuance, net/gross analytics, conversion
+pixels, abandoned checkout recovery, Telegram alerts, and SQLite/R2 backups.
 
 Unless required by applicable law or agreed to in writing, software distributed
-under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
-CONDITIONS OF ANY KIND, either express or implied. See the License for the
-specific language governing permissions and limitations under the License.
+under the Apache License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES
+OR CONDITIONS OF ANY KIND, either express or implied.
 
-2. Payments Pro Features (Commercial License Required)
-The following features require a valid, commercially issued Ed25519 Pro license
-token (`PAYLIC1...`) from the official Payments vendor:
-- Multi-store (`multi_store`): creating and operating more than one store per instance.
-- Custom Domains (`custom_domains`): mapping verified custom hostnames per store.
+================================================================================
+2. PAYFLAN PRO & LICENSE ENFORCEMENT CODE (PROPRIETARY — ALL RIGHTS RESERVED)
+================================================================================
 
-Without a valid Pro license, Payments Core operates with full access to all 14
-payment gateways, storefront, checkout, coupons, subscriptions, digital files,
-product licenses, multi-currency, Telegram alerts, and SQLite/R2 backups for
-one store.
+Notwithstanding Section 1, the following modules and files are NOT licensed
+under the Apache License 2.0 and remain strictly proprietary to PayFlan:
+
+A. Commercial PayFlan Pro Modules:
+   - Multi-Store (`multi_store`): creating and operating more than one store
+     per instance, including consolidated multi-store reporting.
+   - Custom Domains (`custom_domains`): mapping verified custom hostnames per
+     store via DNS TXT verification and Host routing.
+   - White-Label (`white_label`): removing "Powered by PayFlan" branding from
+     receipts, portals, and transactional emails.
+   - Security & Audit Viewer (`security_audit`): viewing security events,
+     failed logins, CSRF/rate-limit blocks, and rejected webhooks.
+   - Discord & Slack Alerts (`discord_slack`): encrypted team webhook alerts.
+   - Per-Store Email Editor (`email_templates`): custom receipt subjects,
+     welcome copy, footer signatures, and accent colors.
+   - Automatic Private GitHub Repo Delivery (`github_delivery`): automated
+     read-only GitHub collaborator invitations post-payment.
+
+B. License Verification & Enforcement Code:
+   - `src/lib/platform-license.service.ts` and all Ed25519 signature checks,
+     public-key verification logic, and Pro feature-gate checks across the
+     codebase.
+
+RESTRICTIONS (NON-CIRCUMVENTION):
+You may inspect the source code for security auditing and self-hosting
+transparency, but WITHOUT a valid, commercially issued Ed25519 Pro license
+token (`PAYLIC1...`) from PayFlan (https://payflan.com), you may NOT:
+  1. Modify, patch, bypass, disable, strip, or circumvent the Ed25519 license
+     verification code or any Pro feature gate;
+  2. Unlock, enable, or use any PayFlan Pro module listed in Section 2A;
+  3. Distribute modified builds, Docker images, or forks with disabled or
+     altered license checks;
+  4. Resell or rebrand PayFlan as a competing managed SaaS without prior
+     written authorization from PayFlan.
+
+Each commercial PayFlan Pro license authorizes one (1) active production
+instance at a time and may be deactivated and transferred whenever you migrate
+to a new server.
+
+To purchase an official PayFlan Pro license:
+    https://app.payflan.com/buy/payments-pro?store=payflan
+For commercial inquiries or support:
+    soporte@payflan.com
