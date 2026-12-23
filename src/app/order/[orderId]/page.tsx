@@ -20,8 +20,10 @@ import { LanguageToggle } from "@/components/LanguageToggle";
 import { CopyLicenseButton } from "@/components/CopyLicenseButton";
 import { ConversionPixels } from "@/components/ConversionPixels";
 import { GitHubAccessClaimCard } from "@/components/GitHubAccessClaimCard";
+import { LicensePassCard3D } from "@/components/LicensePassCard3D";
 import { PendingOrderPoller } from "@/components/PendingOrderPoller";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
+import { getAppUrl } from "@/lib/env";
 import { getServerLocale } from "@/lib/i18n.server";
 import { splitTextWithUrls } from "@/lib/linkify";
 
@@ -163,6 +165,7 @@ export default async function OrderStatusPage(props: {
   const hidePoweredBy = Boolean(canWhiteLabel && store?.whiteLabelEnabled);
   const storeHref = store ? `/store/${store.slug}` : "/";
   const portalHref = `/portal?email=${encodeURIComponent(order.customerEmail)}&order=${encodeURIComponent(order.orderNumber)}`;
+  const appUrl = await getAppUrl();
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#fafafa] p-6">
@@ -225,8 +228,27 @@ export default async function OrderStatusPage(props: {
 
         {order.status === "paid" && license && (() => {
           const isProToken = license.licenseKey.startsWith("PAYLIC1.");
+          const holderDisplay =
+            order.customerName?.trim() || order.customerEmail;
           return (
-            <div className="mt-6 rounded-2xl border border-teal-200/80 bg-gradient-to-br from-emerald-50/80 to-sky-50/70 p-4">
+            <div className="mt-6 space-y-4">
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5">
+                <LicensePassCard3D
+                  storeName={store?.name || "PayFlan"}
+                  storeSlug={store?.slug}
+                  storeLogoUrl={store?.logoUrl}
+                  storePrimaryColor={store?.primaryColor}
+                  productName={product?.name || "License"}
+                  holderName={holderDisplay}
+                  orderNumber={order.orderNumber}
+                  licenseKey={license.licenseKey}
+                  issuedAt={order.paidAt ?? order.createdAt}
+                  verifyUrl={`${appUrl}/order/${order.id}`}
+                  locale={locale}
+                />
+              </div>
+
+              <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-br from-emerald-50/80 to-sky-50/70 p-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
                   {isProToken
@@ -283,6 +305,7 @@ export default async function OrderStatusPage(props: {
                   </p>
                 </div>
               )}
+              </div>
             </div>
           );
         })()}

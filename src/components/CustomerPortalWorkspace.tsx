@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { LicensePassCard3D } from "@/components/LicensePassCard3D";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import type { AppLocale } from "@/lib/i18n";
@@ -234,6 +235,7 @@ export function CustomerPortalWorkspace(props: {
   );
   const [savingProfile, setSavingProfile] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [pass3dId, setPass3dId] = useState<string | null>(null);
   const [confirmDeactivateId, setConfirmDeactivateId] = useState<string | null>(
     null,
   );
@@ -1529,16 +1531,67 @@ export function CustomerPortalWorkspace(props: {
                         <code className="select-all break-all font-mono text-xs font-bold text-slate-900 sm:text-sm">
                           {lic.licenseKey}
                         </code>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleCopyLicense(lic.id, lic.licenseKey)
-                          }
-                          className="shrink-0 rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs font-semibold text-teal-800 transition hover:bg-emerald-50"
-                        >
-                          {isCopied ? "✓ Copiada" : "Copiar clave"}
-                        </button>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPass3dId((curr) =>
+                                curr === lic.id ? null : lic.id,
+                              )
+                            }
+                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                          >
+                            {pass3dId === lic.id
+                              ? isEs
+                                ? "Ocultar pase 3D"
+                                : "Hide 3D pass"
+                              : isEs
+                                ? "🪪 Pase 3D"
+                                : "🪪 3D Pass"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyLicense(lic.id, lic.licenseKey)
+                            }
+                            className="rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs font-semibold text-teal-800 transition hover:bg-emerald-50"
+                          >
+                            {isCopied
+                              ? isEs
+                                ? "✓ Copiada"
+                                : "✓ Copied"
+                              : isEs
+                                ? "Copiar clave"
+                                : "Copy key"}
+                          </button>
+                        </div>
                       </div>
+
+                      {pass3dId === lic.id && (
+                        <div className="mt-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
+                          <LicensePassCard3D
+                            storeName={activeStore?.name || "PayFlan"}
+                            storeSlug={activeStore?.slug}
+                            storeLogoUrl={activeStore?.logoUrl}
+                            storePrimaryColor={activeStore?.primaryColor}
+                            productName={
+                              lic.variantName
+                                ? `${lic.productName} · ${lic.variantName}`
+                                : lic.productName
+                            }
+                            holderName={portal.customerName || portal.email}
+                            licenseKey={lic.licenseKey}
+                            issuedAt={lic.createdAt}
+                            verifyUrl={
+                              typeof window !== "undefined"
+                                ? `${window.location.origin}/portal`
+                                : "/portal"
+                            }
+                            locale={isEs ? "es" : "en"}
+                            compact
+                          />
+                        </div>
+                      )}
 
                       <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-xs">
                         {lic.activeInstance ? (
