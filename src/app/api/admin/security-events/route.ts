@@ -54,7 +54,7 @@ export async function DELETE() {
   const proEnabled = await hasPlatformProFeature("security_audit");
   if (!proEnabled) {
     return NextResponse.json(
-      { error: "Esta función requiere una licencia activa de Payments Pro." },
+      { error: "Esta función requiere una licencia activa de PayFlan Pro." },
       { status: 403 },
     );
   }

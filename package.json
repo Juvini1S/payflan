@@ -1,5 +1,5 @@
 {
-  "name": "payments",
+  "name": "payflan",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -29,7 +29,6 @@
     "drizzle-orm": "^0.45.2",
     "jose": "^6.2.4",
     "next": "^16.4.5",
-    "paymug-app": "file:../paymug-main",
     "react": "^19.1.7",
     "react-dom": "^19.1.7",
     "server-only": "^0.0.1",

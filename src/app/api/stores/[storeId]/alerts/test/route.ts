@@ -26,7 +26,7 @@ export async function POST(
   const proEnabled = await hasPlatformProFeature("multichannel_alerts");
   if (!proEnabled) {
     return NextResponse.json(
-      { error: "Las alertas en Discord y Slack requieren Payments Pro." },
+      { error: "Las alertas en Discord y Slack requieren PayFlan Pro." },
       { status: 403 },
     );
   }
@@ -70,7 +70,7 @@ export async function POST(
       lines: [
         { label: "Tienda", value: store.name },
         { label: "Estado", value: "Conectado correctamente" },
-        { label: "Plan", value: "Payments Pro" },
+        { label: "Plan", value: "PayFlan Pro" },
       ],
     };
 

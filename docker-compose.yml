@@ -1,7 +1,7 @@
 services:
   payments:
     build: .
-    image: payments:local
+    image: payflan:local
     container_name: payments
     restart: unless-stopped
     ports:

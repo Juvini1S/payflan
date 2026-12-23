@@ -1,87 +1,102 @@
-# Self-hosting Payments with Docker
+# Self-Hosting PayFlan with Docker
 
-Payments corre en un solo contenedor Docker con SQLite (modo WAL + auto-migración) y almacenamiento local en `/data`.
+PayFlan runs as a single lightweight Docker container with auto-migrated SQLite (WAL mode) and persistent storage in `/data` (or optional **Cloudflare R2**).
 
-## 1. Despliegue usando la imagen de GHCR (recomendado)
+---
 
-Si el repositorio/paquete en GHCR es privado, inicia sesión primero en tu servidor con un GitHub Personal Access Token (`read:packages`):
+## 1. Fresh Installation (GHCR Pre-built Image — Recommended)
 
-```bash
-echo <TU_GITHUB_PAT> | docker login ghcr.io -u Juvini1S --password-stdin
-```
-
-Clona el repo, configura tus variables y levanta el contenedor:
+Clone the repository, configure `.env.docker`, and start the container:
 
 ```bash
-git clone https://github.com/Juvini1S/payments && cd payments
+git clone https://github.com/Juvini1S/payflan && cd payflan
 cp .env.docker.example .env.docker
-nano .env.docker   # Cambia APP_URL por tu dominio (ej. https://pagos.tudominio.com)
+nano .env.docker   # Set APP_URL to your public domain (e.g. https://pay.yourdomain.com)
 docker compose -f docker-compose.image.yml up -d
 ```
 
-Verifica que levantó bien:
+Verify that PayFlan is healthy (replace `3001` if you changed `HOST_PORT`):
 
 ```bash
-curl http://localhost:3000/api/health
+curl http://127.0.0.1:3001/api/health
 ```
 
-## 2. Actualizar a una nueva versión
+Then open your browser at `https://pay.yourdomain.com/login` to create the owner admin account.
+
+---
+
+## 2. Updating PayFlan to the Latest Release
+
+Updating takes **one command** and automatically runs any new SQLite migrations on startup without touching your data in `/data`:
 
 ```bash
+cd payflan
 docker compose -f docker-compose.image.yml pull && docker compose -f docker-compose.image.yml up -d
 ```
 
-## 3. Compilar localmente desde el código fuente
+Check logs after updating:
+
+```bash
+docker compose -f docker-compose.image.yml logs -n 40
+```
+
+> **Tip:** Before major updates, you can trigger a 1-click SQLite backup from **Dashboard → Store & Brand → Send SQLite backup to Telegram**, or copy the database directly:
+> ```bash
+> docker cp payments:/data/payments.db ./backup-payflan-$(date +%F).db
+> ```
+
+---
+
+## 3. Building Locally from Source (Optional)
+
+If you prefer building the Docker image on your own server instead of pulling from GHCR:
 
 ```bash
 docker compose up -d --build
 ```
 
-## 4. Persistencia y Backups automáticos a Telegram
+---
 
-Todo lo importante vive dentro del volumen `payments-data` montado en `/data`:
-- `/data/payments.db` — Base de datos SQLite (tiendas, productos, órdenes, licencias, pasarelas cifradas).
-- `/data/storage/` — Comprobantes de transferencias, logos y archivos digitales (o **Cloudflare R2** si configuras `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` en `.env.docker`).
-- `/data/.secrets.env` — Secretos auto-generados si dejaste `AUTH_SECRET` o `ENCRYPTION_KEY` vacíos.
+## 4. Persistence, Cloudflare R2 & Telegram Backups
 
-### Usar Cloudflare R2 desde Docker (opcional)
-Si prefieres guardar logos, boletas y archivos digitales (hasta 50 MB) en **Cloudflare R2** en lugar del disco del VPS:
-1. Crea un bucket en **Cloudflare → R2** (ej. `payments-storage`).
-2. Ve a **R2 → Manage R2 API Tokens → Create API token** (permiso *Object Read & Write* sobre ese bucket).
-3. Agrega en tu `.env.docker`:
+All persistent state lives in the Docker volume mounted at `/data`:
+- `/data/payments.db` — SQLite database (stores, products, orders, licenses, encrypted gateway credentials).
+- `/data/storage/` — Uploaded logos, product covers, bank transfer receipts, and digital files (unless Cloudflare R2 is configured).
+- `/data/.secrets.env` — Auto-generated `AUTH_SECRET` and `ENCRYPTION_KEY` (mode `600`) when left blank in `.env.docker`.
+
+### Optional: Cloudflare R2 Storage from Docker
+To store logos, bank receipts, and digital downloads (up to 50 MB) in **Cloudflare R2**:
+1. Create a bucket in **Cloudflare → R2** (e.g. `payflan-storage`).
+2. Go to **R2 → Manage R2 API Tokens → Create API token** (*Object Read & Write* on that bucket).
+3. Add these 4 variables to `.env.docker`:
    ```env
-   R2_ACCOUNT_ID=tu_account_id_de_cloudflare
-   R2_BUCKET=payments-storage
-   R2_ACCESS_KEY_ID=tu_access_key
-   R2_SECRET_ACCESS_KEY=tu_secret_key
+   R2_ACCOUNT_ID=your_cloudflare_account_id
+   R2_BUCKET=payflan-storage
+   R2_ACCESS_KEY_ID=your_r2_access_key
+   R2_SECRET_ACCESS_KEY=your_r2_secret_key
    ```
-4. Reinicia el contenedor y verifica en `GET /api/health` que responda `"storage": "cloudflare-r2-s3"`.
+4. Restart the container and confirm `GET /api/health` returns `"storage": "cloudflare-r2-s3"`.
 
-### Alertas nativas a Telegram
-Tienes dos formas de activar las alertas (ventas confirmadas, renovaciones, comprobantes bancarios pendientes y reembolsos):
-1. **Por tienda (recomendado para Multi-tienda):** entra a **Dashboard → Tienda & Marca**, pega tu `Telegram Bot Token` (de `@BotFather`) y tu `Telegram Chat ID`, marca **Activar alertas**, guarda y prueba con **🔔 Probar alerta Telegram**. El token se cifra con AES-256-GCM en tu base de datos.
-2. **Global vía `.env.docker`:** agrega `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en tu `.env.docker` y reinicia el contenedor.
-
-### Backup automático de `payments.db` a Telegram
-Payments usa `SQLite VACUUM INTO` para generar una copia atómica consistente sin detener el servicio (compatible con modo WAL) y la sube directo a tu chat/canal de Telegram:
-- **Backup manual en 1 clic:** desde **Dashboard → Tienda & Marca → 🗄️ Enviar backup SQLite a Telegram**.
-- **Backup automático integrado (sin cron externo):** agrega en `.env.docker`:
+### Native Telegram Alerts & Automatic SQLite Backups
+- **Per-store alerts (recommended):** configure `Telegram Bot Token` and `Telegram Chat ID` in **Dashboard → Store & Brand** (encrypted with AES-256-GCM).
+- **Automatic scheduled SQLite backup to Telegram (`VACUUM INTO`, zero-downtime):** add to `.env.docker`:
   ```env
   TELEGRAM_BOT_TOKEN=123456:ABC-DEF...
   TELEGRAM_CHAT_ID=-1001234567890
   BACKUP_AUTO_ENABLED=true
   BACKUP_INTERVAL_HOURS=24
   ```
-- **Cron externo (opcional):** define `CRON_SECRET` en `.env.docker` y llama cuando quieras a:
+- **External cron (optional):** set `CRON_SECRET` in `.env.docker` and call:
   ```bash
-  curl -X POST https://pagos.tudominio.com/api/admin/backup-db \
+  curl -X POST https://pay.yourdomain.com/api/admin/backup-db \
     -H "Authorization: Bearer $CRON_SECRET"
   ```
 
-## 5. Multi-moneda en Checkout (USD / GTQ / otras)
+---
 
-En **Dashboard → Tienda & Marca → Multi-moneda en Checkout**, configura las tasas desde tu moneda base (o usa el botón **`⚡ Preset USD ↔ GTQ (7.80)`**). Al guardar, tus páginas `/buy/<slug>` mostrarán un selector de moneda en vivo que convierte el producto, variantes, cuentas extra y cupones al instante.
+## 5. Reverse Proxy, HTTPS & Custom Domains (Pro)
 
-## 6. Reverse Proxy y Dominios Personalizados (Pro)
+Place **Nginx, Caddy, Traefik, or aaPanel** in front of `http://127.0.0.1:3001` (or your `HOST_PORT`) forwarding the original `Host` header (`$host` / `X-Forwarded-Host`) and `X-Forwarded-Proto`.
 
-Coloca Caddy, Nginx o Traefik frente al puerto `3001` (o tu `HOST_PORT`) pasando el encabezado `Host` original (`X-Forwarded-Host` / `Host`) para que el enrutador de dominios personalizados de Multi-tienda resuelva cada tienda automáticamente.
+- If using **Cloudflare Proxy (orange cloud)**, set Cloudflare **SSL/TLS mode to Full (Strict)** with a valid Let's Encrypt or Cloudflare Origin certificate on your reverse proxy.
+- For **PayFlan Pro Custom Domains**, point each custom domain's DNS to your VPS reverse proxy forwarding the original `Host` header so PayFlan routes each store automatically.

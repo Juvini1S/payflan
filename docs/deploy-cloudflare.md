@@ -1,41 +1,41 @@
-# Desplegar Payments en Cloudflare Workers (D1 + R2)
+# Deploying PayFlan on Cloudflare Workers (D1 + R2)
 
-Además de Docker, Payments está preparado para correr 100% serverless en **Cloudflare Workers** usando:
-* **Cloudflare D1** como base de datos SQLite en el Edge (binding `DB`).
-* **Cloudflare R2** como almacenamiento de logos, boletas y archivos digitales (binding `STORAGE`).
+In addition to Docker, PayFlan can run 100% serverless on **Cloudflare Workers** using:
+* **Cloudflare D1** as your Edge SQLite database (binding `DB`).
+* **Cloudflare R2** for logos, bank receipts, and digital downloads (binding `STORAGE`).
 
-> **Nota sobre Docker vs Workers:** Cloudflare D1 solo ofrece binding nativo de baja latencia dentro de Cloudflare Workers. Si corres Payments en **Docker (VPS)**, usa SQLite local (`/data/payments.db`) o Turso (`libsql://...`) para la base de datos, y opcionalmente **Cloudflare R2** para archivos (ver [deploy-docker.md](deploy-docker.md)).
+> **Docker vs Workers:** Cloudflare D1 native bindings are available inside Cloudflare Workers. If you run PayFlan in **Docker (VPS)**, use local SQLite (`/data/payments.db`) or Turso (`libsql://...`), plus optional **Cloudflare R2** (see [deploy-docker.md](deploy-docker.md)).
 
 ---
 
-## 1. Requisitos previos
+## 1. Prerequisites
 
 ```bash
-git clone https://github.com/Juvini1S/payments && cd payments
+git clone https://github.com/Juvini1S/payflan && cd payflan
 npm install
 npx wrangler login
 ```
 
 ---
 
-## 2. Crear la base de datos D1 y el bucket R2
+## 2. Create the D1 Database and R2 Bucket
 
 ```bash
-# 1. Crear base de datos D1
-npx wrangler d1 create payments-db
+# 1. Create D1 database
+npx wrangler d1 create payflan-db
 
-# 2. Crear bucket R2 para logos, boletas y archivos digitales
-npx wrangler r2 bucket create payments-storage
+# 2. Create R2 bucket for logos, receipts, and digital downloads
+npx wrangler r2 bucket create payflan-storage
 ```
 
-Copia el `database_id` que te devolvió `wrangler d1 create payments-db` y pégalo en `wrangler.jsonc`:
+Copy the `database_id` returned by `wrangler d1 create payflan-db` into `wrangler.jsonc`:
 
 ```jsonc
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "payments-db",
-      "database_id": "TU-DATABASE-ID-AQUI",
+      "database_name": "payflan-db",
+      "database_id": "YOUR-DATABASE-ID-HERE",
       "migrations_dir": "drizzle"
     }
   ],
@@ -43,47 +43,51 @@ Copia el `database_id` que te devolvió `wrangler d1 create payments-db` y péga
 
 ---
 
-## 3. Configurar secretos obligatorios y opcionales
+## 3. Configure Required & Optional Secrets
 
 ```bash
-# Obligatorios (genera valores largos aleatorios de 64 caracteres hex)
+# Required (generate 64-char random hex strings via `openssl rand -hex 32`)
 npx wrangler secret put AUTH_SECRET
 npx wrangler secret put ENCRYPTION_KEY
 
-# URL pública de tu Worker / dominio personalizado (ej. https://pagos.ejemplo.com)
+# Public URL of your Worker / custom domain (e.g. https://pay.yourdomain.com)
 npx wrangler secret put APP_URL
 
-# Opcionales: correos con Resend
+# Optional: transactional emails via Resend
 npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put EMAIL_FROM
 
-# Opcionales: alertas globales a Telegram
+# Optional: global Telegram alerts
 npx wrangler secret put TELEGRAM_BOT_TOKEN
 npx wrangler secret put TELEGRAM_CHAT_ID
 ```
 
 ---
 
-## 4. Aplicar migraciones en D1 y desplegar
+## 4. Apply D1 Migrations & Deploy (and Update)
 
 ```bash
-# Aplicar todas las tablas en D1 remoto (drizzle/0001..0005.sql)
-npm run db:migrate:remote
+# Apply all Drizzle SQL migrations to remote D1 and deploy
+npm run deploy
+```
 
-# Compilar y desplegar en Cloudflare Workers
-npm run build:cf
+To update in the future:
+
+```bash
+git pull origin main
+npm install
 npm run deploy
 ```
 
 ---
 
-## 5. Verificar que D1 y R2 quedaron activos
+## 5. Verify D1 & R2 Health
 
 ```bash
-curl https://pagos.ejemplo.com/api/health
+curl https://pay.yourdomain.com/api/health
 ```
 
-Debes ver:
+Expected response:
 
 ```json
 {
@@ -93,6 +97,6 @@ Debes ver:
 }
 ```
 
-## 6. Dominios personalizados y Multi-tienda (Pro)
+## 6. Custom Domains & Multi-Store (Pro)
 
-En **Cloudflare Dashboard → Workers & Pages → payments → Settings → Domains & Routes**, agrega tu dominio principal (ej. `pagos.ejemplo.com`) y cualquier dominio adicional que vayas a conectar en **Multi-tienda & Pro**.
+In **Cloudflare Dashboard → Workers & Pages → payflan → Settings → Domains & Routes**, add your main domain (e.g. `pay.yourdomain.com`) and any additional custom store domains verified in **Dashboard → Multi-Store & Pro**.
