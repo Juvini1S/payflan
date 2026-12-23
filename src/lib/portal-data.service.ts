@@ -38,6 +38,7 @@ export interface PortalOrderItem {
   currency: string;
   paidAt: string | null;
   createdAt: string;
+  deliveryContent: string | null;
   files: PortalDownloadItem[];
 }
 
@@ -282,6 +283,10 @@ export async function loadCustomerPortalData(input: {
         currency: o.currency,
         paidAt: o.paidAt,
         createdAt: o.createdAt,
+        deliveryContent:
+          o.status === "paid" && prod?.deliveryContent?.trim()
+            ? prod.deliveryContent.trim()
+            : null,
         files: eligibleFiles,
       };
     }),

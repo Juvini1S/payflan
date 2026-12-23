@@ -23,6 +23,7 @@ import { GitHubAccessClaimCard } from "@/components/GitHubAccessClaimCard";
 import { PendingOrderPoller } from "@/components/PendingOrderPoller";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
 import { getServerLocale } from "@/lib/i18n.server";
+import { splitTextWithUrls } from "@/lib/linkify";
 
 export const dynamic = "force-dynamic";
 
@@ -403,8 +404,27 @@ export default async function OrderStatusPage(props: {
         )}
 
         {order.status === "paid" && product?.deliveryContent && (
-          <div className="mt-4 whitespace-pre-wrap rounded-xl border border-slate-200/70 bg-slate-50/80 p-4 text-sm text-slate-700">
-            {product.deliveryContent}
+          <div className="mt-4 rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4 text-sm text-slate-700">
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-800">
+              {isEs ? "Entrega y enlaces de acceso" : "Delivery & access links"}
+            </p>
+            <div className="whitespace-pre-wrap break-words leading-6">
+              {splitTextWithUrls(product.deliveryContent).map((seg, idx) =>
+                seg.type === "url" ? (
+                  <a
+                    key={idx}
+                    href={seg.value}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-teal-700 underline decoration-teal-500/60 underline-offset-2 hover:text-teal-900"
+                  >
+                    {seg.value}
+                  </a>
+                ) : (
+                  <span key={idx}>{seg.value}</span>
+                ),
+              )}
+            </div>
           </div>
         )}
 

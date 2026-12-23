@@ -3250,7 +3250,7 @@ export function DashboardWorkspace(props: {
                     placeholder={
                       prodIsPhysical
                         ? "Ej. Tiempo estimado de envío, horario de entrega o instrucciones..."
-                        : "Instrucciones, enlace a comunidad o pasos de activación..."
+                        : "Enlace de MEGA, Dropbox, Drive, Notion, comunidad o instrucciones (los https:// se vuelven clicables en el recibo, correo y portal)..."
                     }
                   />
                 </div>

@@ -5,6 +5,7 @@ import {
   renderEmailTemplateVars,
   type EmailCustomization,
 } from "./email-templates";
+import { linkifyToSafeHtml } from "./linkify";
 import { formatMoney } from "./pricing";
 
 export interface SendOrderReceiptInput {
@@ -18,6 +19,7 @@ export interface SendOrderReceiptInput {
   totalCents: number;
   currency: string;
   licenseKey?: string | null;
+  deliveryContent?: string | null;
   isRenewal?: boolean;
   expiresAtFormatted?: string | null;
   whiteLabel?: boolean;
@@ -154,6 +156,14 @@ export async function sendOrderReceiptEmail(
                             ? `<p style="margin:10px 0 0;font-size:12px;color:#0f766e;">Tu clave sigue siendo exactamente la misma — no necesitas volver a activarla.${input.expiresAtFormatted ? ` <strong>Nueva vigencia:</strong> ${escapeHtml(input.expiresAtFormatted)}.` : ""}</p>`
                             : `<p style="margin:10px 0 0;font-size:12px;color:#0f766e;">Activación válida para 1 instancia activa a la vez (puedes desactivarla para moverla a otra instalación).</p>`
                       }
+                    </div>`
+                  : ""
+              }
+              ${
+                input.deliveryContent?.trim()
+                  ? `<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:16px;margin:18px 0;">
+                      <p style="margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#0f766e;font-weight:700;">Entrega y enlaces de acceso</p>
+                      <div style="margin:0;font-size:13px;line-height:1.6;color:#334155;word-break:break-word;">${linkifyToSafeHtml(input.deliveryContent.trim(), accent)}</div>
                     </div>`
                   : ""
               }

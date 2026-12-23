@@ -531,6 +531,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       totalCents: order.totalCents,
       currency: order.currency,
       licenseKey: issuedLicense?.licenseKey ?? null,
+      deliveryContent: product?.deliveryContent ?? null,
       isRenewal: renewedExistingLicense,
       expiresAtFormatted: renewedExpiryFormatted,
       whiteLabel: Boolean(canWhiteLabel && store?.whiteLabelEnabled),

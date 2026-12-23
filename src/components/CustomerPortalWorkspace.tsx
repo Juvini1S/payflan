@@ -7,6 +7,7 @@ import { LanguageToggle } from "@/components/LanguageToggle";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import type { AppLocale } from "@/lib/i18n";
+import { splitTextWithUrls } from "@/lib/linkify";
 import { formatMoney } from "@/lib/pricing";
 import type {
   PortalDashboardData,
@@ -566,6 +567,31 @@ export function CustomerPortalWorkspace(props: {
             </Link>
           </div>
         </div>
+
+        {order.deliveryContent && (
+          <div className="mt-4 border-t border-slate-100 pt-3.5">
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              {isEs ? "Entrega y enlaces de acceso" : "Delivery & access links"}
+            </p>
+            <div className="whitespace-pre-wrap break-words rounded-xl border border-emerald-200/70 bg-emerald-50/50 p-3 text-xs leading-5 text-slate-700">
+              {splitTextWithUrls(order.deliveryContent).map((seg, idx) =>
+                seg.type === "url" ? (
+                  <a
+                    key={idx}
+                    href={seg.value}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-teal-700 underline decoration-teal-500/60 underline-offset-2 hover:text-teal-900"
+                  >
+                    {seg.value}
+                  </a>
+                ) : (
+                  <span key={idx}>{seg.value}</span>
+                ),
+              )}
+            </div>
+          </div>
+        )}
 
         {order.files.length > 0 && (
           <div className="mt-4 border-t border-slate-100 pt-3.5">
