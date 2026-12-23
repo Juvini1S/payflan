@@ -51,6 +51,12 @@ export interface PortalLicenseItem {
   seatLimit: number | null;
   expiresAt: string | null;
   createdAt: string;
+  store: {
+    name: string;
+    slug: string;
+    logoUrl: string | null;
+    primaryColor: string;
+  } | null;
   activeInstance: {
     id: string;
     instanceId: string;
@@ -189,8 +195,11 @@ export async function loadCustomerPortalData(input: {
     ),
   );
   const licenseIds = matchedLicenses.map((l) => l.id);
+  const licenseStoreIds = Array.from(
+    new Set(matchedLicenses.map((l) => l.storeId).filter(Boolean)),
+  );
 
-  const [productRows, variantRows, fileRows, activationRows] =
+  const [productRows, variantRows, fileRows, activationRows, licenseStoreRows] =
     await Promise.all([
       productIds.length > 0
         ? db.query.products.findMany({
@@ -216,10 +225,16 @@ export async function loadCustomerPortalData(input: {
             orderBy: [desc(licenseActivations.lastValidatedAt)],
           })
         : Promise.resolve([]),
+      licenseStoreIds.length > 0
+        ? db.query.stores.findMany({
+            where: inArray(stores.id, licenseStoreIds),
+          })
+        : Promise.resolve([]),
     ]);
 
   const productMap = new Map(productRows.map((p) => [p.id, p]));
   const variantMap = new Map(variantRows.map((v) => [v.id, v]));
+  const licenseStoreMap = new Map(licenseStoreRows.map((s) => [s.id, s]));
 
   const filesByProduct = new Map<string, Array<typeof productFiles.$inferSelect>>();
   for (const f of fileRows) {
@@ -294,6 +309,7 @@ export async function loadCustomerPortalData(input: {
       const prod = productMap.get(l.productId);
       const variant = l.variantId ? variantMap.get(l.variantId) : undefined;
       const act = activeActivationByLicense.get(l.id);
+      const licStore = licenseStoreMap.get(l.storeId);
       return {
         id: l.id,
         licenseKey: l.licenseKey,
@@ -303,6 +319,14 @@ export async function loadCustomerPortalData(input: {
         seatLimit: l.seatLimit,
         expiresAt: l.expiresAt,
         createdAt: l.createdAt,
+        store: licStore
+          ? {
+              name: licStore.name,
+              slug: licStore.slug,
+              logoUrl: licStore.logoUrl,
+              primaryColor: licStore.primaryColor,
+            }
+          : null,
         activeInstance: act
           ? {
               id: act.id,

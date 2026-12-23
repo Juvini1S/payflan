@@ -1570,10 +1570,14 @@ export function CustomerPortalWorkspace(props: {
                       {pass3dId === lic.id && (
                         <div className="mt-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
                           <LicensePassCard3D
-                            storeName={activeStore?.name || "PayFlan"}
-                            storeSlug={activeStore?.slug}
-                            storeLogoUrl={activeStore?.logoUrl}
-                            storePrimaryColor={activeStore?.primaryColor}
+                            storeName={lic.store?.name || activeStore?.name || "PayFlan"}
+                            storeSlug={lic.store?.slug || activeStore?.slug}
+                            storeLogoUrl={
+                              lic.store ? lic.store.logoUrl : activeStore?.logoUrl
+                            }
+                            storePrimaryColor={
+                              lic.store?.primaryColor || activeStore?.primaryColor
+                            }
                             productName={
                               lic.variantName
                                 ? `${lic.productName} · ${lic.variantName}`

@@ -156,8 +156,8 @@ const FINISH_STYLES: Record<
 const TICKET_MASK = [
   "radial-gradient(circle 12px at 50% 0%, transparent 11.5px, #000 12.2px)",
   "radial-gradient(circle 12px at 50% 100%, transparent 11.5px, #000 12.2px)",
-  "radial-gradient(circle 11px at 0% 50%, transparent 10.5px, #000 11.2px)",
-  "radial-gradient(circle 11px at 100% 50%, transparent 10.5px, #000 11.2px)",
+  "radial-gradient(circle 11px at 0% 74%, transparent 10.5px, #000 11.2px)",
+  "radial-gradient(circle 11px at 100% 74%, transparent 10.5px, #000 11.2px)",
 ].join(", ");
 
 export function LicensePassCard3D(props: LicensePassCard3DProps) {
@@ -359,9 +359,10 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      // Ticket rounded-rect path with 4 semi-circular notches
+      // Ticket rounded-rect path with top/bottom center notches & lower stub side notches (74%)
       const r = 60;
       const nr = 34;
+      const notchY = Math.round(H * 0.74);
       const drawTicketPath = () => {
         ctx.beginPath();
         ctx.moveTo(r, 0);
@@ -369,16 +370,16 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
         ctx.arc(W / 2, 0, nr, Math.PI, 0, true);
         ctx.lineTo(W - r, 0);
         ctx.quadraticCurveTo(W, 0, W, r);
-        ctx.lineTo(W, H / 2 - nr);
-        ctx.arc(W, H / 2, nr, -Math.PI / 2, Math.PI / 2, true);
+        ctx.lineTo(W, notchY - nr);
+        ctx.arc(W, notchY, nr, -Math.PI / 2, Math.PI / 2, true);
         ctx.lineTo(W, H - r);
         ctx.quadraticCurveTo(W, H, W - r, H);
         ctx.lineTo(W / 2 + nr, H);
         ctx.arc(W / 2, H, nr, 0, Math.PI, true);
         ctx.lineTo(r, H);
         ctx.quadraticCurveTo(0, H, 0, H - r);
-        ctx.lineTo(0, H / 2 + nr);
-        ctx.arc(0, H / 2, nr, Math.PI / 2, -Math.PI / 2, true);
+        ctx.lineTo(0, notchY + nr);
+        ctx.arc(0, notchY, nr, Math.PI / 2, -Math.PI / 2, true);
         ctx.lineTo(0, r);
         ctx.quadraticCurveTo(0, 0, r, 0);
         ctx.closePath();
@@ -520,8 +521,19 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
         ctx.textAlign = "center";
         ctx.textBaseline = "alphabetic";
         ctx.fillStyle = theme.text;
-        ctx.font = "700 32px ui-monospace, SFMono-Regular, Menlo, monospace";
-        ctx.fillText(props.productName.toUpperCase().slice(0, 24), cx, cy + 280);
+        ctx.font = "700 30px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(props.productName.toUpperCase().slice(0, 24), cx, notchY - 46);
+
+        // Perforated dashed tear line connecting side notches
+        ctx.save();
+        ctx.setLineDash([8, 8]);
+        ctx.strokeStyle = theme.badgeBorder;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(nr + 12, notchY);
+        ctx.lineTo(W - nr - 12, notchY);
+        ctx.stroke();
+        ctx.restore();
 
         // Bottom left: Issued to
         ctx.textAlign = "left";
@@ -816,6 +828,13 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
                 {props.productName}
               </p>
             </div>
+
+            {/* Perforated dashed tear line connecting the lower side notches */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-4 z-10 border-t border-dashed opacity-55"
+              style={{ top: "74%", borderColor: theme.badgeBorder }}
+            />
 
             {/* Bottom Metadata + Barcode */}
             <div className="relative z-10 flex items-end justify-between gap-2">
