@@ -333,18 +333,29 @@ html.dark .bg-teal-100\/80 {
 }
 
 html.dark .bg-sky-50,
-html.dark .bg-sky-50\/90 {
+html.dark .bg-sky-50\/90,
+html.dark .bg-sky-50\/80,
+html.dark .bg-sky-50\/70 {
   background-color: rgba(14, 165, 233, 0.15) !important;
 }
 
 html.dark .bg-rose-50,
+html.dark .bg-rose-50\/90,
+html.dark .bg-rose-50\/80,
 html.dark .bg-rose-50\/70,
 html.dark .bg-red-50,
 html.dark .bg-red-100 {
   background-color: rgba(244, 63, 94, 0.16) !important;
 }
 
-html.dark .bg-amber-50 {
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/90,
+html.dark .bg-amber-50\/80,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/60,
+html.dark .bg-amber-50\/50,
+html.dark .bg-amber-100,
+html.dark .bg-amber-100\/80 {
   background-color: rgba(245, 158, 11, 0.16) !important;
 }
 
@@ -413,6 +424,9 @@ html.dark .border-sky-200\/70 {
   border-color: rgba(56, 189, 248, 0.32) !important;
 }
 
+html.dark .border-amber-200,
+html.dark .border-amber-200\/80,
+html.dark .border-amber-200\/70,
 html.dark .border-amber-300,
 html.dark .ring-amber-200\/80 {
   border-color: rgba(251, 191, 36, 0.35) !important;
