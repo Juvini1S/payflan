@@ -565,7 +565,7 @@ export function CustomerPortalWorkspace(props: {
               href={`/order/${order.id}`}
               className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
             >
-              Ver recibo →
+              {isEs ? "Ver recibo →" : "View receipt →"}
             </Link>
           </div>
         </div>
@@ -598,7 +598,7 @@ export function CustomerPortalWorkspace(props: {
         {order.files.length > 0 && (
           <div className="mt-4 border-t border-slate-100 pt-3.5">
             <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Archivos descargables
+              {isEs ? "Archivos descargables" : "Downloadable files"}
             </p>
             <div className="flex flex-wrap gap-2">
               {order.files.map((file) => (
@@ -1070,42 +1070,55 @@ export function CustomerPortalWorkspace(props: {
     label: string;
     count?: number;
   }> = [
-    { key: "home", label: "Inicio" },
-    { key: "purchases", label: "Compras", count: portal.orders.length },
-    { key: "licenses", label: "Licencias", count: portal.licenses.length },
+    { key: "home", label: isEs ? "Inicio" : "Overview" },
+    {
+      key: "purchases",
+      label: isEs ? "Compras" : "Purchases",
+      count: portal.orders.length,
+    },
+    {
+      key: "licenses",
+      label: isEs ? "Licencias" : "Licenses",
+      count: portal.licenses.length,
+    },
     {
       key: "subscriptions",
-      label: "Suscripciones",
+      label: isEs ? "Suscripciones" : "Subscriptions",
       count: portal.subscriptions.length,
     },
-    { key: "account", label: "Mi cuenta" },
+    { key: "account", label: isEs ? "Mi cuenta" : "Account" },
   ];
 
   const sectionTitles: Record<PortalSection, { title: string; subtitle: string }> = {
     home: {
-      title: "Portal de Clientes",
-      subtitle:
-        "Revisa tus pagos, descarga tus archivos digitales y administra los beneficios incluidos en tus compras.",
+      title: isEs ? "Portal de Clientes" : "Customer Portal",
+      subtitle: isEs
+        ? "Revisa tus pagos, descarga tus archivos digitales y administra los beneficios incluidos en tus compras."
+        : "Review your orders, download digital files, and manage licenses or subscriptions included in your purchases.",
     },
     purchases: {
-      title: "Compras y Descargas",
-      subtitle:
-        "Historial completo de tus órdenes confirmadas, recibos imprimibles y archivos digitales.",
+      title: isEs ? "Compras y Descargas" : "Purchases & Downloads",
+      subtitle: isEs
+        ? "Historial completo de tus órdenes confirmadas, recibos imprimibles y archivos digitales."
+        : "Complete history of your confirmed orders, receipts, and protected digital downloads.",
     },
     licenses: {
-      title: "Licencias",
-      subtitle:
-        "Copia tus llaves de licencia y libera dispositivos activos cuando necesites cambiar de servidor o equipo.",
+      title: isEs ? "Licencias" : "Licenses",
+      subtitle: isEs
+        ? "Copia tus llaves de licencia, abre tu pase 3D y libera dispositivos activos cuando cambies de servidor."
+        : "Copy your license keys, view your 3D holographic pass, and manage active devices when moving servers.",
     },
     subscriptions: {
-      title: "Suscripciones",
-      subtitle:
-        "Consulta tus planes recurrentes, próximas fechas de renovación y cancela en cualquier momento.",
+      title: isEs ? "Suscripciones" : "Subscriptions",
+      subtitle: isEs
+        ? "Consulta tus planes recurrentes, próximas fechas de renovación y cancela en cualquier momento."
+        : "View your recurring plans, upcoming renewal dates, and cancel anytime.",
     },
     account: {
-      title: "Mi cuenta",
-      subtitle:
-        "Detalles de tu sesión activa, canales de soporte y enlaces legales de la tienda.",
+      title: isEs ? "Mi cuenta" : "My Account",
+      subtitle: isEs
+        ? "Detalles de tu sesión activa, canales de soporte y enlaces legales de la tienda."
+        : "Your active session details, support channels, and store legal links.",
     },
   };
 
@@ -1143,7 +1156,7 @@ export function CustomerPortalWorkspace(props: {
 
           {/* Navigation */}
           <p className="mt-8 px-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
-            Portal de clientes
+            {isEs ? "Portal de clientes" : "Customer portal"}
           </p>
           <nav className="mt-2 space-y-1">
             {navItems.map((item) => {
@@ -1231,13 +1244,14 @@ export function CustomerPortalWorkspace(props: {
               <span className="hidden rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 sm:inline-flex">
                 {portal.email}
               </span>
+              <LanguageToggle initialLocale={isEs ? "es" : "en"} />
               <ThemeToggle variant="icon" />
               <button
                 type="button"
                 onClick={handleSignOut}
                 className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
               >
-                Salir
+                {isEs ? "Salir" : "Sign out"}
               </button>
             </div>
           </div>
@@ -1296,7 +1310,7 @@ export function CustomerPortalWorkspace(props: {
                 >
                   <div>
                     <p className="text-xs font-medium text-slate-500">
-                      Compras confirmadas
+                      {isEs ? "Compras confirmadas" : "Confirmed orders"}
                     </p>
                     <p className="mt-3 text-3xl font-extrabold text-slate-950 tabular-nums">
                       {paidOrdersCount}
@@ -1314,7 +1328,7 @@ export function CustomerPortalWorkspace(props: {
                 >
                   <div>
                     <p className="text-xs font-medium text-slate-500">
-                      Licencias activas
+                      {isEs ? "Licencias activas" : "Active licenses"}
                     </p>
                     <p className="mt-3 text-3xl font-extrabold text-slate-950 tabular-nums">
                       {activeLicensesCount}
@@ -1332,7 +1346,7 @@ export function CustomerPortalWorkspace(props: {
                 >
                   <div>
                     <p className="text-xs font-medium text-slate-500">
-                      Suscripciones activas
+                      {isEs ? "Suscripciones activas" : "Active subscriptions"}
                     </p>
                     <p className="mt-3 text-3xl font-extrabold text-slate-950 tabular-nums">
                       {activeSubsCount}
@@ -1512,16 +1526,18 @@ export function CustomerPortalWorkspace(props: {
                             </span>
                           </div>
                           <p className="mt-1 text-xs text-slate-500">
-                            Asientos:{" "}
+                            {isEs ? "Asientos:" : "Seats:"}{" "}
                             <strong className="text-slate-700">
-                              {lic.seatLimit ?? "Ilimitados"}
+                              {lic.seatLimit ?? (isEs ? "Ilimitados" : "Unlimited")}
                             </strong>
                             {" · "}
-                            Vigencia:{" "}
+                            {isEs ? "Vigencia:" : "Validity:"}{" "}
                             <strong className="text-slate-700">
                               {lic.expiresAt
-                                ? `Vence ${formatDateEs(lic.expiresAt)}`
-                                : "Vitalicia"}
+                                ? `${isEs ? "Vence" : "Expires"} ${formatDateEs(lic.expiresAt)}`
+                                : isEs
+                                  ? "Vitalicia"
+                                  : "Lifetime"}
                             </strong>
                           </p>
                         </div>

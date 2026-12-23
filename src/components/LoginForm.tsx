@@ -130,11 +130,14 @@ export function LoginForm(props: {
               </span>
               <div>
                 <p className="text-sm font-bold text-slate-950 transition group-hover:text-teal-700">
-                  15 pasarelas locales y globales
+                  {isEs
+                    ? "15 pasarelas locales y globales"
+                    : "15 global & local gateways"}
                 </p>
                 <p className="mt-0.5 text-xs leading-5 text-slate-600">
-                  Whop, PayPal, Recurrente GT, Stripe, Mercado Pago,
-                  transferencias bancarias y conversión GTQ / USD automática.
+                  {isEs
+                    ? "Whop, PayPal, Recurrente GT, Stripe, Mercado Pago, transferencias bancarias y conversión GTQ / USD automática."
+                    : "Whop, PayPal, Recurrente, Stripe, Mercado Pago, local bank transfers, and automatic multi-currency conversion."}
                 </p>
               </div>
             </div>
@@ -147,11 +150,14 @@ export function LoginForm(props: {
               </span>
               <div>
                 <p className="text-sm font-bold text-slate-950 transition group-hover:text-teal-700">
-                  Licencias, descargas y webhooks HMAC
+                  {isEs
+                    ? "Licencias, descargas y webhooks HMAC"
+                    : "Licenses, downloads & HMAC webhooks"}
                 </p>
                 <p className="mt-0.5 text-xs leading-5 text-slate-600">
-                  Emisión inmediata tras cada pago, portal de clientes y alertas
-                  nativas a Telegram.
+                  {isEs
+                    ? "Emisión inmediata tras cada pago, portal de clientes y alertas nativas a Telegram."
+                    : "Instant delivery after payment, 24/7 customer portal with 3D passes, and native Telegram alerts."}
                 </p>
               </div>
             </div>
@@ -165,11 +171,14 @@ export function LoginForm(props: {
               </span>
               <div>
                 <p className="text-sm font-bold text-slate-950 transition group-hover:text-teal-700">
-                  Seguridad blindada de fábrica
+                  {isEs
+                    ? "Seguridad blindada de fábrica"
+                    : "Hardened security out of the box"}
                 </p>
                 <p className="mt-0.5 text-xs leading-5 text-slate-600">
-                  Credenciales cifradas AES-256-GCM, protección CSRF, rate limit
-                  y verificación estricta de firmas.
+                  {isEs
+                    ? "Credenciales cifradas AES-256-GCM, protección CSRF, rate limit y verificación estricta de firmas."
+                    : "AES-256-GCM encrypted credentials, CSRF protection, rate limiting, and strict signature verification."}
                 </p>
               </div>
             </div>
@@ -196,7 +205,7 @@ export function LoginForm(props: {
               className="hidden items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900 lg:inline-flex"
             >
               <span>←</span>
-              <span>Volver al inicio</span>
+              <span>{isEs ? "Volver al inicio" : "Back to home"}</span>
             </Link>
           </div>
           <div className="flex items-center gap-2.5">
