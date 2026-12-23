@@ -1476,9 +1476,86 @@ export function CheckoutForm(props: {
               </>
             )}
 
-            <p className="pt-1 text-center text-[11px] text-slate-400">
-              Ningún dato de tarjeta se almacena ni procesa en {props.storeName}.
-            </p>
+            <div className="space-y-1.5 pt-2 text-center text-[11px] leading-4 text-slate-400">
+              {props.storeName.trim().toLowerCase() === "payflan" ? (
+                <p>
+                  {isEs ? (
+                    <>
+                      Al completar tu compra aceptas los{" "}
+                      <a
+                        href="https://payflan.com/terminos.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-slate-600"
+                      >
+                        Términos
+                      </a>
+                      ,{" "}
+                      <a
+                        href="https://payflan.com/privacidad.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-slate-600"
+                      >
+                        Privacidad
+                      </a>{" "}
+                      y la{" "}
+                      <a
+                        href="https://payflan.com/reembolsos.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-slate-600"
+                      >
+                        Política de no reembolsos
+                      </a>{" "}
+                      (entrega digital inmediata).
+                    </>
+                  ) : (
+                    <>
+                      By completing this purchase, you agree to the{" "}
+                      <a
+                        href="https://payflan.com/terminos.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-slate-600"
+                      >
+                        Terms
+                      </a>
+                      ,{" "}
+                      <a
+                        href="https://payflan.com/privacidad.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-slate-600"
+                      >
+                        Privacy Policy
+                      </a>
+                      , and{" "}
+                      <a
+                        href="https://payflan.com/reembolsos.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-slate-600"
+                      >
+                        Final Sale / No-Refund Policy
+                      </a>{" "}
+                      (immediate digital delivery).
+                    </>
+                  )}
+                </p>
+              ) : (
+                <p>
+                  {isEs
+                    ? `Al completar tu compra aceptas las condiciones de venta de ${props.storeName} y la entrega digital inmediata cuando aplique.`
+                    : `By completing this purchase, you agree to ${props.storeName}'s terms of sale and consent to immediate digital delivery where applicable.`}
+                </p>
+              )}
+              <p>
+                {isEs
+                  ? `Ningún dato de tarjeta se almacena ni procesa en ${props.storeName}.`
+                  : `No card details are ever stored or processed on ${props.storeName}.`}
+              </p>
+            </div>
           </div>
         </div>
       </aside>
