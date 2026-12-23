@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
+import { getEnv } from "@/lib/env";
 import {
   customers,
   licenseActivations,
@@ -253,6 +254,101 @@ export async function loadCustomerPortalData(input: {
     }
   }
 
+  // Optional live status lookup against external license vault (e.g. licenses.payflan.com)
+  const defaultExternalApiUrl = (
+    (await getEnv("EXTERNAL_LICENSE_API_URL")) || ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  const externalAdminToken = (
+    (await getEnv("EXTERNAL_LICENSE_ADMIN_TOKEN")) || ""
+  ).trim();
+
+  function extractPaylicKey(tokenOrKey: string): string {
+    if (!tokenOrKey.startsWith("PAYLIC1.")) return tokenOrKey;
+    try {
+      const parts = tokenOrKey.split(".");
+      if (parts.length >= 2) {
+        const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+        const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+        const json = JSON.parse(
+          Buffer.from(padded, "base64").toString("utf8"),
+        ) as { licenseKey?: string; key?: string; id?: string };
+        return json.licenseKey || json.key || json.id || tokenOrKey;
+      }
+    } catch {
+      // fallback
+    }
+    return tokenOrKey;
+  }
+
+  const externalActiveByLicense = new Map<
+    string,
+    {
+      id: string;
+      instanceId: string;
+      instanceName: string;
+      activatedAt: string;
+      lastValidatedAt: string;
+    }
+  >();
+
+  await Promise.allSettled(
+    matchedLicenses.map(async (l) => {
+      if (activeActivationByLicense.has(l.id)) return;
+      const licStore = licenseStoreMap.get(l.storeId);
+      const isPaylic = l.licenseKey.startsWith("PAYLIC1.");
+      const apiUrl = (
+        licStore?.licenseApiUrl ||
+        defaultExternalApiUrl ||
+        (isPaylic ? "https://licenses.payflan.com" : "")
+      )
+        .trim()
+        .replace(/\/+$/, "");
+      if (!apiUrl) return;
+      const lookupKey = extractPaylicKey(l.licenseKey);
+      try {
+        const res = await fetch(
+          `${apiUrl}/api/v1/payflan/status?licenseKey=${encodeURIComponent(lookupKey)}`,
+          {
+            method: "GET",
+            headers: {
+              ...(externalAdminToken
+                ? { Authorization: `Bearer ${externalAdminToken}` }
+                : {}),
+            },
+            signal: AbortSignal.timeout(2_500),
+          },
+        );
+        if (!res.ok) return;
+        const payload = (await res.json()) as {
+          activeInstance?: {
+            instanceId?: string;
+            instanceName?: string;
+            activatedAt?: string;
+            lastValidatedAt?: string;
+          } | null;
+          instanceId?: string;
+          instanceName?: string;
+          activatedAt?: string;
+          lastValidatedAt?: string;
+        };
+        const inst = payload.activeInstance ?? (payload.instanceId ? payload : null);
+        if (inst?.instanceId) {
+          externalActiveByLicense.set(l.id, {
+            id: `ext-${l.id}`,
+            instanceId: inst.instanceId,
+            instanceName: inst.instanceName || inst.instanceId,
+            activatedAt: inst.activatedAt || l.createdAt,
+            lastValidatedAt: inst.lastValidatedAt || inst.activatedAt || l.createdAt,
+          });
+        }
+      } catch {
+        // Silent fallback if external vault does not expose /status or times out
+      }
+    }),
+  );
+
   return {
     email: normalizedEmail,
     customerName:
@@ -309,6 +405,7 @@ export async function loadCustomerPortalData(input: {
       const prod = productMap.get(l.productId);
       const variant = l.variantId ? variantMap.get(l.variantId) : undefined;
       const act = activeActivationByLicense.get(l.id);
+      const extAct = externalActiveByLicense.get(l.id) ?? null;
       const licStore = licenseStoreMap.get(l.storeId);
       return {
         id: l.id,
@@ -335,7 +432,7 @@ export async function loadCustomerPortalData(input: {
               activatedAt: act.activatedAt,
               lastValidatedAt: act.lastValidatedAt,
             }
-          : null,
+          : extAct,
       };
     }),
     subscriptions: matchedSubs.map((s) => {

@@ -176,6 +176,7 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
   const [flipped, setFlipped] = useState(false);
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const flipRequestRef = useRef(0);
@@ -385,18 +386,15 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
     }
   }
 
-  async function handleDownloadPng() {
-    if (downloading) return;
-    setDownloading(true);
-    try {
-      const W = 762;
-      const H = 1068;
-      const canvas = document.createElement("canvas");
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.clearRect(0, 0, W, H);
+  async function renderCardToPngBlob(): Promise<{ blob: Blob | null; filename: string; dataUrl: string } | null> {
+    const W = 762;
+    const H = 1068;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, W, H);
 
       // Ticket rounded-rect path with top/bottom center notches & lower stub side notches (74%)
       const r = 60;
@@ -701,26 +699,75 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-");
       const filename = `${slug}-license-pass-${flipped ? "qr" : "front"}.png`;
-      await new Promise<void>((resolve) => {
-        canvas.toBlob((blob) => {
-          if (blob) {
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.download = filename;
-            link.href = url;
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1500);
-          } else {
-            const link = document.createElement("a");
-            link.download = filename;
-            link.href = canvas.toDataURL("image/png");
-            link.click();
-          }
-          resolve();
-        }, "image/png");
+      const blob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob((b) => resolve(b), "image/png");
       });
+      return { blob, filename, dataUrl: canvas.toDataURL("image/png") };
+  }
+
+  async function handleDownloadPng() {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const rendered = await renderCardToPngBlob();
+      if (!rendered) return;
+      if (rendered.blob) {
+        const url = URL.createObjectURL(rendered.blob);
+        const link = document.createElement("a");
+        link.download = rendered.filename;
+        link.href = url;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      } else {
+        const link = document.createElement("a");
+        link.download = rendered.filename;
+        link.href = rendered.dataUrl;
+        link.click();
+      }
     } finally {
       setDownloading(false);
+    }
+  }
+
+  async function handleSharePng() {
+    if (sharing) return;
+    setSharing(true);
+    try {
+      const rendered = await renderCardToPngBlob();
+      if (!rendered) return;
+      if (rendered.blob && typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        const file = new File([rendered.blob], rendered.filename, {
+          type: "image/png",
+        });
+        const shareData: ShareData = {
+          files: [file],
+          title: `${props.storeName} · ${props.productName}`,
+          text: isEs
+            ? `Mi licencia oficial de ${props.productName} en ${props.storeName}`
+            : `My official ${props.productName} license from ${props.storeName}`,
+        };
+        if (navigator.canShare?.({ files: [file] })) {
+          try {
+            await navigator.share(shareData);
+            return;
+          } catch (err) {
+            if (err instanceof DOMException && err.name === "AbortError") {
+              return;
+            }
+          }
+        }
+      }
+      // Fallback on desktop browsers without Web Share file support: download PNG
+      if (rendered.blob) {
+        const url = URL.createObjectURL(rendered.blob);
+        const link = document.createElement("a");
+        link.download = rendered.filename;
+        link.href = url;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+    } finally {
+      setSharing(false);
     }
   }
 
@@ -755,8 +802,20 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
             {downloading
               ? "..."
               : isEs
-                ? "⬇ Guardar PNG"
-                : "⬇ Save PNG"}
+                ? "⬇ PNG"
+                : "⬇ PNG"}
+          </button>
+          <button
+            type="button"
+            disabled={sharing}
+            onClick={() => void handleSharePng()}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+          >
+            {sharing
+              ? "..."
+              : isEs
+                ? "↗ Compartir"
+                : "↗ Share"}
           </button>
           <button
             type="button"

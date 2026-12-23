@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
-import { customers, licenseActivations, productLicenses } from "@/db/schema";
+import {
+  customers,
+  licenseActivations,
+  productLicenses,
+  stores,
+} from "@/db/schema";
 import { getCustomerSession } from "@/lib/auth";
+import { getEnv } from "@/lib/env";
 import { dispatchStoreWebhooks } from "@/lib/webhooks.service";
 
 export async function POST(
@@ -49,8 +55,71 @@ export async function POST(
       ),
     });
 
+    let remoteDeactivated = false;
+    const storeRow = await db.query.stores.findFirst({
+      where: eq(stores.id, license.storeId),
+    });
+    const isPaylic = license.licenseKey.startsWith("PAYLIC1.");
+    const defaultExternalApiUrl = (
+      (await getEnv("EXTERNAL_LICENSE_API_URL")) || ""
+    )
+      .trim()
+      .replace(/\/+$/, "");
+    const externalAdminToken = (
+      (await getEnv("EXTERNAL_LICENSE_ADMIN_TOKEN")) || ""
+    ).trim();
+    const externalApiUrl = (
+      storeRow?.licenseApiUrl ||
+      defaultExternalApiUrl ||
+      (isPaylic ? "https://licenses.payflan.com" : "")
+    )
+      .trim()
+      .replace(/\/+$/, "");
+
+    if (externalApiUrl && (isPaylic || activeList.length === 0)) {
+      let lookupKey = license.licenseKey;
+      if (isPaylic) {
+        try {
+          const parts = license.licenseKey.split(".");
+          if (parts.length >= 2) {
+            const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+            const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+            const parsed = JSON.parse(
+              Buffer.from(padded, "base64").toString("utf8"),
+            ) as { licenseKey?: string; key?: string; id?: string };
+            lookupKey = parsed.licenseKey || parsed.key || parsed.id || lookupKey;
+          }
+        } catch {
+          // fallback
+        }
+      }
+      try {
+        const res = await fetch(`${externalApiUrl}/api/v1/payflan/deactivate`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(externalAdminToken
+              ? { Authorization: `Bearer ${externalAdminToken}` }
+              : {}),
+          },
+          body: JSON.stringify({
+            licenseKey: lookupKey,
+            force: true,
+            deactivatedBy: "customer_portal",
+          }),
+          signal: AbortSignal.timeout(6_000),
+        });
+        if (res.ok) remoteDeactivated = true;
+      } catch {
+        // Non-fatal if external vault is unreachable
+      }
+    }
+
     if (activeList.length === 0) {
-      return NextResponse.json({ ok: true, deactivated: 0 });
+      return NextResponse.json({
+        ok: true,
+        deactivated: remoteDeactivated ? 1 : 0,
+      });
     }
 
     const now = new Date().toISOString();

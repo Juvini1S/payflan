@@ -2569,7 +2569,9 @@ export function DashboardWorkspace(props: {
                   }`}
                 >
                   <span>⚙</span>
-                  <span className="hidden sm:inline">Personalizar</span>
+                  <span className="hidden sm:inline">
+                    {isEs ? "Personalizar" : "Customize"}
+                  </span>
                 </button>
               )}
 
@@ -2751,6 +2753,7 @@ export function DashboardWorkspace(props: {
               {/* Hero SalesChart front-and-center */}
               {dashPrefs.chart && (
                 <SalesChart
+                  locale={props.locale}
                   storeId={selectedStoreId}
                   brandColor={activeStore?.primaryColor || "#0d9488"}
                   defaultCurrency={activeStore?.defaultCurrency || "GTQ"}

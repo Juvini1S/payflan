@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { AppLocale } from "@/lib/i18n";
 import { formatMoney } from "@/lib/pricing";
 
 export interface ChartOrderItem {
@@ -100,12 +101,14 @@ function FilterDropdown<T extends string>(props: {
 }
 
 export function SalesChart(props: {
+  locale?: AppLocale;
   storeId: string;
   brandColor: string;
   defaultCurrency: string;
   orders: ChartOrderItem[];
   products?: ChartProductOption[];
 }) {
+  const isEs = (props.locale ?? "en") === "es";
   const [range, setRange] = useState<RangeOption>("30d");
   const [chartType, setChartType] = useState<ChartType>("line");
   const [metric, setMetric] = useState<MetricType>("revenue");
@@ -392,33 +395,41 @@ export function SalesChart(props: {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex flex-wrap items-center gap-1 text-xs sm:text-[13px]">
           <FilterDropdown
-            label="Métrica"
+            label={isEs ? "Métrica" : "Metric"}
             myKey="metric"
             openKey={openDropdown}
             setOpenKey={setOpenDropdown}
             value={metric}
             onChange={setMetric}
             options={[
-              { value: "revenue", label: `Todos los ingresos (${activeCurrency})` },
-              { value: "orders", label: "Órdenes pagadas" },
+              {
+                value: "revenue",
+                label: isEs
+                  ? `Todos los ingresos (${activeCurrency})`
+                  : `All revenue (${activeCurrency})`,
+              },
+              {
+                value: "orders",
+                label: isEs ? "Órdenes pagadas" : "Paid orders",
+              },
             ]}
           />
 
           <span className="text-slate-200">|</span>
 
           <FilterDropdown
-            label="Periodo"
+            label={isEs ? "Periodo" : "Period"}
             myKey="range"
             openKey={openDropdown}
             setOpenKey={setOpenDropdown}
             value={range}
             onChange={setRange}
             options={[
-              { value: "7d", label: "Últimos 7 días" },
-              { value: "14d", label: "Últimos 14 días" },
-              { value: "30d", label: "Últimos 30 días" },
-              { value: "90d", label: "Últimos 90 días" },
-              { value: "all", label: "Todo el historial" },
+              { value: "7d", label: isEs ? "Últimos 7 días" : "Last 7 days" },
+              { value: "14d", label: isEs ? "Últimos 14 días" : "Last 14 days" },
+              { value: "30d", label: isEs ? "Últimos 30 días" : "Last 30 days" },
+              { value: "90d", label: isEs ? "Últimos 90 días" : "Last 90 days" },
+              { value: "all", label: isEs ? "Todo el historial" : "All time" },
             ]}
           />
 
@@ -426,14 +437,17 @@ export function SalesChart(props: {
             <>
               <span className="text-slate-200">|</span>
               <FilterDropdown
-                label="Producto"
+                label={isEs ? "Producto" : "Product"}
                 myKey="product"
                 openKey={openDropdown}
                 setOpenKey={setOpenDropdown}
                 value={selectedProductId}
                 onChange={setSelectedProductId}
                 options={[
-                  { value: "all", label: "Todos los productos" },
+                  {
+                    value: "all",
+                    label: isEs ? "Todos los productos" : "All products",
+                  },
                   ...props.products.map((p) => ({ value: p.id, label: p.name })),
                 ]}
               />
@@ -444,7 +458,7 @@ export function SalesChart(props: {
             <>
               <span className="text-slate-200">|</span>
               <FilterDropdown
-                label="Moneda"
+                label={isEs ? "Moneda" : "Currency"}
                 myKey="currency"
                 openKey={openDropdown}
                 setOpenKey={setOpenDropdown}
@@ -461,12 +475,12 @@ export function SalesChart(props: {
           <div className="hidden items-center gap-3 text-slate-500 md:flex">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              Periodo actual
+              {isEs ? "Periodo actual" : "Current period"}
             </span>
             {hasPreviousPeriod && chartType === "line" && (
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block w-4 border-t-2 border-dashed border-slate-400" />
-                Periodo anterior
+                {isEs ? "Periodo anterior" : "Previous period"}
               </span>
             )}
           </div>
@@ -474,8 +488,8 @@ export function SalesChart(props: {
           <div className="inline-flex rounded-lg border border-slate-200/80 bg-slate-50 p-0.5 font-medium">
             {(
               [
-                ["line", "Línea"],
-                ["bar", "Barras"],
+                ["line", isEs ? "Línea" : "Line"],
+                ["bar", isEs ? "Barras" : "Bars"],
               ] as const
             ).map(([t, lbl]) => (
               <button
@@ -497,8 +511,8 @@ export function SalesChart(props: {
             <div className="inline-flex rounded-lg border border-slate-200/80 bg-slate-50 p-0.5 font-medium">
               {(
                 [
-                  ["cumulative", "Acumulado"],
-                  ["daily", "Diario"],
+                  ["cumulative", isEs ? "Acumulado" : "Cumulative"],
+                  ["daily", isEs ? "Diario" : "Daily"],
                 ] as const
               ).map(([m, lbl]) => (
                 <button
@@ -547,14 +561,14 @@ export function SalesChart(props: {
                 <span className="font-medium text-slate-600">
                   {metric === "revenue"
                     ? formatMoney(prevTotalRevenueCents, activeCurrency)
-                    : `${prevTotalOrdersCount} órdenes`}
+                    : `${prevTotalOrdersCount} ${isEs ? "órdenes" : "orders"}`}
                 </span>{" "}
-                periodo anterior ·{" "}
+                {isEs ? "periodo anterior" : "previous period"} ·{" "}
                 <span className="text-slate-400">{rangeLabel}</span>
               </>
             ) : (
               <span>
-                {totalOrdersCount} ventas pagadas · {rangeLabel}
+                {totalOrdersCount} {isEs ? "ventas pagadas" : "paid orders"} · {rangeLabel}
               </span>
             )}
           </p>
@@ -574,7 +588,7 @@ export function SalesChart(props: {
               </span>
               {hasPreviousPeriod && chartType === "line" && (
                 <span className="text-slate-500">
-                  (ant.:{" "}
+                  ({isEs ? "ant." : "prev"}:{" "}
                   {metric === "revenue"
                     ? formatMoney(hovered.prevVal, activeCurrency)
                     : hovered.prevVal}
@@ -584,7 +598,9 @@ export function SalesChart(props: {
             </div>
           ) : (
             <span className="text-slate-400">
-              Pasa el cursor sobre la gráfica para inspeccionar
+              {isEs
+                ? "Pasa el cursor sobre la gráfica para inspeccionar"
+                : "Hover over the chart to inspect"}
             </span>
           )}
         </div>

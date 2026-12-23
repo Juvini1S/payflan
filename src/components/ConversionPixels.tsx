@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 interface ConversionPixelsProps {
   metaPixelId?: string | null;
@@ -39,9 +39,28 @@ export function ConversionPixels(props: ConversionPixelsProps) {
   const validMeta = META_ID_RE.test(metaId) ? metaId : "";
   const validGa4 = GA4_ID_RE.test(ga4Id) ? ga4Id : "";
   const validTikTok = TIKTOK_ID_RE.test(tiktokId) ? tiktokId : "";
+  const hasAnyPixel = Boolean(validMeta || validGa4 || validTikTok);
+
+  const [consent, setConsent] = useState<"pending" | "accepted" | "declined">("declined");
+  const [isEs, setIsEs] = useState(false);
 
   useEffect(() => {
-    if (!validMeta && !validGa4 && !validTikTok) return;
+    if (!hasAnyPixel) return;
+    try {
+      setIsEs(document.documentElement.lang?.toLowerCase().startsWith("es") ?? false);
+      const saved = localStorage.getItem("payflan-pixel-consent");
+      if (saved === "accepted" || saved === "declined") {
+        setConsent(saved);
+      } else {
+        setConsent("pending");
+      }
+    } catch {
+      setConsent("pending");
+    }
+  }, [hasAnyPixel]);
+
+  useEffect(() => {
+    if (!hasAnyPixel || consent !== "accepted") return;
 
     // Prevent duplicate Purchase firing on page refresh
     const dedupeKey =
@@ -155,6 +174,8 @@ export function ConversionPixels(props: ConversionPixelsProps) {
       }
     }
   }, [
+    hasAnyPixel,
+    consent,
     validMeta,
     validGa4,
     validTikTok,
@@ -165,5 +186,49 @@ export function ConversionPixels(props: ConversionPixelsProps) {
     props.contentName,
   ]);
 
-  return null;
+  if (!hasAnyPixel || consent !== "pending") {
+    return null;
+  }
+
+  function handleConsent(choice: "accepted" | "declined") {
+    try {
+      localStorage.setItem("payflan-pixel-consent", choice);
+    } catch {
+      // Ignore storage errors
+    }
+    setConsent(choice);
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-label={isEs ? "Preferencias de cookies" : "Cookie preferences"}
+      className="fixed bottom-4 right-4 z-50 max-w-sm rounded-2xl border border-slate-200/90 bg-white/95 p-4 text-xs text-slate-700 shadow-xl backdrop-blur-md"
+    >
+      <p className="font-semibold text-slate-900">
+        {isEs ? "Cookies de analítica y medición" : "Analytics & conversion cookies"}
+      </p>
+      <p className="mt-1 leading-5 text-slate-500">
+        {isEs
+          ? "Esta tienda usa píxeles de conversión (Meta, GA4 o TikTok) únicamente si aceptas. Las cookies esenciales de pago siempre están activas."
+          : "This store uses conversion pixels (Meta, GA4, or TikTok) only if you accept. Strictly necessary checkout cookies are always active."}
+      </p>
+      <div className="mt-3 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => handleConsent("declined")}
+          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-600 transition hover:bg-slate-50"
+        >
+          {isEs ? "Rechazar" : "Decline"}
+        </button>
+        <button
+          type="button"
+          onClick={() => handleConsent("accepted")}
+          className="btn-primary rounded-lg px-3 py-1.5 font-semibold text-white transition"
+        >
+          {isEs ? "Aceptar" : "Accept"}
+        </button>
+      </div>
+    </div>
+  );
 }
