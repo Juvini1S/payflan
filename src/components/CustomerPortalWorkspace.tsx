@@ -1651,9 +1651,17 @@ export function CustomerPortalWorkspace(props: {
                               </button>
                             )}
                           </>
+                        ) : lic.licenseKey.startsWith("PAYLIC1.") ? (
+                          <p className="text-slate-600">
+                            {isEs
+                              ? "✓ Token criptográfico Ed25519 activo — la vinculación y transferencia de instancia se gestiona directo desde tu PayFlan (Dashboard → Multi-tienda & Pro)."
+                              : "✓ Active Ed25519 cryptographic token — instance activation and transfer are managed directly inside your PayFlan server (Dashboard → Multi-store & Pro)."}
+                          </p>
                         ) : (
                           <p className="text-slate-500">
-                            Sin dispositivo activo actualmente — lista para activar en tu servidor o app.
+                            {isEs
+                              ? "Lista para activar en tu servidor o app (si usa servidor de licencias externo, la activación se gestiona desde tu panel)."
+                              : "Ready to activate on your server or app (if validated via an external license vault, activation is managed from your app panel)."}
                           </p>
                         )}
                       </div>
