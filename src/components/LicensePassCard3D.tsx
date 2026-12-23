@@ -617,7 +617,10 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
 
             {/* Real Scannable QR Code + Verification */}
             <div className="relative z-10 my-2 flex items-center gap-3">
-              <div className="shrink-0 rounded-lg bg-white p-1.5 shadow-sm">
+              <div
+                className="shrink-0 rounded-lg p-1.5 shadow-sm"
+                style={{ backgroundColor: "#ffffff" }}
+              >
                 <svg
                   width="80"
                   height="80"
@@ -626,6 +629,13 @@ export function LicensePassCard3D(props: LicensePassCard3DProps) {
                     isEs ? "Código QR de verificación" : "Verification QR code"
                   }
                 >
+                  <rect
+                    x={0}
+                    y={0}
+                    width={qrData.size}
+                    height={qrData.size}
+                    fill="#ffffff"
+                  />
                   {qrData.cells.map((c, idx) => (
                     <rect
                       key={idx}
