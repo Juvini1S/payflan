@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { isDemoMode } from "@/lib/demo-mode";
 import { hasPlatformProFeature } from "@/lib/platform-license.service";
 import { loadStorefrontData } from "@/lib/storefront.service";
 import { getServerLocale } from "@/lib/i18n.server";
@@ -38,12 +39,15 @@ export default async function StoreBySlugPage(props: {
   });
   if (!store) notFound();
 
-  const [data, auth, canWhiteLabel, locale] = await Promise.all([
-    loadStorefrontData(store),
+  const [auth, canWhiteLabel, locale] = await Promise.all([
     requireSession().catch(() => null),
     hasPlatformProFeature("white_label").catch(() => false),
     getServerLocale(),
   ]);
+  const isOwner = Boolean(auth && auth.user.id === store.ownerId);
+  const data = await loadStorefrontData(store, {
+    includeSandbox: isOwner || isDemoMode(),
+  });
   return (
     <StorefrontView
       locale={locale}
@@ -52,7 +56,7 @@ export default async function StoreBySlugPage(props: {
       enabledGatewayNames={data.enabledGatewayNames}
       enabledGateways={data.enabledGateways}
       explicitStoreSlug={store.slug}
-      isOwner={Boolean(auth && auth.user.id === store.ownerId)}
+      isOwner={isOwner}
       hidePoweredBy={Boolean(canWhiteLabel && store.whiteLabelEnabled)}
     />
   );

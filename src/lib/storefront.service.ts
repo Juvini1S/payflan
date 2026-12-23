@@ -18,6 +18,7 @@ import { parseGatewayFeeConfig } from "./pricing";
 
 export async function loadStorefrontData(
   store: typeof stores.$inferSelect,
+  options?: { includeSandbox?: boolean },
 ): Promise<{
   store: StorefrontStore;
   products: StorefrontProduct[];
@@ -50,11 +51,16 @@ export async function loadStorefrontData(
     }),
   ]);
 
+  const includeSandbox = Boolean(options?.includeSandbox);
+  const visibleGateways = includeSandbox
+    ? gateways
+    : gateways.filter((g) => g.mode === "live");
+
   const enabledGatewayNames = Array.from(
-    new Set(gateways.map((g) => g.displayName)),
+    new Set(visibleGateways.map((g) => g.displayName)),
   );
   const uniqueGateways = Array.from(
-    gateways
+    visibleGateways
       .reduce((map, g) => {
         const prev = map.get(g.provider);
         if (!prev || g.mode === "live") map.set(g.provider, g);

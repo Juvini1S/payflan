@@ -1181,7 +1181,7 @@ export function CheckoutForm(props: {
                         <span className="truncate">{shortName}</span>
                         {gw.mode === "sandbox" && (
                           <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700">
-                            Test
+                            Test · Admin
                           </span>
                         )}
                       </button>

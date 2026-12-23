@@ -4,11 +4,13 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { orders, products, stores } from "@/db/schema";
 import type { GatewayProviderId } from "@/gateways/types";
+import { requireSession } from "@/lib/auth";
 import {
   convertAmountCents,
   getAvailableCheckoutCurrencies,
   parseCurrencyRates,
 } from "@/lib/currency";
+import { isDemoMode } from "@/lib/demo-mode";
 import { getAppUrl } from "@/lib/env";
 import { fulfillPaidOrder } from "@/lib/fulfillment.service";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
@@ -229,6 +231,19 @@ export async function POST(request: Request) {
       store.id,
       body.gatewayProvider as GatewayProviderId,
     );
+
+    if (context.mode === "sandbox" && !isDemoMode()) {
+      const auth = await requireSession().catch(() => null);
+      if (!auth || auth.user.id !== store.ownerId) {
+        return NextResponse.json(
+          {
+            error:
+              "Este método de pago está en modo pruebas (sandbox) y solo está disponible para el administrador.",
+          },
+          { status: 403 },
+        );
+      }
+    }
 
     const rawFeeConfig = parseGatewayFeeConfig(context.publicConfig);
     const convertedFeeFixedCents =

@@ -10,8 +10,10 @@ import {
   productVariants,
   stores,
 } from "@/db/schema";
+import { requireSession } from "@/lib/auth";
 import { decryptWithSecret } from "@/lib/crypto";
 import { parseCurrencyRates } from "@/lib/currency";
+import { isDemoMode } from "@/lib/demo-mode";
 import { getEnv } from "@/lib/env";
 import { parseGatewayFeeConfig } from "@/lib/pricing";
 import { resolveStoreForRequest } from "@/lib/store-resolver";
@@ -106,7 +108,7 @@ export default async function BuyProductPage(props: {
   if (!resolvedStore || !product) notFound();
   const store = resolvedStore;
 
-  const [variants, gateways] = await Promise.all([
+  const [variants, gateways, auth] = await Promise.all([
     db.query.productVariants.findMany({
       where: and(
         eq(productVariants.productId, product.id),
@@ -119,11 +121,18 @@ export default async function BuyProductPage(props: {
         eq(gatewayConfigs.enabled, true),
       ),
     }),
+    requireSession().catch(() => null),
   ]);
+
+  const canUseSandbox =
+    isDemoMode() || Boolean(auth && auth.user.id === store.ownerId);
+  const visibleGateways = canUseSandbox
+    ? gateways
+    : gateways.filter((g) => g.mode === "live");
 
   // Deduplicate gateways by provider (prefer live over sandbox)
   const uniqueGateways = Array.from(
-    gateways
+    visibleGateways
       .reduce((map, g) => {
         const prev = map.get(g.provider);
         if (!prev || g.mode === "live") map.set(g.provider, g);
