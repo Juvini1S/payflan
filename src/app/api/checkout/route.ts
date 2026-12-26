@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import {
@@ -273,6 +273,36 @@ export async function POST(request: Request) {
 
     // Handle 100% discounted or free products instantly
     if (preFeeTotalCents === 0) {
+      let couponClaimedAtomically = false;
+      if (pricing.couponApplied && coupon) {
+        // Atomic conditional UPDATE prevents parallel POST replay race conditions (TOCTOU)
+        const claimed = await db
+          .update(coupons)
+          .set({
+            usedCount: sql`${coupons.usedCount} + 1`,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(coupons.id, coupon.id),
+              eq(coupons.active, true),
+              or(
+                isNull(coupons.maxUses),
+                lt(coupons.usedCount, coupons.maxUses),
+              ),
+            ),
+          )
+          .returning({ id: coupons.id });
+
+        if (claimed.length === 0) {
+          return NextResponse.json(
+            { error: "Este cupón ya alcanzó su límite de usos." },
+            { status: 409 },
+          );
+        }
+        couponClaimedAtomically = true;
+      }
+
       await db.insert(orders).values({
         id: orderId,
         storeId: store.id,
@@ -305,7 +335,10 @@ export async function POST(request: Request) {
         updatedAt: now,
       });
 
-      const fulfilled = await fulfillPaidOrder({ orderId });
+      const fulfilled = await fulfillPaidOrder({
+        orderId,
+        couponAlreadyClaimed: couponClaimedAtomically,
+      });
       return NextResponse.json({
         flow: "instant",
         orderId,

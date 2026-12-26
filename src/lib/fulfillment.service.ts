@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   coupons,
@@ -30,6 +30,7 @@ export interface FulfillOrderInput {
   orderId: string;
   gatewayPaymentId?: string;
   gatewaySubscriptionId?: string;
+  couponAlreadyClaimed?: boolean;
 }
 
 /**
@@ -172,15 +173,20 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     return { order, license: existingLicense ?? null, alreadyFulfilled: true };
   }
 
-  // Increment coupon usage
-  if (order.couponId) {
+  // Increment coupon usage atomically (unless already claimed on $0 checkout)
+  if (order.couponId && !input.couponAlreadyClaimed) {
     await db
       .update(coupons)
       .set({
         usedCount: sql`${coupons.usedCount} + 1`,
         updatedAt: now,
       })
-      .where(eq(coupons.id, order.couponId));
+      .where(
+        and(
+          eq(coupons.id, order.couponId),
+          or(isNull(coupons.maxUses), lt(coupons.usedCount, coupons.maxUses)),
+        ),
+      );
   }
 
   const product = await db.query.products.findFirst({
