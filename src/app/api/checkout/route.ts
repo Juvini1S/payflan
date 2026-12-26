@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import {
@@ -303,6 +303,45 @@ export async function POST(request: Request) {
         couponClaimedAtomically = true;
       }
 
+      let stockClaimedAtomically = false;
+      if (
+        isPhysical &&
+        product.stockQuantity !== null &&
+        product.stockQuantity !== undefined
+      ) {
+        const claimedStock = await db
+          .update(products)
+          .set({
+            stockQuantity: sql`${products.stockQuantity} - ${quantity}`,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(products.id, product.id),
+              eq(products.storeId, store.id),
+              gte(products.stockQuantity, quantity),
+            ),
+          )
+          .returning({ id: products.id });
+
+        if (claimedStock.length === 0) {
+          if (couponClaimedAtomically && coupon) {
+            await db
+              .update(coupons)
+              .set({
+                usedCount: sql`MAX(0, ${coupons.usedCount} - 1)`,
+                updatedAt: now,
+              })
+              .where(eq(coupons.id, coupon.id));
+          }
+          return NextResponse.json(
+            { error: "Este producto se encuentra agotado." },
+            { status: 409 },
+          );
+        }
+        stockClaimedAtomically = true;
+      }
+
       await db.insert(orders).values({
         id: orderId,
         storeId: store.id,
@@ -338,6 +377,7 @@ export async function POST(request: Request) {
       const fulfilled = await fulfillPaidOrder({
         orderId,
         couponAlreadyClaimed: couponClaimedAtomically,
+        stockAlreadyDeducted: stockClaimedAtomically,
       });
       return NextResponse.json({
         flow: "instant",

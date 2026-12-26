@@ -57,6 +57,17 @@ export async function POST(request: Request) {
         successUrl: `/order/${order.id}`,
       });
     }
+    if (
+      order.status === "refunded" ||
+      order.status === "partially_refunded" ||
+      order.status === "rejected" ||
+      order.status === "cancelled"
+    ) {
+      return NextResponse.json(
+        { error: "This order is already closed and cannot be captured." },
+        { status: 409 },
+      );
+    }
 
     const { adapter, context } = await loadStoreGatewayRuntime(
       order.storeId,

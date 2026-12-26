@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { orders, products } from "@/db/schema";
@@ -60,9 +60,12 @@ export async function POST(
     }
 
     // Enforce 1 unique GitHub username per paid order (idempotent re-send allowed for same user)
+    // and atomically claim the slot via compare-and-swap BEFORE calling GitHub API so parallel
+    // requests with different usernames cannot invite multiple accounts for a single order.
+    const prevCustomDataJson = order.customDataJson;
     let meta: Record<string, unknown> = {};
     try {
-      meta = JSON.parse(order.customDataJson || "{}") as Record<string, unknown>;
+      meta = JSON.parse(prevCustomDataJson || "{}") as Record<string, unknown>;
     } catch {
       meta = {};
     }
@@ -82,30 +85,72 @@ export async function POST(
       );
     }
 
+    const isFirstClaim = !existingGrantedUser;
+    if (isFirstClaim) {
+      const reservedMeta = {
+        ...meta,
+        github_username: cleanUser,
+        github_repo: product.githubRepo,
+        github_invited_at: new Date().toISOString(),
+      };
+      const reserved = await db
+        .update(orders)
+        .set({
+          customDataJson: JSON.stringify(reservedMeta),
+          updatedAt: new Date().toISOString(),
+        })
+        .where(
+          and(
+            eq(orders.id, order.id),
+            eq(orders.status, "paid"),
+            eq(orders.customDataJson, prevCustomDataJson),
+          ),
+        )
+        .returning({ id: orders.id });
+
+      if (reserved.length === 0) {
+        return NextResponse.json(
+          {
+            error:
+              "Ya hay una solicitud de acceso a GitHub en curso o procesada para esta orden.",
+          },
+          { status: 409 },
+        );
+      }
+      meta = reservedMeta;
+    }
+
     const result = await inviteGitHubCollaborator({
       repo: product.githubRepo,
       username: cleanUser,
     });
 
     if (!result.ok) {
+      if (isFirstClaim) {
+        await db
+          .update(orders)
+          .set({
+            customDataJson: prevCustomDataJson,
+            updatedAt: new Date().toISOString(),
+          })
+          .where(eq(orders.id, order.id));
+      }
       return NextResponse.json(
         { error: result.message },
         { status: result.status >= 400 && result.status < 600 ? result.status : 400 },
       );
     }
 
-    // Record granted GitHub username on the order metadata
-    meta.github_username = cleanUser;
-    meta.github_repo = product.githubRepo;
-    meta.github_invited_at = new Date().toISOString();
-
-    await db
-      .update(orders)
-      .set({
-        customDataJson: JSON.stringify(meta),
-        updatedAt: new Date().toISOString(),
-      })
-      .where(eq(orders.id, order.id));
+    if (!isFirstClaim) {
+      meta.github_invited_at = new Date().toISOString();
+      await db
+        .update(orders)
+        .set({
+          customDataJson: JSON.stringify(meta),
+          updatedAt: new Date().toISOString(),
+        })
+        .where(eq(orders.id, order.id));
+    }
 
     return NextResponse.json({
       ok: true,

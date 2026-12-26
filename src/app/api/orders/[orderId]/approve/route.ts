@@ -34,6 +34,18 @@ export async function POST(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
+    if (
+      order.status === "refunded" ||
+      order.status === "partially_refunded" ||
+      order.status === "rejected" ||
+      order.status === "cancelled"
+    ) {
+      return NextResponse.json(
+        { error: "Cannot approve an order that was already refunded or rejected." },
+        { status: 409 },
+      );
+    }
+
     const result = await fulfillPaidOrder({
       orderId: order.id,
       gatewayPaymentId: order.proofReference || `manual-${order.orderNumber}`,

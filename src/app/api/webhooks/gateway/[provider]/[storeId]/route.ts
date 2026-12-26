@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { orders, stores, subscriptions } from "@/db/schema";
+import { orders, productLicenses, stores, subscriptions } from "@/db/schema";
 import type { GatewayProviderId } from "@/gateways/types";
 import { fulfillPaidOrder, renewSubscription } from "@/lib/fulfillment.service";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
@@ -110,10 +110,18 @@ export async function POST(
         });
       }
     } else if (event.type === "payment.failed" && event.orderId) {
+      // Only transition still-pending orders so an out-of-order failure event
+      // never overwrites an already paid or refunded order.
       await db
         .update(orders)
         .set({ status: "failed", updatedAt: new Date().toISOString() })
-        .where(and(eq(orders.id, event.orderId), eq(orders.storeId, storeId)));
+        .where(
+          and(
+            eq(orders.id, event.orderId),
+            eq(orders.storeId, storeId),
+            inArray(orders.status, ["pending", "awaiting_verification"]),
+          ),
+        );
     } else if (event.type === "payment.refunded" && event.gatewayPaymentId) {
       const order = await db.query.orders.findFirst({
         where: and(
@@ -122,17 +130,27 @@ export async function POST(
         ),
       });
       if (order) {
-        const refundedCents = event.amountCents ?? order.totalCents;
+        const refundedCents = Math.min(
+          order.totalCents,
+          Math.max(order.refundedCents, event.amountCents ?? order.totalCents),
+        );
         const status =
           refundedCents >= order.totalCents ? "refunded" : "partially_refunded";
+        const now = new Date().toISOString();
         await db
           .update(orders)
           .set({
             status,
             refundedCents,
-            updatedAt: new Date().toISOString(),
+            updatedAt: now,
           })
           .where(eq(orders.id, order.id));
+        if (status === "refunded") {
+          await db
+            .update(productLicenses)
+            .set({ status: "revoked", updatedAt: now })
+            .where(eq(productLicenses.orderId, order.id));
+        }
         await dispatchStoreWebhooks(storeId, "order.refunded", {
           orderId: order.id,
           refundedCents,

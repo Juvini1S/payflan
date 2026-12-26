@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { stores } from "@/db/schema";
@@ -59,10 +59,14 @@ export async function POST(request: Request) {
       where: eq(stores.ownerId, auth.user.id),
     });
 
+    const license = await getPlatformLicenseStatus();
+    const canMultiStore =
+      license.valid && license.features.includes("multi_store");
+    const allowedMaxStores: number | null = canMultiStore
+      ? license.maxStores
+      : 1;
+
     if (existingStores.length >= 1) {
-      const license = await getPlatformLicenseStatus();
-      const canMultiStore =
-        license.valid && license.features.includes("multi_store");
       if (!canMultiStore) {
         return NextResponse.json(
           {
@@ -74,12 +78,12 @@ export async function POST(request: Request) {
         );
       }
       if (
-        license.maxStores !== null &&
-        existingStores.length >= license.maxStores
+        allowedMaxStores !== null &&
+        existingStores.length >= allowedMaxStores
       ) {
         return NextResponse.json(
           {
-            error: `Your license allows up to ${license.maxStores} stores.`,
+            error: `Your license allows up to ${allowedMaxStores} stores.`,
             code: "STORE_LIMIT_REACHED",
           },
           { status: 403 },
@@ -104,6 +108,28 @@ export async function POST(request: Request) {
       createdAt: now,
       updatedAt: now,
     });
+
+    // Reconcile concurrent store creations so parallel POST requests cannot bypass
+    // the 1-store free tier or Pro maxStores quota.
+    if (allowedMaxStores !== null) {
+      const allOwnerStores = await db.query.stores.findMany({
+        where: eq(stores.ownerId, auth.user.id),
+        orderBy: [asc(stores.createdAt), asc(stores.id)],
+      });
+      const winners = allOwnerStores.slice(0, allowedMaxStores);
+      if (!winners.some((s) => s.id === id)) {
+        await db.delete(stores).where(eq(stores.id, id));
+        return NextResponse.json(
+          {
+            error: canMultiStore
+              ? `Your license allows up to ${allowedMaxStores} stores.`
+              : "Creating multiple stores requires an active Pro license with multi_store enabled.",
+            code: canMultiStore ? "STORE_LIMIT_REACHED" : "PRO_FEATURE_REQUIRED",
+          },
+          { status: 403 },
+        );
+      }
+    }
 
     const created = await db.query.stores.findFirst({ where: eq(stores.id, id) });
     return NextResponse.json({ store: created }, { status: 201 });

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { orders } from "@/db/schema";
 import { formatMoney } from "@/lib/pricing";
@@ -42,9 +42,10 @@ export async function POST(
     }
 
     // Prevent repeated file/Telegram spam on an order that already has a proof under review
+    const prevCustomDataJson = order.customDataJson;
     let orderMeta: Record<string, unknown> = {};
     try {
-      orderMeta = JSON.parse(order.customDataJson || "{}") as Record<
+      orderMeta = JSON.parse(prevCustomDataJson || "{}") as Record<
         string,
         unknown
       >;
@@ -65,6 +66,7 @@ export async function POST(
     const contentType = request.headers.get("content-type") || "";
     let reference = "";
     let proofFileKey: string | null = order.proofFileKey;
+    let validatedFile: { bytes: Uint8Array; ext: string; mime: string } | null = null;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
@@ -95,11 +97,8 @@ export async function POST(
             { status: 400 },
           );
         }
-        const storage = await getStorage();
+        validatedFile = { bytes, ext: validation.ext, mime: file.type };
         proofFileKey = `proofs/${order.storeId}/${order.id}.${validation.ext}`;
-        await storage.put(proofFileKey, bytes, {
-          contentType: file.type,
-        });
       }
     } else {
       const json = (await request.json()) as { reference?: string };
@@ -115,7 +114,9 @@ export async function POST(
 
     orderMeta.proof_uploads_count = prevUploads + 1;
 
-    await db
+    // Atomically claim an upload slot via compare-and-swap BEFORE writing to storage
+    // or alerting Telegram, preventing parallel spam from bypassing the 2-upload cap.
+    const claimed = await db
       .update(orders)
       .set({
         status: "awaiting_verification",
@@ -124,7 +125,45 @@ export async function POST(
         customDataJson: JSON.stringify(orderMeta),
         updatedAt: new Date().toISOString(),
       })
-      .where(eq(orders.id, order.id));
+      .where(
+        and(
+          eq(orders.id, order.id),
+          inArray(orders.status, ["pending", "awaiting_verification"]),
+          eq(orders.customDataJson, prevCustomDataJson),
+        ),
+      )
+      .returning({ id: orders.id });
+
+    if (claimed.length === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Ya hay otro comprobante procesándose para esta orden. Espera unos segundos e intenta de nuevo.",
+        },
+        { status: 409 },
+      );
+    }
+
+    if (validatedFile && proofFileKey) {
+      try {
+        const storage = await getStorage();
+        await storage.put(proofFileKey, validatedFile.bytes, {
+          contentType: validatedFile.mime,
+        });
+      } catch (storageErr) {
+        await db
+          .update(orders)
+          .set({
+            status: order.status,
+            proofReference: order.proofReference,
+            proofFileKey: order.proofFileKey,
+            customDataJson: prevCustomDataJson,
+            updatedAt: new Date().toISOString(),
+          })
+          .where(eq(orders.id, order.id));
+        throw storageErr;
+      }
+    }
 
     await Promise.allSettled([
       dispatchStoreWebhooks(order.storeId, "order.awaiting_verification", {

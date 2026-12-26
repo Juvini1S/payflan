@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { stores, users } from "@/db/schema";
@@ -74,7 +74,8 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
     const userId = crypto.randomUUID();
     const passwordHash = await hashPassword(body.password);
-    const role = isFirstOwner ? "owner" : "member";
+    let role: "owner" | "member" = isFirstOwner ? "owner" : "member";
+    let effectiveFirstOwner = isFirstOwner;
 
     await db.insert(users).values({
       id: userId,
@@ -86,6 +87,32 @@ export async function POST(request: Request) {
       createdAt: now,
       updatedAt: now,
     });
+
+    // Reconcile concurrent first-user bootstrap registrations so parallel requests
+    // can never mint two "owner" accounts or bypass ALLOW_PUBLIC_SIGNUP=false.
+    if (isFirstOwner) {
+      const earliest = await db.query.users.findFirst({
+        orderBy: [asc(users.createdAt), asc(users.id)],
+      });
+      if (earliest && earliest.id !== userId) {
+        if (!allowPublicSignup) {
+          await db.delete(users).where(eq(users.id, userId));
+          return NextResponse.json(
+            {
+              error:
+                "El registro público está desactivado en esta instancia. El administrador puede habilitarlo con ALLOW_PUBLIC_SIGNUP=true.",
+            },
+            { status: 403 },
+          );
+        }
+        role = "member";
+        effectiveFirstOwner = false;
+        await db
+          .update(users)
+          .set({ role: "member", updatedAt: new Date().toISOString() })
+          .where(eq(users.id, userId));
+      }
+    }
 
     const storeId = crypto.randomUUID();
     const storeName = (body.storeName || `Tienda de ${body.name.trim()}`).trim();
@@ -103,7 +130,7 @@ export async function POST(request: Request) {
       storeType: body.storeType,
       description: "",
       defaultCurrency: body.defaultCurrency.toUpperCase(),
-      isDefault: isFirstOwner,
+      isDefault: effectiveFirstOwner,
       status: "active",
       createdAt: now,
       updatedAt: now,

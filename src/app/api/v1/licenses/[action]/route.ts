@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { licenseActivations, productLicenses, products } from "@/db/schema";
@@ -371,6 +371,44 @@ export async function POST(
           deactivatedAt: null,
         },
       });
+
+    // Concurrency reconciliation: if two different servers raced in the same millisecond,
+    // strictly keep the single earliest activation and reject any latecomer with 409.
+    const postActive = await db.query.licenseActivations.findMany({
+      where: and(
+        eq(licenseActivations.licenseId, license.id),
+        isNull(licenseActivations.deactivatedAt),
+      ),
+      orderBy: [asc(licenseActivations.activatedAt), asc(licenseActivations.id)],
+    });
+    if (postActive.length > maxInstallations) {
+      const winner = postActive[0];
+      if (winner && winner.instanceId !== instanceId) {
+        await db
+          .update(licenseActivations)
+          .set({ deactivatedAt: nowIso })
+          .where(
+            and(
+              eq(licenseActivations.licenseId, license.id),
+              eq(licenseActivations.instanceId, instanceId),
+            ),
+          );
+        return NextResponse.json(
+          {
+            valid: false,
+            state: "invalid",
+            status: "instance_limit_reached",
+            productId: resolvedProductId,
+            seatLimit: license.seatLimit,
+            seatsUsed: maxInstallations,
+            maxInstances: maxInstallations,
+            error:
+              "This license is already active on another instance. Deactivate it first to activate on a new installation.",
+          },
+          { status: 409 },
+        );
+      }
+    }
 
     const seatsUsed = existing
       ? activeActivations.length

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   coupons,
@@ -31,6 +31,7 @@ export interface FulfillOrderInput {
   gatewayPaymentId?: string;
   gatewaySubscriptionId?: string;
   couponAlreadyClaimed?: boolean;
+  stockAlreadyDeducted?: boolean;
 }
 
 /**
@@ -125,6 +126,19 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     return { order, license: existingLicense ?? null, alreadyFulfilled: true };
   }
 
+  // Never resurrect terminal post-paid or rejected orders via retried webhooks or verify calls
+  if (
+    order.status === "refunded" ||
+    order.status === "partially_refunded" ||
+    order.status === "rejected" ||
+    order.status === "cancelled"
+  ) {
+    const existingLicense = await db.query.productLicenses.findFirst({
+      where: eq(productLicenses.orderId, order.id),
+    });
+    return { order, license: existingLicense ?? null, alreadyFulfilled: true };
+  }
+
   const now = new Date().toISOString();
   const normalizedEmail = order.customerEmail.trim().toLowerCase();
 
@@ -153,6 +167,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
   if (!customer) throw new Error("Failed to create customer record.");
 
   // Atomically claim order fulfillment so concurrent webhook + return redirect never race
+  // and terminal statuses (refunded/rejected/cancelled) can never be resurrected.
   const claimedRows = await db
     .update(orders)
     .set({
@@ -162,7 +177,12 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       paidAt: now,
       updatedAt: now,
     })
-    .where(and(eq(orders.id, order.id), ne(orders.status, "paid")))
+    .where(
+      and(
+        eq(orders.id, order.id),
+        inArray(orders.status, ["pending", "awaiting_verification", "failed"]),
+      ),
+    )
     .returning();
 
   if (claimedRows.length === 0) {
@@ -211,7 +231,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     }
   }
 
-  if (parsedCartItems.length > 0) {
+  if (!input.stockAlreadyDeducted && parsedCartItems.length > 0) {
     for (const item of parsedCartItems) {
       if (item.deliveryType === "physical" && item.quantity > 0) {
         await db
@@ -229,6 +249,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       }
     }
   } else if (
+    !input.stockAlreadyDeducted &&
     product?.deliveryType === "physical" &&
     product.stockQuantity !== null &&
     product.stockQuantity !== undefined

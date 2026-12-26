@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { orders, products, stores } from "@/db/schema";
+import { orders, products, productVariants, stores } from "@/db/schema";
 import type { GatewayProviderId } from "@/gateways/types";
 import { requireSession } from "@/lib/auth";
 import {
@@ -58,28 +58,58 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Tienda no encontrada." }, { status: 404 });
     }
 
-    // Deduplicate quantities per productId
+    // Deduplicate quantities per productId and enforce per-product max quantity
     const qtyByProductId = new Map<string, number>();
     for (const item of body.items) {
-      qtyByProductId.set(
-        item.productId,
-        (qtyByProductId.get(item.productId) ?? 0) + item.quantity,
-      );
+      const nextQty = (qtyByProductId.get(item.productId) ?? 0) + item.quantity;
+      if (nextQty > 50) {
+        return NextResponse.json(
+          { error: "Cantidad máxima por producto en el carrito: 50 unidades." },
+          { status: 400 },
+        );
+      }
+      qtyByProductId.set(item.productId, nextQty);
     }
     const productIds = Array.from(qtyByProductId.keys());
-    const matchedProducts = await db.query.products.findMany({
-      where: and(
-        eq(products.storeId, store.id),
-        eq(products.status, "published"),
-        inArray(products.id, productIds),
-      ),
-    });
+    const [matchedProducts, variantRows] = await Promise.all([
+      db.query.products.findMany({
+        where: and(
+          eq(products.storeId, store.id),
+          eq(products.status, "published"),
+          inArray(products.id, productIds),
+        ),
+      }),
+      db
+        .select({ productId: productVariants.productId })
+        .from(productVariants)
+        .where(inArray(productVariants.productId, productIds)),
+    ]);
 
     if (matchedProducts.length !== productIds.length) {
       return NextResponse.json(
         { error: "Uno o más productos del carrito ya no están disponibles." },
         { status: 400 },
       );
+    }
+
+    const productsWithVariants = new Set(variantRows.map((v) => v.productId));
+    for (const prod of matchedProducts) {
+      if (prod.pricingModel !== "one_time") {
+        return NextResponse.json(
+          {
+            error: `"${prod.name}" requiere checkout individual (suscripción o precio flexible).`,
+          },
+          { status: 400 },
+        );
+      }
+      if (productsWithVariants.has(prod.id)) {
+        return NextResponse.json(
+          {
+            error: `"${prod.name}" tiene variantes y debe comprarse desde su página de producto.`,
+          },
+          { status: 400 },
+        );
+      }
     }
 
     const storeRates = parseCurrencyRates(store.currencyRatesJson);
@@ -179,6 +209,50 @@ export async function POST(request: Request) {
         : `${cartSnapshot[0].name} + ${cartSnapshot.length - 1} más (${totalUnits} artículos)`;
 
     if (preFeeTotalCents === 0) {
+      // Atomically claim tracked physical stock BEFORE creating $0 cart orders
+      // so concurrent requests cannot oversell free physical items.
+      const claimedStockItems: Array<{ productId: string; qty: number }> = [];
+      for (const prod of matchedProducts) {
+        const qty = qtyByProductId.get(prod.id) ?? 1;
+        if (
+          prod.deliveryType === "physical" &&
+          prod.stockQuantity !== null &&
+          prod.stockQuantity !== undefined
+        ) {
+          const claimed = await db
+            .update(products)
+            .set({
+              stockQuantity: sql`${products.stockQuantity} - ${qty}`,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(products.id, prod.id),
+                eq(products.storeId, store.id),
+                gte(products.stockQuantity, qty),
+              ),
+            )
+            .returning({ id: products.id });
+
+          if (claimed.length === 0) {
+            for (const prev of claimedStockItems) {
+              await db
+                .update(products)
+                .set({
+                  stockQuantity: sql`${products.stockQuantity} + ${prev.qty}`,
+                  updatedAt: now,
+                })
+                .where(eq(products.id, prev.productId));
+            }
+            return NextResponse.json(
+              { error: `"${prod.name}" se encuentra agotado.` },
+              { status: 409 },
+            );
+          }
+          claimedStockItems.push({ productId: prod.id, qty });
+        }
+      }
+
       await db.insert(orders).values({
         id: orderId,
         storeId: store.id,
@@ -213,7 +287,10 @@ export async function POST(request: Request) {
         updatedAt: now,
       });
 
-      await fulfillPaidOrder({ orderId });
+      await fulfillPaidOrder({
+        orderId,
+        stockAlreadyDeducted: claimedStockItems.length > 0,
+      });
       return NextResponse.json({
         flow: "instant",
         orderId,

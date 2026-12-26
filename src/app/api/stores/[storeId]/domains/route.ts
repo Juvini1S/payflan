@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { storeDomains, stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
 import { generateToken } from "@/lib/crypto";
+import { getAppUrl } from "@/lib/env";
 import { hasPlatformProFeature } from "@/lib/platform-license.service";
 
 const addDomainSchema = z.object({
@@ -70,7 +71,39 @@ export async function POST(
 
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
-    const hostname = body.hostname.trim().toLowerCase();
+    const hostname = body.hostname.trim().toLowerCase().replace(/\.+$/, "");
+
+    // Prevent hijacking the platform's own host, localhost, internal hosts, or another store's domain
+    let appHost = "";
+    try {
+      appHost = new URL(await getAppUrl()).hostname.toLowerCase();
+    } catch {
+      appHost = "";
+    }
+    if (
+      hostname === "localhost" ||
+      hostname.endsWith(".localhost") ||
+      hostname.endsWith(".local") ||
+      hostname.endsWith(".internal") ||
+      /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) ||
+      (appHost && hostname === appHost)
+    ) {
+      return NextResponse.json(
+        { error: "This hostname cannot be registered as a custom store domain." },
+        { status: 400 },
+      );
+    }
+
+    const existingDomain = await db.query.storeDomains.findFirst({
+      where: eq(storeDomains.hostname, hostname),
+    });
+    if (existingDomain) {
+      return NextResponse.json(
+        { error: "This domain is already registered on this instance." },
+        { status: 409 },
+      );
+    }
+
     const verificationToken = generateToken("payments-verify", 12);
 
     await db.insert(storeDomains).values({

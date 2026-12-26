@@ -36,6 +36,17 @@ export async function POST(request: Request) {
         successUrl: `/order/${order.id}`,
       });
     }
+    if (
+      order.status === "refunded" ||
+      order.status === "partially_refunded" ||
+      order.status === "rejected" ||
+      order.status === "cancelled"
+    ) {
+      return NextResponse.json(
+        { error: "This order is already closed and cannot be verified." },
+        { status: 409 },
+      );
+    }
 
     if (!order.gatewaySessionId) {
       return NextResponse.json(
