@@ -48,6 +48,8 @@ interface StoreItem {
   primaryColor: string;
   defaultCurrency: string;
   supportEmail: string | null;
+  whatsappNumber?: string | null;
+  whatsappGreeting?: string | null;
   licenseApiUrl: string | null;
   allowedRedirectDomainsJson: string;
   currencyRatesJson: string;
@@ -492,6 +494,12 @@ export function DashboardWorkspace(props: {
   );
   const [storeSupportEdit, setStoreSupportEdit] = useState(
     activeStore?.supportEmail ?? "",
+  );
+  const [storeWhatsAppEdit, setStoreWhatsAppEdit] = useState(
+    activeStore?.whatsappNumber ?? "",
+  );
+  const [storeWhatsAppGreetingEdit, setStoreWhatsAppGreetingEdit] = useState(
+    activeStore?.whatsappGreeting ?? "",
   );
   const [storeLicenseApiEdit, setStoreLicenseApiEdit] = useState(
     activeStore?.licenseApiUrl ?? "",
@@ -1502,6 +1510,8 @@ export function DashboardWorkspace(props: {
         primaryColor: storeColorEdit,
         defaultCurrency: storeCurrencyEdit,
         supportEmail: storeSupportEdit || null,
+        whatsappNumber: storeWhatsAppEdit.trim() || null,
+        whatsappGreeting: storeWhatsAppGreetingEdit.trim() || null,
         licenseApiUrl: storeLicenseApiEdit.trim() || null,
         applePayDomainAssociation: storeApplePayEdit.trim() || null,
         metaPixelId: storeMetaPixelEdit.trim() || null,
@@ -5301,6 +5311,49 @@ export function DashboardWorkspace(props: {
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
               />
             </div>
+
+            {/* WhatsApp Conversational Commerce */}
+            <div className="space-y-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-emerald-950">
+                    WhatsApp Commerce (Tienda, Checkout y Boletas)
+                  </h3>
+                  <p className="text-xs text-slate-600">
+                    Activa el botón de dudas en tu tienda/checkout y el envío de comprobantes bancarios por WhatsApp (sin pagar API de Meta).
+                  </p>
+                </div>
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                  Gratis · wa.me
+                </span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Número de WhatsApp (con código de país)
+                  </label>
+                  <input
+                    type="tel"
+                    value={storeWhatsAppEdit}
+                    onChange={(e) => setStoreWhatsAppEdit(e.target.value)}
+                    placeholder="+502 5555-1234"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Mensaje de saludo en tienda (opcional)
+                  </label>
+                  <input
+                    maxLength={240}
+                    value={storeWhatsAppGreetingEdit}
+                    onChange={(e) => setStoreWhatsAppGreetingEdit(e.target.value)}
+                    placeholder="Hola, estoy viendo su catálogo y tengo una duda..."
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
             {storeTypeEdit !== "physical" && (
               <div>
                 <label className="block text-sm font-medium">
@@ -5965,6 +6018,7 @@ export function DashboardWorkspace(props: {
       </div>
       <OrderDetailDrawer
         order={activeDrawerOrder}
+        storeName={activeStore?.name}
         onClose={() => setSelectedDrawerOrderId(null)}
         onApproveManual={(orderId) => {
           setSelectedDrawerOrderId(null);

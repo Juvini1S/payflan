@@ -12,6 +12,11 @@ import {
   computeOrderBumpPrices,
   parseOrderBumpSnapshot,
 } from "../src/lib/order-bump";
+import {
+  buildMerchantToBuyerWhatsAppMessage,
+  buildWhatsAppUrl,
+  normalizeWhatsAppNumber,
+} from "../src/lib/whatsapp";
 
 test("sanitizeCheckoutCustomData strips reserved internal keys and bounds payload size", () => {
   const dirty: Record<string, string> = {
@@ -126,4 +131,28 @@ test("computeOrderBumpPrices calculates discounts, multi-currency conversion, an
     ),
     null,
   );
+});
+
+test("WhatsApp helper normalizes E.164 numbers and builds safe wa.me links", () => {
+  assert.equal(normalizeWhatsAppNumber("+502 5555-1234"), "50255551234");
+  assert.equal(normalizeWhatsAppNumber("00502 4444 3333"), "50244443333");
+  assert.equal(normalizeWhatsAppNumber("12345"), null);
+  assert.equal(normalizeWhatsAppNumber("abc"), null);
+
+  const msg = buildMerchantToBuyerWhatsAppMessage({
+    storeName: "PayFlan Shop",
+    customerName: "Ana",
+    orderNumber: "ORD-1234",
+    status: "paid",
+    shippingStatus: "shipped",
+    trackingCarrier: "Cargo Expreso",
+    trackingNumber: "CE-998877",
+  });
+  assert.match(msg, /Hola Ana/);
+  assert.match(msg, /Cargo Expreso/);
+  assert.match(msg, /CE-998877/);
+
+  const url = buildWhatsAppUrl("+502 5555-1234", msg);
+  assert.ok(url?.startsWith("https://wa.me/50255551234?text="));
+  assert.equal(buildWhatsAppUrl("invalid", msg), null);
 });

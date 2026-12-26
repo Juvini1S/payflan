@@ -17,6 +17,7 @@ import { formatMoney } from "@/lib/pricing";
 import type { GatewayMode } from "@/gateways/types";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { CopyLicenseButton } from "@/components/CopyLicenseButton";
 import { ConversionPixels } from "@/components/ConversionPixels";
 import { GitHubAccessClaimCard } from "@/components/GitHubAccessClaimCard";
@@ -27,6 +28,11 @@ import { getAppUrl } from "@/lib/env";
 import { getServerLocale } from "@/lib/i18n.server";
 import { splitTextWithUrls } from "@/lib/linkify";
 import { parseOrderBumpSnapshot } from "@/lib/order-bump";
+import {
+  buildBankProofWhatsAppMessage,
+  buildOrderSupportWhatsAppMessage,
+  buildWhatsAppUrl,
+} from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -194,6 +200,28 @@ export default async function OrderStatusPage(props: {
   const storeHref = store ? `/store/${store.slug}` : "/";
   const portalHref = `/portal?email=${encodeURIComponent(order.customerEmail)}&order=${encodeURIComponent(order.orderNumber)}`;
   const appUrl = await getAppUrl();
+  const isManualPending =
+    order.gatewayProvider === "manual_bank_gt" &&
+    (order.status === "pending" || order.status === "awaiting_verification");
+  const orderWhatsAppUrl = store?.whatsappNumber
+    ? buildWhatsAppUrl(
+        store.whatsappNumber,
+        isManualPending
+          ? buildBankProofWhatsAppMessage({
+              storeName: store.name,
+              orderNumber: order.orderNumber,
+              productName: product?.name,
+              formattedTotal: formatMoney(order.totalCents, order.currency),
+              referenceCode: order.proofReference || order.orderNumber,
+              locale,
+            })
+          : buildOrderSupportWhatsAppMessage({
+              storeName: store.name,
+              orderNumber: order.orderNumber,
+              locale,
+            }),
+      )
+    : null;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#fafafa] p-6">
@@ -533,6 +561,20 @@ export default async function OrderStatusPage(props: {
             />
           )}
 
+        {orderWhatsAppUrl && isManualPending && (
+          <a
+            href={orderWhatsAppUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#1fb858]"
+          >
+            <WhatsAppIcon className="h-4 w-4" />
+            {isEs
+              ? "Enviar / confirmar comprobante por WhatsApp"
+              : "Send / confirm receipt on WhatsApp"}
+          </a>
+        )}
+
         <div className="mt-6 flex flex-wrap gap-2.5 text-sm">
           {isStoreOwner ? (
             <>
@@ -569,6 +611,17 @@ export default async function OrderStatusPage(props: {
               >
                 {isEs ? "Volver a la tienda" : "Back to store"}
               </Link>
+              {orderWhatsAppUrl && !isManualPending && (
+                <a
+                  href={orderWhatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 font-semibold text-emerald-800 transition hover:bg-emerald-100/80"
+                >
+                  <WhatsAppIcon className="h-4 w-4 text-[#25D366]" />
+                  {isEs ? "Ayuda por WhatsApp" : "WhatsApp support"}
+                </a>
+              )}
             </>
           )}
         </div>

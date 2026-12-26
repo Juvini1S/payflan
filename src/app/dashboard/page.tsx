@@ -438,6 +438,8 @@ export default async function DashboardPage(props: {
         primaryColor: s.primaryColor,
         defaultCurrency: s.defaultCurrency,
         supportEmail: s.supportEmail,
+        whatsappNumber: s.whatsappNumber,
+        whatsappGreeting: s.whatsappGreeting,
         licenseApiUrl: s.licenseApiUrl,
         allowedRedirectDomainsJson: s.allowedRedirectDomainsJson,
         currencyRatesJson: s.currencyRatesJson,

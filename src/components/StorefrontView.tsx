@@ -7,7 +7,12 @@ import { PoweredByBadge } from "./PoweredByBadge";
 import { StorefrontCartDrawer, type CartItemEntry } from "./StorefrontCartDrawer";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 import { localizeBilingualText, type AppLocale } from "@/lib/i18n";
+import {
+  buildStorefrontWhatsAppMessage,
+  buildWhatsAppUrl,
+} from "@/lib/whatsapp";
 
 export interface StorefrontStore {
   id: string;
@@ -19,6 +24,8 @@ export interface StorefrontStore {
   primaryColor: string;
   defaultCurrency: string;
   supportEmail: string | null;
+  whatsappNumber?: string | null;
+  whatsappGreeting?: string | null;
 }
 
 export interface StorefrontGateway {
@@ -63,6 +70,14 @@ export function StorefrontView(props: {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [cartOpen, setCartOpen] = useState(false);
+  const storefrontWhatsAppUrl = buildWhatsAppUrl(
+    props.store.whatsappNumber,
+    buildStorefrontWhatsAppMessage(
+      props.store.name,
+      props.store.whatsappGreeting,
+      props.locale ?? "es",
+    ),
+  );
   const [cartItems, setCartItems] = useState<CartItemEntry[]>([]);
 
   const supportsCart =
@@ -551,6 +566,17 @@ export function StorefrontView(props: {
             <PoweredByBadge />
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4">
+            {storefrontWhatsAppUrl && (
+              <a
+                href={storefrontWhatsAppUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 hover:text-emerald-800 hover:underline dark:text-emerald-400"
+              >
+                <WhatsAppIcon className="h-3.5 w-3.5" />
+                WhatsApp
+              </a>
+            )}
             {props.store.supportEmail && (
               <a
                 href={`mailto:${props.store.supportEmail}`}
@@ -596,6 +622,21 @@ export function StorefrontView(props: {
           }
           onClearCart={() => setCartItems([])}
         />
+      )}
+
+      {storefrontWhatsAppUrl && !cartOpen && (
+        <a
+          href={storefrontWhatsAppUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={isEs ? "Consultar por WhatsApp" : "Chat on WhatsApp"}
+          className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-xs font-bold text-white shadow-[0_8px_24px_rgba(37,211,102,0.35)] transition hover:scale-[1.03] hover:bg-[#1fb858]"
+        >
+          <WhatsAppIcon className="h-4 w-4" />
+          <span className="hidden sm:inline">
+            {isEs ? "¿Dudas? WhatsApp" : "Chat on WhatsApp"}
+          </span>
+        </a>
       )}
     </div>
   );

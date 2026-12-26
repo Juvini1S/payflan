@@ -32,6 +32,8 @@ export const stores = sqliteTable(
     primaryColor: text("primary_color").notNull().default("#0f766e"),
     defaultCurrency: text("default_currency").notNull().default("GTQ"),
     supportEmail: text("support_email"),
+    whatsappNumber: text("whatsapp_number"),
+    whatsappGreeting: text("whatsapp_greeting"),
     licenseApiUrl: text("license_api_url"),
     allowedRedirectDomainsJson: text("allowed_redirect_domains_json")
       .notNull()

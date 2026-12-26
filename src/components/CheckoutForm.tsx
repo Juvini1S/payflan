@@ -12,10 +12,16 @@ import { calculateGatewayFeeCents, formatMoney } from "@/lib/pricing";
 import { computeOrderBumpPrices } from "@/lib/order-bump";
 import { localizeBilingualText, type AppLocale } from "@/lib/i18n";
 import {
+  buildBankProofWhatsAppMessage,
+  buildProductWhatsAppMessage,
+  buildWhatsAppUrl,
+} from "@/lib/whatsapp";
+import {
   GatewayBrandIcon,
   getGatewayHelperText,
   getGatewayShortName,
 } from "./GatewayBrandIcon";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 import { PayPalSmartButton } from "./PayPalSmartButton";
 import { RecurrenteEmbeddedCheckout } from "./RecurrenteEmbeddedCheckout";
 import { WhopEmbeddedCheckout } from "./WhopEmbeddedCheckout";
@@ -45,6 +51,7 @@ export function CheckoutForm(props: {
   storeName: string;
   storeColor: string;
   storeBaseCurrency: string;
+  storeWhatsAppNumber?: string | null;
   currencyRates: CurrencyRatesMap;
   product: {
     id: string;
@@ -187,6 +194,7 @@ export function CheckoutForm(props: {
   // Manual Guatemala bank transfer state
   const [manualOrder, setManualOrder] = useState<{
     orderId: string;
+    orderNumber?: string;
     referenceCode: string;
     amountCents: number;
     currency: string;
@@ -450,6 +458,7 @@ export function CheckoutForm(props: {
       error?: string;
       flow?: string;
       orderId?: string;
+      orderNumber?: string;
       gatewayMode?: string;
       gatewaySessionId?: string;
       gatewayPlanId?: string;
@@ -534,6 +543,7 @@ export function CheckoutForm(props: {
       ) {
         setManualOrder({
           orderId: data.orderId,
+          orderNumber: data.orderNumber,
           ...data.instructions,
           fingerprint: checkoutFingerprint,
         });
@@ -596,6 +606,32 @@ export function CheckoutForm(props: {
         })
       : 0;
   const grandTotalCents = totalCents + gatewayFeeCents;
+  const productWhatsAppUrl = buildWhatsAppUrl(
+    props.storeWhatsAppNumber,
+    buildProductWhatsAppMessage({
+      storeName: props.storeName,
+      productName: props.product.name,
+      variantName: selectedVariant?.name,
+      formattedPrice: formatMoney(activeUnitCents, activeCurrency),
+      locale: props.locale ?? "es",
+    }),
+  );
+  const manualProofWhatsAppUrl = manualOrder
+    ? buildWhatsAppUrl(
+        props.storeWhatsAppNumber,
+        buildBankProofWhatsAppMessage({
+          storeName: props.storeName,
+          orderNumber: manualOrder.orderNumber || manualOrder.referenceCode,
+          productName: props.product.name,
+          formattedTotal: formatMoney(
+            manualOrder.amountCents,
+            manualOrder.currency,
+          ),
+          referenceCode: manualOrder.referenceCode,
+          locale: props.locale ?? "es",
+        }),
+      )
+    : null;
 
   const handleGatewayClickRef = useRef(handleGatewayClick);
   handleGatewayClickRef.current = handleGatewayClick;
@@ -773,6 +809,36 @@ export function CheckoutForm(props: {
               </li>
             </ul>
           </div>
+
+          {productWhatsAppUrl && (
+            <a
+              href={productWhatsAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/50 px-4 py-3 text-xs transition hover:border-emerald-300 hover:bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-950/25"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white shadow-2xs">
+                  <WhatsAppIcon className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-zinc-100">
+                    {isEs
+                      ? "¿Tienes dudas antes de comprar?"
+                      : "Have a question before buying?"}
+                  </p>
+                  <p className="text-[11px] text-slate-600 dark:text-zinc-400">
+                    {isEs
+                      ? `Escríbele directo a ${props.storeName} por WhatsApp`
+                      : `Message ${props.storeName} directly on WhatsApp`}
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 font-bold text-emerald-700 dark:text-emerald-400">
+                WhatsApp ↗
+              </span>
+            </a>
+          )}
         </div>
 
         {/* Variants selector (if any) */}
@@ -1533,17 +1599,32 @@ export function CheckoutForm(props: {
                           )}
 
                           {proofSubmitted ? (
-                            <div className="rounded-xl bg-emerald-50 p-3.5 text-xs text-emerald-800">
-                              ¡Comprobante registrado! En cuanto el comercio valide tu depósito recibirás tu entrega.{" "}
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  router.push(`/order/${manualOrder.orderId}`)
-                                }
-                                className="font-semibold underline"
-                              >
-                                Ver estado de mi orden
-                              </button>
+                            <div className="space-y-2.5">
+                              <div className="rounded-xl bg-emerald-50 p-3.5 text-xs text-emerald-800">
+                                ¡Comprobante registrado! En cuanto el comercio valide tu depósito recibirás tu entrega.{" "}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    router.push(`/order/${manualOrder.orderId}`)
+                                  }
+                                  className="font-semibold underline"
+                                >
+                                  Ver estado de mi orden
+                                </button>
+                              </div>
+                              {manualProofWhatsAppUrl && (
+                                <a
+                                  href={manualProofWhatsAppUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] py-2.5 text-xs font-bold text-white transition hover:bg-[#1fb858]"
+                                >
+                                  <WhatsAppIcon className="h-4 w-4" />
+                                  {isEs
+                                    ? "Enviar captura de boleta por WhatsApp"
+                                    : "Send receipt screenshot on WhatsApp"}
+                                </a>
+                              )}
                             </div>
                           ) : (
                             <form
@@ -1569,6 +1650,19 @@ export function CheckoutForm(props: {
                                   ? "Enviando..."
                                   : "Ya realicé la transferencia"}
                               </button>
+                              {manualProofWhatsAppUrl && (
+                                <a
+                                  href={manualProofWhatsAppUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50/70 py-2.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100/80"
+                                >
+                                  <WhatsAppIcon className="h-4 w-4 text-[#25D366]" />
+                                  {isEs
+                                    ? "También puedo enviar mi boleta por WhatsApp"
+                                    : "Or send my transfer receipt on WhatsApp"}
+                                </a>
+                              )}
                             </form>
                           )}
                         </div>

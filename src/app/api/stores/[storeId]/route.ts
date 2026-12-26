@@ -8,6 +8,7 @@ import { encryptWithSecret } from "@/lib/crypto";
 import { requireEnv } from "@/lib/env";
 import { hasPlatformProFeature } from "@/lib/platform-license.service";
 import { validateWebhookTargetUrl } from "@/lib/url-safety";
+import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
 
 const updateStoreSchema = z.object({
   name: z.string().min(2).max(100).optional(),
@@ -33,6 +34,8 @@ const updateStoreSchema = z.object({
     .optional(),
   defaultCurrency: z.string().length(3).optional(),
   supportEmail: z.string().email().nullable().optional().or(z.literal("")),
+  whatsappNumber: z.string().max(32).nullable().optional().or(z.literal("")),
+  whatsappGreeting: z.string().max(240).nullable().optional().or(z.literal("")),
   licenseApiUrl: z.string().max(300).nullable().optional(),
   allowedRedirectDomains: z.array(z.string().max(253)).optional(),
   currencyRates: z.record(z.string().length(3), z.number().positive()).optional(),
@@ -211,6 +214,26 @@ export async function PATCH(
       cleanEmailCustomizationJson = JSON.stringify(cleanEmail);
     }
 
+    let cleanWhatsAppNumber: string | null | undefined;
+    if (body.whatsappNumber !== undefined) {
+      const raw = (body.whatsappNumber || "").trim();
+      if (!raw) {
+        cleanWhatsAppNumber = null;
+      } else {
+        const normalized = normalizeWhatsAppNumber(raw);
+        if (!normalized) {
+          return NextResponse.json(
+            {
+              error:
+                "Número de WhatsApp inválido. Usa código de país + número (ej. +502 5555-1234).",
+            },
+            { status: 400 },
+          );
+        }
+        cleanWhatsAppNumber = normalized;
+      }
+    }
+
     let cleanLicenseApiUrl: string | null | undefined;
     if (body.licenseApiUrl !== undefined) {
       const trimmed = (body.licenseApiUrl || "").trim();
@@ -264,6 +287,12 @@ export async function PATCH(
           : {}),
         ...(body.supportEmail !== undefined
           ? { supportEmail: body.supportEmail || null }
+          : {}),
+        ...(cleanWhatsAppNumber !== undefined
+          ? { whatsappNumber: cleanWhatsAppNumber }
+          : {}),
+        ...(body.whatsappGreeting !== undefined
+          ? { whatsappGreeting: body.whatsappGreeting?.trim() || null }
           : {}),
         ...(cleanLicenseApiUrl !== undefined
           ? { licenseApiUrl: cleanLicenseApiUrl }

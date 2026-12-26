@@ -304,6 +304,7 @@ export default async function BuyProductPage(props: {
           storeName={store.name}
           storeColor={store.primaryColor || "#0f766e"}
           storeBaseCurrency={store.defaultCurrency}
+          storeWhatsAppNumber={store.whatsappNumber}
           currencyRates={parseCurrencyRates(store.currencyRatesJson)}
           product={{
             id: product.id,

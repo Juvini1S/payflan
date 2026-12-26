@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatMoney } from "@/lib/pricing";
+import {
+  buildMerchantToBuyerWhatsAppMessage,
+  buildWhatsAppUrl,
+} from "@/lib/whatsapp";
 import { CopyLicenseButton } from "./CopyLicenseButton";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 
 export interface ShippingAddressData {
   fullName?: string;
@@ -46,6 +51,7 @@ export interface DrawerOrderData {
 
 export function OrderDetailDrawer(props: {
   order: DrawerOrderData | null;
+  storeName?: string;
   onClose: () => void;
   onApproveManual: (orderId: string) => void;
   onRejectManual?: (orderId: string) => void;
@@ -281,6 +287,33 @@ export function OrderDetailDrawer(props: {
                   {order.shippingAddress.notes && (
                     <p className="text-slate-500">Ref: {order.shippingAddress.notes}</p>
                   )}
+                  {(() => {
+                    const buyerWaUrl = buildWhatsAppUrl(
+                      order.shippingAddress?.phone,
+                      buildMerchantToBuyerWhatsAppMessage({
+                        storeName: props.storeName || "nuestra tienda",
+                        customerName:
+                          order.shippingAddress?.fullName || order.customerName,
+                        orderNumber: order.orderNumber,
+                        status: order.status,
+                        shippingStatus: shipStatus,
+                        trackingCarrier: carrier.trim() || null,
+                        trackingNumber: tracking.trim() || null,
+                      }),
+                    );
+                    if (!buyerWaUrl) return null;
+                    return (
+                      <a
+                        href={buyerWaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#1fb858]"
+                      >
+                        <WhatsAppIcon className="h-3.5 w-3.5" />
+                        Avisar al cliente por WhatsApp ↗
+                      </a>
+                    );
+                  })()}
                 </div>
               )}
 

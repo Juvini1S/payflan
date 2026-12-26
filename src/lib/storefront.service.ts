@@ -125,6 +125,8 @@ export async function loadStorefrontData(
       primaryColor: store.primaryColor,
       defaultCurrency: store.defaultCurrency,
       supportEmail: store.supportEmail,
+      whatsappNumber: store.whatsappNumber,
+      whatsappGreeting: store.whatsappGreeting,
     },
     products: storefrontProducts,
     enabledGatewayNames,
