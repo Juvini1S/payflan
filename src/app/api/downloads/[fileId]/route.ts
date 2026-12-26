@@ -48,7 +48,12 @@ export async function GET(
           eq(orders.status, "paid"),
         ),
       });
-      if (order) authorized = true;
+      if (
+        order &&
+        (!fileRecord.variantId || order.variantId === fileRecord.variantId)
+      ) {
+        authorized = true;
+      }
     }
   }
 

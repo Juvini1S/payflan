@@ -31,6 +31,9 @@ function getRateLimitRule(pathname: string): {
   if (pathname.startsWith("/api/portal/")) {
     return { bucket: "portal", limit: 10, windowMs: 10 * 60_000 };
   }
+  if (pathname.startsWith("/api/checkout/") && pathname.endsWith("/proof")) {
+    return { bucket: "checkout-proof", limit: 5, windowMs: 10 * 60_000 };
+  }
   if (pathname.startsWith("/api/checkout")) {
     return { bucket: "checkout", limit: 30, windowMs: 5 * 60_000 };
   }
@@ -133,7 +136,7 @@ export function proxy(request: NextRequest) {
         pathname === "/api/auth/login" ||
         pathname === "/api/auth/logout" ||
         pathname === "/api/checkout/preview" ||
-        pathname.startsWith("/api/portal/");
+        pathname === "/api/portal/session";
       if (!demoAllowedWrite) {
         return applySecurityHeaders(
           NextResponse.json(

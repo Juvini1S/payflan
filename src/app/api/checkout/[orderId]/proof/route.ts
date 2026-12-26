@@ -41,6 +41,27 @@ export async function POST(
       );
     }
 
+    // Prevent repeated file/Telegram spam on an order that already has a proof under review
+    let orderMeta: Record<string, unknown> = {};
+    try {
+      orderMeta = JSON.parse(order.customDataJson || "{}") as Record<
+        string,
+        unknown
+      >;
+    } catch {
+      orderMeta = {};
+    }
+    const prevUploads = Number(orderMeta.proof_uploads_count ?? 0);
+    if (prevUploads >= 2) {
+      return NextResponse.json(
+        {
+          error:
+            "Ya recibimos tu comprobante para esta orden y está en revisión. Si necesitas corregirlo, contacta al comercio.",
+        },
+        { status: 429 },
+      );
+    }
+
     const contentType = request.headers.get("content-type") || "";
     let reference = "";
     let proofFileKey: string | null = order.proofFileKey;
@@ -50,9 +71,9 @@ export async function POST(
       reference = String(formData.get("reference") || "").trim().slice(0, 120);
       const file = formData.get("proof");
       if (file instanceof File && file.size > 0) {
-        if (file.size > 10 * 1024 * 1024) {
+        if (file.size > 5 * 1024 * 1024) {
           return NextResponse.json(
-            { error: "Proof file must be 10 MB or smaller." },
+            { error: "Proof file must be 5 MB or smaller." },
             { status: 400 },
           );
         }
@@ -92,12 +113,15 @@ export async function POST(
       );
     }
 
+    orderMeta.proof_uploads_count = prevUploads + 1;
+
     await db
       .update(orders)
       .set({
         status: "awaiting_verification",
         proofReference: reference || order.proofReference,
         proofFileKey,
+        customDataJson: JSON.stringify(orderMeta),
         updatedAt: new Date().toISOString(),
       })
       .where(eq(orders.id, order.id));

@@ -59,6 +59,29 @@ export async function POST(
       );
     }
 
+    // Enforce 1 unique GitHub username per paid order (idempotent re-send allowed for same user)
+    let meta: Record<string, unknown> = {};
+    try {
+      meta = JSON.parse(order.customDataJson || "{}") as Record<string, unknown>;
+    } catch {
+      meta = {};
+    }
+    const existingGrantedUser =
+      typeof meta.github_username === "string"
+        ? meta.github_username.trim()
+        : "";
+    if (
+      existingGrantedUser &&
+      existingGrantedUser.toLowerCase() !== cleanUser.toLowerCase()
+    ) {
+      return NextResponse.json(
+        {
+          error: `El acceso a este repositorio ya fue otorgado a @${existingGrantedUser} para esta orden.`,
+        },
+        { status: 409 },
+      );
+    }
+
     const result = await inviteGitHubCollaborator({
       repo: product.githubRepo,
       username: cleanUser,
@@ -72,12 +95,6 @@ export async function POST(
     }
 
     // Record granted GitHub username on the order metadata
-    let meta: Record<string, unknown> = {};
-    try {
-      meta = JSON.parse(order.customDataJson || "{}") as Record<string, unknown>;
-    } catch {
-      meta = {};
-    }
     meta.github_username = cleanUser;
     meta.github_repo = product.githubRepo;
     meta.github_invited_at = new Date().toISOString();

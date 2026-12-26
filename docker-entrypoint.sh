@@ -16,13 +16,13 @@ if [ -z "${AUTH_SECRET}" ] || [ -z "${ENCRYPTION_KEY}" ]; then
   if [ -z "${AUTH_SECRET}" ]; then
     AUTH_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
     echo "AUTH_SECRET=${AUTH_SECRET}" >> "${SECRETS_FILE}"
-    echo "[Payments] Generated persistent AUTH_SECRET in ${SECRETS_FILE}"
+    echo "[PayFlan] Generated persistent AUTH_SECRET in ${SECRETS_FILE}"
   fi
 
   if [ -z "${ENCRYPTION_KEY}" ]; then
     ENCRYPTION_KEY="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
     echo "ENCRYPTION_KEY=${ENCRYPTION_KEY}" >> "${SECRETS_FILE}"
-    echo "[Payments] Generated persistent ENCRYPTION_KEY in ${SECRETS_FILE}"
+    echo "[PayFlan] Generated persistent ENCRYPTION_KEY in ${SECRETS_FILE}"
   fi
 
   chmod 600 "${SECRETS_FILE}" 2>/dev/null || true

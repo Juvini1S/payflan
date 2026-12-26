@@ -2,7 +2,15 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { coupons, orders, products, productVariants, stores } from "@/db/schema";
+import {
+  coupons,
+  customers,
+  orders,
+  productLicenses,
+  products,
+  productVariants,
+  stores,
+} from "@/db/schema";
 import type { GatewayProviderId } from "@/gateways/types";
 import { requireSession } from "@/lib/auth";
 import {
@@ -20,6 +28,10 @@ import {
   parseGatewayFeeConfig,
   validateReturnUrl,
 } from "@/lib/pricing";
+import {
+  generateSecureOrderNumber,
+  sanitizeCheckoutCustomData,
+} from "@/lib/security";
 
 const checkoutSchema = z.object({
   storeId: z.string().min(1),
@@ -43,14 +55,8 @@ const checkoutSchema = z.object({
     .optional(),
   currency: z.string().length(3).optional(),
   returnUrl: z.string().optional(),
-  customData: z.record(z.string(), z.string()).optional(),
+  customData: z.record(z.string().max(40), z.string().max(200)).optional(),
 });
-
-function generateOrderNumber(): string {
-  const stamp = Date.now().toString(36).toUpperCase();
-  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `ORD-${stamp}-${suffix}`;
-}
 
 export async function POST(request: Request) {
   try {
@@ -226,7 +232,32 @@ export async function POST(request: Request) {
 
     const now = new Date().toISOString();
     const orderId = crypto.randomUUID();
-    const orderNumber = generateOrderNumber();
+    const orderNumber = generateSecureOrderNumber();
+    const normalizedCustomerEmail = body.customerEmail.trim().toLowerCase();
+
+    // Sanitize buyer-supplied customData and strip all reserved internal keys
+    const safeCustomData = sanitizeCheckoutCustomData(body.customData);
+    const requestedRenewId = body.customData?.renew_license_id?.trim();
+    if (requestedRenewId) {
+      const candidateLic = await db.query.productLicenses.findFirst({
+        where: and(
+          eq(productLicenses.id, requestedRenewId),
+          eq(productLicenses.storeId, store.id),
+          eq(productLicenses.productId, product.id),
+        ),
+      });
+      if (candidateLic) {
+        const licCustomer = await db.query.customers.findFirst({
+          where: eq(customers.id, candidateLic.customerId),
+        });
+        if (
+          licCustomer &&
+          licCustomer.email.trim().toLowerCase() === normalizedCustomerEmail
+        ) {
+          safeCustomData.renew_license_id = candidateLic.id;
+        }
+      }
+    }
 
     const convertedShippingCents =
       isPhysical && (product.shippingCents ?? 0) > 0
@@ -268,7 +299,7 @@ export async function POST(request: Request) {
           ? JSON.stringify(body.shippingAddress)
           : null,
         shippingStatus: isPhysical ? "pending" : null,
-        customDataJson: JSON.stringify(body.customData ?? {}),
+        customDataJson: JSON.stringify(safeCustomData),
         returnUrl: validatedReturnUrl ?? product.redirectUrl ?? null,
         createdAt: now,
         updatedAt: now,
@@ -346,7 +377,7 @@ export async function POST(request: Request) {
         : null,
       shippingStatus: isPhysical ? "pending" : null,
       customDataJson: JSON.stringify({
-        ...(body.customData ?? {}),
+        ...safeCustomData,
         ...(gatewayFeeCents > 0
           ? { gateway_fee_cents: String(gatewayFeeCents) }
           : {}),

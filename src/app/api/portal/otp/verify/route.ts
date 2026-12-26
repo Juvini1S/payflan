@@ -9,6 +9,11 @@ import {
 import { sha256Hex, timingSafeEqualHex } from "@/lib/crypto";
 import { requireEnv } from "@/lib/env";
 import { loadCustomerPortalData } from "@/lib/portal-data.service";
+import {
+  burnOtpHash,
+  checkOtpHashAllowed,
+  recordOtpHashFailure,
+} from "@/lib/security";
 import { resolveCustomDomainStore } from "@/lib/store-resolver";
 
 const verifySchema = z.object({
@@ -35,12 +40,13 @@ export async function POST(request: Request) {
       );
     }
 
-    if (challenge.attempts >= MAX_ATTEMPTS) {
+    const serverState = checkOtpHashAllowed(challenge.codeHash, MAX_ATTEMPTS);
+    if (!serverState.allowed || challenge.attempts >= MAX_ATTEMPTS) {
       await clearPortalOtpCookie();
       return NextResponse.json(
         {
           error:
-            "Demasiados intentos fallidos. Solicita un nuevo código de acceso.",
+            "Demasiados intentos fallidos o código ya utilizado. Solicita un nuevo código de acceso.",
         },
         { status: 429 },
       );
@@ -52,10 +58,15 @@ export async function POST(request: Request) {
     );
 
     if (!timingSafeEqualHex(candidateHash, challenge.codeHash)) {
-      await setPortalOtpCookie({
-        ...challenge,
-        attempts: challenge.attempts + 1,
-      });
+      const updated = recordOtpHashFailure(challenge.codeHash, MAX_ATTEMPTS);
+      if (updated.burned) {
+        await clearPortalOtpCookie();
+      } else {
+        await setPortalOtpCookie({
+          ...challenge,
+          attempts: Math.max(challenge.attempts + 1, updated.attempts),
+        });
+      }
       return NextResponse.json(
         {
           error: "Código incorrecto. Verifica los 6 dígitos e intenta de nuevo.",
@@ -64,6 +75,7 @@ export async function POST(request: Request) {
       );
     }
 
+    burnOtpHash(challenge.codeHash);
     await clearPortalOtpCookie();
     await createCustomerSessionCookie({
       customerId: challenge.customerId,

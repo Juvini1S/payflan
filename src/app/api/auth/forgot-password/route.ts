@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       const userStore = await db.query.stores.findFirst({
         where: eq(stores.ownerId, user.id),
       });
-      const appName = userStore?.name || "Payments";
+      const appName = userStore?.name || "PayFlan";
 
       const hasResendInPayments = Boolean(await getEnv("RESEND_API_KEY"));
       if (hasResendInPayments) {

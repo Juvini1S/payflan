@@ -17,6 +17,17 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const license = await getPlatformLicenseStatus();
+  if (auth.user.role !== "owner") {
+    return NextResponse.json({
+      license: {
+        valid: license.valid,
+        status: license.status,
+        plan: license.plan,
+        features: license.features,
+        maxStores: license.maxStores,
+      },
+    });
+  }
   return NextResponse.json({ license });
 }
 
@@ -24,6 +35,9 @@ export async function POST(request: Request) {
   const auth = await requireSession();
   if (!auth) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (auth.user.role !== "owner") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   try {
     const body = activateSchema.parse(await request.json());
@@ -39,6 +53,9 @@ export async function DELETE() {
   const auth = await requireSession();
   if (!auth) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (auth.user.role !== "owner") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   await deactivatePlatformLicense();
   return NextResponse.json({

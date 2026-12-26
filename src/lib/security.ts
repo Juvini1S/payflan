@@ -216,6 +216,127 @@ export function sanitizeDownloadFilename(filename: string): string {
   return base.slice(0, 180) || "download";
 }
 
+const RESERVED_CUSTOM_DATA_KEYS = new Set([
+  "cart_items",
+  "gateway_fee_cents",
+  "github_username",
+  "github_repo",
+  "github_invited_at",
+  "abandoned_reminder_sent_at",
+  "rejectionreason",
+  "rejectedat",
+  "proof_uploads_count",
+  "renew_license_id",
+  "__proto__",
+  "constructor",
+  "prototype",
+]);
+
+/**
+ * Strips reserved internal keys and bounds size/count on buyer-submitted checkout customData
+ * to prevent inventory manipulation, fee falsification, and DB bloat.
+ */
+export function sanitizeCheckoutCustomData(
+  raw: Record<string, string> | undefined,
+): Record<string, string> {
+  if (!raw || typeof raw !== "object") return {};
+  const clean: Record<string, string> = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw)) {
+    if (count >= 10) break;
+    const key = String(k || "").trim().slice(0, 40);
+    if (!key) continue;
+    if (RESERVED_CUSTOM_DATA_KEYS.has(key.toLowerCase())) continue;
+    clean[key] = String(v ?? "").trim().slice(0, 200);
+    count += 1;
+  }
+  return clean;
+}
+
+interface OtpAttemptRecord {
+  attempts: number;
+  burned: boolean;
+  expiresAtMs: number;
+}
+
+const otpAttemptBuckets = new Map<string, OtpAttemptRecord>();
+const MAX_OTP_BUCKETS = 5_000;
+
+export function resetOtpAttemptBuckets(): void {
+  otpAttemptBuckets.clear();
+}
+
+/**
+ * Server-side OTP attempt & single-use burn guard keyed by `codeHash`.
+ * Prevents stateless cookie replay from bypassing MAX_ATTEMPTS.
+ */
+export function checkOtpHashAllowed(
+  codeHash: string,
+  maxAttempts = 5,
+  nowMs = Date.now(),
+): { allowed: boolean; attempts: number } {
+  const rec = otpAttemptBuckets.get(codeHash);
+  if (!rec) return { allowed: true, attempts: 0 };
+  if (rec.expiresAtMs <= nowMs) {
+    otpAttemptBuckets.delete(codeHash);
+    return { allowed: true, attempts: 0 };
+  }
+  if (rec.burned || rec.attempts >= maxAttempts) {
+    return { allowed: false, attempts: rec.attempts };
+  }
+  return { allowed: true, attempts: rec.attempts };
+}
+
+export function recordOtpHashFailure(
+  codeHash: string,
+  maxAttempts = 5,
+  ttlMs = 15 * 60_000,
+  nowMs = Date.now(),
+): { attempts: number; burned: boolean } {
+  if (otpAttemptBuckets.size >= MAX_OTP_BUCKETS) {
+    for (const [k, v] of otpAttemptBuckets) {
+      if (v.expiresAtMs <= nowMs) otpAttemptBuckets.delete(k);
+    }
+    if (otpAttemptBuckets.size >= MAX_OTP_BUCKETS) {
+      const oldest = otpAttemptBuckets.keys().next().value;
+      if (oldest) otpAttemptBuckets.delete(oldest);
+    }
+  }
+  const existing = otpAttemptBuckets.get(codeHash);
+  const nextAttempts = (existing && existing.expiresAtMs > nowMs ? existing.attempts : 0) + 1;
+  const burned = nextAttempts >= maxAttempts;
+  otpAttemptBuckets.set(codeHash, {
+    attempts: nextAttempts,
+    burned,
+    expiresAtMs: existing && existing.expiresAtMs > nowMs ? existing.expiresAtMs : nowMs + ttlMs,
+  });
+  return { attempts: nextAttempts, burned };
+}
+
+export function burnOtpHash(
+  codeHash: string,
+  ttlMs = 15 * 60_000,
+  nowMs = Date.now(),
+): void {
+  const existing = otpAttemptBuckets.get(codeHash);
+  otpAttemptBuckets.set(codeHash, {
+    attempts: existing ? existing.attempts : 1,
+    burned: true,
+    expiresAtMs: nowMs + ttlMs,
+  });
+}
+
+export function generateSecureOrderNumber(): string {
+  const stamp = Date.now().toString(36).toUpperCase();
+  const bytes = new Uint8Array(4);
+  crypto.getRandomValues(bytes);
+  const suffix = Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+  return `ORD-${stamp}-${suffix}`;
+}
+
 function startsWithBytes(bytes: Uint8Array, prefix: number[]): boolean {
   if (bytes.byteLength < prefix.length) return false;
   for (let i = 0; i < prefix.length; i++) {

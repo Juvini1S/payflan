@@ -214,7 +214,12 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
             stockQuantity: sql`CASE WHEN ${products.stockQuantity} IS NULL THEN NULL ELSE MAX(0, ${products.stockQuantity} - ${Math.max(1, Math.floor(item.quantity))}) END`,
             updatedAt: now,
           })
-          .where(eq(products.id, item.productId));
+          .where(
+            and(
+              eq(products.id, item.productId),
+              eq(products.storeId, order.storeId),
+            ),
+          );
       }
     }
   } else if (

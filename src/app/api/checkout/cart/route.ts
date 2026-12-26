@@ -18,6 +18,7 @@ import {
   calculateGatewayFeeCents,
   parseGatewayFeeConfig,
 } from "@/lib/pricing";
+import { generateSecureOrderNumber } from "@/lib/security";
 
 const cartCheckoutSchema = z.object({
   storeId: z.string().min(1),
@@ -44,12 +45,6 @@ const cartCheckoutSchema = z.object({
     })
     .optional(),
 });
-
-function generateOrderNumber(): string {
-  const stamp = Date.now().toString(36).toUpperCase();
-  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `ORD-${stamp}-${suffix}`;
-}
 
 export async function POST(request: Request) {
   try {
@@ -175,7 +170,7 @@ export async function POST(request: Request) {
     const preFeeTotalCents = subtotalCents + maxShippingCents;
     const now = new Date().toISOString();
     const orderId = crypto.randomUUID();
-    const orderNumber = generateOrderNumber();
+    const orderNumber = generateSecureOrderNumber();
     const primaryProduct = matchedProducts[0];
 
     const summaryLabel =

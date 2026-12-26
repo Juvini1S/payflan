@@ -3,14 +3,19 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { timingSafeEqualHex } from "@/lib/crypto";
 import { getEnv } from "@/lib/env";
 import { runAbandonedCheckoutReminders } from "@/lib/abandoned-recovery.service";
 
 export async function POST(request: Request) {
   const authHeader = request.headers.get("authorization") || "";
+  const bearer = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7).trim()
+    : "";
   const cronSecret = (await getEnv("CRON_SECRET"))?.trim();
-  const isCronAuthorized =
-    Boolean(cronSecret) && authHeader === `Bearer ${cronSecret}`;
+  const isCronAuthorized = Boolean(
+    cronSecret && bearer && timingSafeEqualHex(bearer, cronSecret),
+  );
 
   let storeId: string | undefined;
 
@@ -34,6 +39,11 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Store not found." }, { status: 404 });
       }
       storeId = owned.id;
+    } else if (auth.user.role !== "owner") {
+      return NextResponse.json(
+        { error: "storeId is required." },
+        { status: 400 },
+      );
     }
   }
 
