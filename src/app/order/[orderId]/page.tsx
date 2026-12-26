@@ -26,6 +26,7 @@ import { PoweredByBadge } from "@/components/PoweredByBadge";
 import { getAppUrl } from "@/lib/env";
 import { getServerLocale } from "@/lib/i18n.server";
 import { splitTextWithUrls } from "@/lib/linkify";
+import { parseOrderBumpSnapshot } from "@/lib/order-bump";
 
 export const dynamic = "force-dynamic";
 
@@ -121,22 +122,47 @@ export default async function OrderStatusPage(props: {
     }
   }
 
-  const [auth, store, product, directLicense, files, canWhiteLabel, locale] = await Promise.all([
+  const orderBump = parseOrderBumpSnapshot(order.customDataJson);
+
+  const [
+    auth,
+    store,
+    product,
+    bumpProduct,
+    orderLicenses,
+    mainFiles,
+    bumpFiles,
+    canWhiteLabel,
+    locale,
+  ] = await Promise.all([
     requireSession(),
     db.query.stores.findFirst({ where: eq(stores.id, order.storeId) }),
     db.query.products.findFirst({ where: eq(products.id, order.productId) }),
-    db.query.productLicenses.findFirst({
+    orderBump
+      ? db.query.products.findFirst({ where: eq(products.id, orderBump.productId) })
+      : Promise.resolve(undefined),
+    db.query.productLicenses.findMany({
       where: eq(productLicenses.orderId, order.id),
     }),
     db.query.productFiles.findMany({
       where: eq(productFiles.productId, order.productId),
     }),
+    orderBump
+      ? db.query.productFiles.findMany({
+          where: eq(productFiles.productId, orderBump.productId),
+        })
+      : Promise.resolve([]),
     hasPlatformProFeature("white_label").catch(() => false),
     getServerLocale(),
   ]);
   const isEs = locale === "es";
 
-  let license = directLicense;
+  const files = [
+    ...mainFiles.filter((f) => !f.variantId || f.variantId === order.variantId),
+    ...bumpFiles.filter((f) => !f.variantId),
+  ];
+
+  const licensesToShow = [...orderLicenses];
   let isRenewalOrder = false;
   let grantedGithubUsername: string | null = null;
   if (order.customDataJson) {
@@ -150,16 +176,18 @@ export default async function OrderStatusPage(props: {
       }
       if (meta.renew_license_id) {
         isRenewalOrder = true;
-        if (!license) {
-          license = await db.query.productLicenses.findFirst({
+        if (licensesToShow.length === 0) {
+          const renewedLic = await db.query.productLicenses.findFirst({
             where: eq(productLicenses.id, meta.renew_license_id),
           });
+          if (renewedLic) licensesToShow.push(renewedLic);
         }
       }
     } catch {
       // Ignore invalid JSON
     }
   }
+  const license = licensesToShow[0] ?? null;
 
   const isStoreOwner = Boolean(auth && store && store.ownerId === auth.user.id);
   const hidePoweredBy = Boolean(canWhiteLabel && store?.whiteLabelEnabled);
@@ -212,11 +240,17 @@ export default async function OrderStatusPage(props: {
               : isEs ? `Estado de orden: ${order.status}` : `Order status: ${order.status}`}
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          {product?.name} —{" "}
+          {product?.name}
+          {orderBump ? ` + ${orderBump.name}` : ""} —{" "}
           <strong className="text-slate-900">
             {formatMoney(order.totalCents, order.currency)}
           </strong>
         </p>
+        {orderBump && (
+          <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
+            ⚡ {isEs ? "Incluye oferta adicional:" : "Includes add-on:"} {orderBump.name} (+{formatMoney(orderBump.priceCents, order.currency)})
+          </p>
+        )}
         {isStoreOwner && (
           <p className="mt-1 text-xs text-slate-500">
             {isEs ? "Cliente:" : "Customer:"}{" "}
@@ -226,93 +260,101 @@ export default async function OrderStatusPage(props: {
           </p>
         )}
 
-        {order.status === "paid" && license && (() => {
-          const isProToken = license.licenseKey.startsWith("PAYLIC1.");
-          const holderDisplay =
-            order.customerName?.trim() || order.customerEmail;
-          return (
-            <div className="mt-6 space-y-4">
-              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5">
-                <LicensePassCard3D
-                  storeName={store?.name || "PayFlan"}
-                  storeSlug={store?.slug}
-                  storeLogoUrl={store?.logoUrl}
-                  storePrimaryColor={store?.primaryColor}
-                  productName={product?.name || "License"}
-                  holderName={holderDisplay}
-                  orderNumber={order.orderNumber}
-                  licenseKey={license.licenseKey}
-                  issuedAt={order.paidAt ?? order.createdAt}
-                  verifyUrl={`${appUrl}/order/${order.id}`}
-                  locale={locale}
-                />
-              </div>
+        {order.status === "paid" && licensesToShow.length > 0 && (
+          <div className="mt-6 space-y-5">
+            {licensesToShow.map((lic) => {
+              const isProToken = lic.licenseKey.startsWith("PAYLIC1.");
+              const holderDisplay =
+                order.customerName?.trim() || order.customerEmail;
+              const licProductName =
+                lic.productId === bumpProduct?.id
+                  ? bumpProduct.name
+                  : product?.name || "License";
+              return (
+                <div key={lic.id} className="space-y-4">
+                  <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5">
+                    <LicensePassCard3D
+                      storeName={store?.name || "PayFlan"}
+                      storeSlug={store?.slug}
+                      storeLogoUrl={store?.logoUrl}
+                      storePrimaryColor={store?.primaryColor}
+                      productName={licProductName}
+                      holderName={holderDisplay}
+                      orderNumber={order.orderNumber}
+                      licenseKey={lic.licenseKey}
+                      issuedAt={order.paidAt ?? order.createdAt}
+                      verifyUrl={`${appUrl}/order/${order.id}`}
+                      locale={locale}
+                    />
+                  </div>
 
-              <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-br from-emerald-50/80 to-sky-50/70 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
-                  {isProToken
-                    ? isEs ? "Token PayFlan Pro (Ed25519)" : "PayFlan Pro Token (Ed25519)"
-                    : isEs ? "Tu llave de licencia" : "Your license key"}
-                </p>
-                <CopyLicenseButton
-                  value={license.licenseKey}
-                  label={
-                    isProToken
-                      ? isEs ? "Copiar token" : "Copy token"
-                      : isEs ? "Copiar clave" : "Copy key"
-                  }
-                />
-              </div>
-              <p
-                className={`mt-2 select-all break-all font-mono font-bold text-slate-900 ${
-                  isProToken ? "text-xs leading-relaxed" : "text-base"
-                }`}
-              >
-                {license.licenseKey}
-              </p>
-              {isProToken ? (
-                <div className="mt-2.5 space-y-1 text-xs text-teal-800">
-                  <p>
-                    <strong>{isEs ? "Tiendas permitidas:" : "Allowed stores:"}</strong>{" "}
-                    {license.seatLimit === null
-                      ? isEs ? "Ilimitadas" : "Unlimited"
-                      : license.seatLimit}
-                    {license.expiresAt
-                      ? ` · ${isEs ? "Vigencia hasta" : "Valid until"} ${new Date(license.expiresAt).toLocaleDateString(isEs ? "es-GT" : "en-US")}`
-                      : isEs ? " · Licencia vitalicia" : " · Lifetime license"}
-                  </p>
-                  <p>
-                    <strong>{isEs ? "Cómo activar:" : "How to activate:"}</strong>{" "}
-                    {isEs ? (
-                      <>En tu instancia self-hosted de PayFlan ve a <strong>Dashboard → Multi-tienda &amp; Pro</strong>, pega este token y haz clic en <strong>Activar Licencia Pro</strong>.</>
+                  <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-br from-emerald-50/80 to-sky-50/70 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
+                        {isProToken
+                          ? isEs ? "Token PayFlan Pro (Ed25519)" : "PayFlan Pro Token (Ed25519)"
+                          : `${isEs ? "Tu llave de licencia" : "Your license key"} · ${licProductName}`}
+                      </p>
+                      <CopyLicenseButton
+                        value={lic.licenseKey}
+                        label={
+                          isProToken
+                            ? isEs ? "Copiar token" : "Copy token"
+                            : isEs ? "Copiar clave" : "Copy key"
+                        }
+                      />
+                    </div>
+                    <p
+                      className={`mt-2 select-all break-all font-mono font-bold text-slate-900 ${
+                        isProToken ? "text-xs leading-relaxed" : "text-base"
+                      }`}
+                    >
+                      {lic.licenseKey}
+                    </p>
+                    {isProToken ? (
+                      <div className="mt-2.5 space-y-1 text-xs text-teal-800">
+                        <p>
+                          <strong>{isEs ? "Tiendas permitidas:" : "Allowed stores:"}</strong>{" "}
+                          {lic.seatLimit === null
+                            ? isEs ? "Ilimitadas" : "Unlimited"
+                            : lic.seatLimit}
+                          {lic.expiresAt
+                            ? ` · ${isEs ? "Vigencia hasta" : "Valid until"} ${new Date(lic.expiresAt).toLocaleDateString(isEs ? "es-GT" : "en-US")}`
+                            : isEs ? " · Licencia vitalicia" : " · Lifetime license"}
+                        </p>
+                        <p>
+                          <strong>{isEs ? "Cómo activar:" : "How to activate:"}</strong>{" "}
+                          {isEs ? (
+                            <>En tu instancia self-hosted de PayFlan ve a <strong>Dashboard → Multi-tienda &amp; Pro</strong>, pega este token y haz clic en <strong>Activar Licencia Pro</strong>.</>
+                          ) : (
+                            <>In your self-hosted PayFlan instance go to <strong>Dashboard → Multi-store &amp; Pro</strong>, paste this token, and click <strong>Activate Pro License</strong>.</>
+                          )}
+                        </p>
+                      </div>
                     ) : (
-                      <>In your self-hosted PayFlan instance go to <strong>Dashboard → Multi-store &amp; Pro</strong>, paste this token, and click <strong>Activate Pro License</strong>.</>
+                      <div className="mt-2 space-y-0.5 text-xs text-teal-800">
+                        <p>
+                          <strong>{isEs ? "Activación:" : "Activation:"}</strong>{" "}
+                          {isEs
+                            ? "1 instancia activa a la vez (puedes desactivarla para moverla a otra instalación)."
+                            : "1 active instance at a time (you can deactivate it anytime to move to another server)."}
+                        </p>
+                        <p>
+                          <strong>{isEs ? "Asientos / cuentas incluidos:" : "Seats / accounts included:"}</strong>{" "}
+                          {lic.seatLimit === null
+                            ? isEs
+                              ? "Ilimitados"
+                              : "Unlimited"
+                            : lic.seatLimit}
+                        </p>
+                      </div>
                     )}
-                  </p>
+                  </div>
                 </div>
-              ) : (
-                <div className="mt-2 space-y-0.5 text-xs text-teal-800">
-                  <p>
-                    <strong>{isEs ? "Activación:" : "Activation:"}</strong>{" "}
-                    {isEs
-                      ? "1 instancia activa a la vez (puedes desactivarla para moverla a otra instalación)."
-                      : "1 active instance at a time (you can deactivate it anytime to move to another server)."}
-                  </p>
-                  <p>
-                    <strong>{isEs ? "Asientos / cuentas incluidos:" : "Seats / accounts included:"}</strong>{" "}
-                    {license.seatLimit === null
-                      ? isEs
-                        ? "Ilimitados"
-                        : "Unlimited"
-                      : license.seatLimit}
-                  </p>
-                </div>
-              )}
-              </div>
-            </div>
-          );
-        })()}
+              );
+            })}
+          </div>
+        )}
 
         {order.status === "paid" && files.length > 0 && (
           <div className="mt-5 space-y-2">
@@ -437,6 +479,31 @@ export default async function OrderStatusPage(props: {
             </p>
             <div className="whitespace-pre-wrap break-words leading-6">
               {splitTextWithUrls(product.deliveryContent).map((seg, idx) =>
+                seg.type === "url" ? (
+                  <a
+                    key={idx}
+                    href={seg.value}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-teal-700 underline decoration-teal-500/60 underline-offset-2 hover:text-teal-900"
+                  >
+                    {seg.value}
+                  </a>
+                ) : (
+                  <span key={idx}>{seg.value}</span>
+                ),
+              )}
+            </div>
+          </div>
+        )}
+
+        {order.status === "paid" && bumpProduct?.deliveryContent && (
+          <div className="mt-4 rounded-xl border border-amber-200/80 bg-amber-50/50 p-4 text-sm text-slate-700">
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-800">
+              ⚡ {isEs ? "Entrega adicional" : "Add-on delivery"} · {bumpProduct.name}
+            </p>
+            <div className="whitespace-pre-wrap break-words leading-6">
+              {splitTextWithUrls(bumpProduct.deliveryContent).map((seg, idx) =>
                 seg.type === "url" ? (
                   <a
                     key={idx}

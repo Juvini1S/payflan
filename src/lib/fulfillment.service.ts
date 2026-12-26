@@ -22,6 +22,7 @@ import {
 } from "./platform-license";
 import { hasPlatformProFeature } from "./platform-license.service";
 import { formatMoney } from "./pricing";
+import { parseOrderBumpSnapshot } from "./order-bump";
 import { sendStoreTelegramAlert } from "./telegram.service";
 import { recordIssuedProLicense } from "./issued-pro-licenses.service";
 import { dispatchStoreWebhooks } from "./webhooks.service";
@@ -263,6 +264,37 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       })
       .where(eq(products.id, product.id));
   }
+
+  // Resolve optional Order Bump product (for stock deduction, license issuance & delivery)
+  const orderBump = parseOrderBumpSnapshot(order.customDataJson);
+  const bumpProduct = orderBump
+    ? await db.query.products.findFirst({
+        where: and(
+          eq(products.id, orderBump.productId),
+          eq(products.storeId, order.storeId),
+        ),
+      })
+    : undefined;
+
+  if (
+    !input.stockAlreadyDeducted &&
+    bumpProduct?.deliveryType === "physical" &&
+    bumpProduct.stockQuantity !== null &&
+    bumpProduct.stockQuantity !== undefined
+  ) {
+    await db
+      .update(products)
+      .set({
+        stockQuantity: sql`MAX(0, ${products.stockQuantity} - 1)`,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(products.id, bumpProduct.id),
+          eq(products.storeId, order.storeId),
+        ),
+      );
+  }
   const variant = order.variantId
     ? await db.query.productVariants.findFirst({
         where: eq(productVariants.id, order.variantId),
@@ -503,6 +535,116 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
   }
   void renewedExistingLicense;
 
+  // Issue separate license key if the Order Bump product also has licensing enabled
+  let issuedBumpLicense: typeof productLicenses.$inferSelect | null = null;
+  if (bumpProduct?.licenseEnabled) {
+    const bumpLicenseId = crypto.randomUUID();
+    const bumpPrefix =
+      (bumpProduct.licensePrefix || "PAY")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 8) || "PAY";
+    let bumpKey = generateLicenseKey(bumpPrefix, bumpProduct.licensePlan);
+    const bumpSeatLimit = bumpProduct.baseSeatLimit ?? null;
+
+    if (bumpProduct.licenseFormat === "ed25519_pro") {
+      const issuerPrivateKey = await getEnv("LICENSE_ISSUER_PRIVATE_KEY");
+      if (issuerPrivateKey) {
+        const proKeyId = generateLicenseKey("PROFLAN");
+        bumpKey = await signPlatformLicense(
+          {
+            key: proKeyId,
+            plan: "pro",
+            email: normalizedEmail,
+            features: [...PLATFORM_PRO_FEATURES],
+            maxStores: bumpSeatLimit,
+            issuedAt: now,
+            expiresAt: null,
+          },
+          issuerPrivateKey,
+        );
+        await recordIssuedProLicense({
+          licenseKey: proKeyId,
+          holderEmail: normalizedEmail,
+          holderName: order.customerName || "",
+          note: `Order Bump (${order.orderNumber})`,
+          source: "checkout",
+          orderId: order.id,
+          storeId: order.storeId,
+          token: bumpKey,
+          maxStores: bumpSeatLimit,
+          features: [...PLATFORM_PRO_FEATURES],
+          expiresAt: null,
+          issuedAt: now,
+        }).catch((err) =>
+          console.error("[Fulfillment] Failed to record bump Pro ledger:", err),
+        );
+      }
+    }
+
+    const bumpKeyHash = await sha256Hex(bumpKey);
+    await db.insert(productLicenses).values({
+      id: bumpLicenseId,
+      storeId: order.storeId,
+      productId: bumpProduct.id,
+      variantId: null,
+      orderId: order.id,
+      subscriptionId: null,
+      customerId: customer.id,
+      licenseKey: bumpKey,
+      licenseKeyHash: bumpKeyHash,
+      status: "active",
+      seatLimit: bumpSeatLimit,
+      expiresAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    issuedBumpLicense =
+      (await db.query.productLicenses.findFirst({
+        where: eq(productLicenses.id, bumpLicenseId),
+      })) ?? null;
+
+    await dispatchStoreWebhooks(order.storeId, "license.created", {
+      licenseId: bumpLicenseId,
+      licenseKey: bumpKey,
+      licenseKeyHash: bumpKeyHash,
+      licensePrefix: bumpPrefix,
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      productId: bumpProduct.id,
+      externalProductId: bumpProduct.externalProductId ?? null,
+      licensePlan: bumpProduct.licensePlan ?? null,
+      seatLimit: bumpSeatLimit,
+      expiresAt: null,
+      isOrderBump: true,
+      customerEmail: normalizedEmail,
+      customerName: customer.name,
+    });
+  }
+
+  const combinedDeliveryContent = [
+    product?.deliveryContent?.trim() || "",
+    bumpProduct?.deliveryContent?.trim()
+      ? `--- ${bumpProduct.name} ---\n${bumpProduct.deliveryContent.trim()}`
+      : "",
+    issuedBumpLicense
+      ? `Licencia adicional (${bumpProduct?.name ?? "Order Bump"}): ${issuedBumpLicense.licenseKey}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n") || null;
+
+  const displayProductName = [
+    variant
+      ? `${product?.name || "Producto"} — ${variant.name}`
+      : product?.name || "Producto",
+    bumpProduct ? `+ ${bumpProduct.name}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   const updatedOrder = await db.query.orders.findFirst({
     where: eq(orders.id, order.id),
   });
@@ -548,6 +690,14 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       subscriptionId,
       licenseKey: issuedLicense?.licenseKey ?? null,
       licenseKeyHash: issuedLicense?.licenseKeyHash ?? null,
+      orderBump: orderBump
+        ? {
+            productId: orderBump.productId,
+            name: orderBump.name,
+            priceCents: orderBump.priceCents,
+            licenseKey: issuedBumpLicense?.licenseKey ?? null,
+          }
+        : null,
       renewed: renewedExistingLicense,
     }),
     sendOrderReceiptEmail({
@@ -557,13 +707,11 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       supportEmail: store?.supportEmail,
       orderId: order.id,
       orderNumber: order.orderNumber,
-      productName: variant
-        ? `${product?.name || "Producto"} — ${variant.name}`
-        : product?.name || "Producto",
+      productName: displayProductName,
       totalCents: order.totalCents,
       currency: order.currency,
-      licenseKey: issuedLicense?.licenseKey ?? null,
-      deliveryContent: product?.deliveryContent ?? null,
+      licenseKey: issuedLicense?.licenseKey ?? issuedBumpLicense?.licenseKey ?? null,
+      deliveryContent: combinedDeliveryContent,
       isRenewal: renewedExistingLicense,
       expiresAtFormatted: renewedExpiryFormatted,
       whiteLabel: Boolean(canWhiteLabel && store?.whiteLabelEnabled),
@@ -580,10 +728,16 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
       lines: [
         {
           label: "Producto",
-          value: variant
-            ? `${product?.name || "Producto"} (${variant.name})`
-            : product?.name || "Producto",
+          value: displayProductName,
         },
+        ...(orderBump
+          ? [
+              {
+                label: "⚡ Order Bump",
+                value: `${orderBump.name} (+${formatMoney(orderBump.priceCents, order.currency)})`,
+              },
+            ]
+          : []),
         { label: "Total", value: formatMoney(order.totalCents, order.currency) },
         { label: "Pasarela", value: order.gatewayProvider },
         { label: "Cliente", value: normalizedEmail },

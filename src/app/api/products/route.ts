@@ -60,6 +60,10 @@ const createProductSchema = z.object({
   redirectUrl: z.string().url().optional().or(z.literal("")),
   githubRepo: z.string().max(120).nullable().optional().or(z.literal("")),
   autoRedirect: z.boolean().default(true),
+  orderBumpProductId: z.string().max(80).nullable().optional().or(z.literal("")),
+  orderBumpPriceCents: z.number().int().min(0).nullable().optional(),
+  orderBumpHeadline: z.string().max(120).nullable().optional().or(z.literal("")),
+  orderBumpDescription: z.string().max(300).nullable().optional().or(z.literal("")),
   variants: z.array(variantSchema).default([]),
 });
 
@@ -137,6 +141,29 @@ export async function POST(request: Request) {
       );
     }
 
+    const requestedBumpId = body.orderBumpProductId?.trim() || null;
+    if (requestedBumpId) {
+      const bumpTarget = await db.query.products.findFirst({
+        where: and(
+          eq(products.id, requestedBumpId),
+          eq(products.storeId, store.id),
+          ne(products.status, "archived"),
+        ),
+      });
+      if (!bumpTarget) {
+        return NextResponse.json(
+          { error: "El producto seleccionado para Order Bump no existe en esta tienda." },
+          { status: 400 },
+        );
+      }
+      if (bumpTarget.pricingModel !== "one_time") {
+        return NextResponse.json(
+          { error: "El Order Bump debe ser un producto de pago único (one-time)." },
+          { status: 400 },
+        );
+      }
+    }
+
     await db.insert(products).values({
       id: productId,
       storeId: store.id,
@@ -170,6 +197,17 @@ export async function POST(request: Request) {
       redirectUrl: body.redirectUrl || null,
       githubRepo: normalizeGitHubRepo(body.githubRepo),
       autoRedirect: body.autoRedirect,
+      orderBumpProductId: requestedBumpId,
+      orderBumpPriceCents:
+        requestedBumpId && body.orderBumpPriceCents !== undefined
+          ? body.orderBumpPriceCents
+          : null,
+      orderBumpHeadline: requestedBumpId
+        ? body.orderBumpHeadline?.trim() || null
+        : null,
+      orderBumpDescription: requestedBumpId
+        ? body.orderBumpDescription?.trim() || null
+        : null,
       createdAt: now,
       updatedAt: now,
     });

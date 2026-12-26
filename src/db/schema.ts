@@ -161,6 +161,10 @@ export const products = sqliteTable(
     autoRedirect: integer("auto_redirect", { mode: "boolean" })
       .notNull()
       .default(true),
+    orderBumpProductId: text("order_bump_product_id"),
+    orderBumpPriceCents: integer("order_bump_price_cents"),
+    orderBumpHeadline: text("order_bump_headline"),
+    orderBumpDescription: text("order_bump_description"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },

@@ -24,6 +24,7 @@ export function SetupChecklistPanel(props: {
   steps: SetupChecklistStep[];
   diagnostics: SetupRuntimeDiagnostic[];
   onNavigateTab: (tab: string) => void;
+  onLaunchWizard?: () => void;
 }) {
   const requiredSteps = props.steps.filter((s) => s.required);
   const completedRequired = requiredSteps.filter((s) => s.done).length;
@@ -74,6 +75,15 @@ export function SetupChecklistPanel(props: {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            {props.onLaunchWizard && (
+              <button
+                type="button"
+                onClick={props.onLaunchWizard}
+                className="btn-primary rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:brightness-105"
+              >
+                ⚡ Asistente de 2 min
+              </button>
+            )}
             <span
               className={`rounded-full px-3.5 py-1.5 text-sm font-extrabold tabular-nums ${
                 pct === 100

@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { orders, productFiles, stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
+import { parseOrderBumpSnapshot } from "@/lib/order-bump";
 import { sanitizeDownloadFilename } from "@/lib/security";
 import { getStorage } from "@/lib/storage";
 
@@ -36,7 +37,7 @@ export async function GET(
     if (store) authorized = true;
   }
 
-  // 2. Check paid order entitlement
+  // 2. Check paid order entitlement (main product, matching variant, or attached Order Bump / cart item)
   if (!authorized) {
     const url = new URL(request.url);
     const orderId = url.searchParams.get("orderId");
@@ -44,15 +45,26 @@ export async function GET(
       const order = await db.query.orders.findFirst({
         where: and(
           eq(orders.id, orderId),
-          eq(orders.productId, fileRecord.productId),
+          eq(orders.storeId, fileRecord.storeId),
           eq(orders.status, "paid"),
         ),
       });
-      if (
-        order &&
-        (!fileRecord.variantId || order.variantId === fileRecord.variantId)
-      ) {
-        authorized = true;
+      if (order) {
+        if (
+          order.productId === fileRecord.productId &&
+          (!fileRecord.variantId || order.variantId === fileRecord.variantId)
+        ) {
+          authorized = true;
+        } else {
+          const bump = parseOrderBumpSnapshot(order.customDataJson);
+          if (
+            bump &&
+            bump.productId === fileRecord.productId &&
+            !fileRecord.variantId
+          ) {
+            authorized = true;
+          }
+        }
       }
     }
   }

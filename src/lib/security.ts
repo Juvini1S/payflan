@@ -218,6 +218,7 @@ export function sanitizeDownloadFilename(filename: string): string {
 
 const RESERVED_CUSTOM_DATA_KEYS = new Set([
   "cart_items",
+  "order_bump",
   "gateway_fee_cents",
   "github_username",
   "github_repo",

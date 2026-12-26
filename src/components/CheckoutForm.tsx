@@ -9,6 +9,7 @@ import {
   type CurrencyRatesMap,
 } from "@/lib/currency";
 import { calculateGatewayFeeCents, formatMoney } from "@/lib/pricing";
+import { computeOrderBumpPrices } from "@/lib/order-bump";
 import { localizeBilingualText, type AppLocale } from "@/lib/i18n";
 import {
   GatewayBrandIcon,
@@ -91,12 +92,25 @@ export function CheckoutForm(props: {
     expiresAt: string | null;
     seatLimit: number | null;
   };
+  orderBump?: {
+    productId: string;
+    name: string;
+    description: string;
+    headline: string;
+    coverUrl: string | null;
+    deliveryType: string;
+    shippingCents: number;
+    basePriceCents: number;
+    currency: string;
+    overridePriceCents: number | null;
+  };
 }) {
   const isEs = props.locale === "es";
   const router = useRouter();
   const [email, setEmail] = useState(props.prefillEmail);
   const [name, setName] = useState("");
   const [marketingOptIn, setMarketingOptIn] = useState(false);
+  const [includeOrderBump, setIncludeOrderBump] = useState(false);
   const [variantId, setVariantId] = useState(props.preselectedVariantId);
   const availableCurrencies = getAvailableCheckoutCurrencies(
     props.product.currency,
@@ -184,16 +198,48 @@ export function CheckoutForm(props: {
   const [proofSubmitted, setProofSubmitted] = useState(false);
   const lastAutoAttemptRef = useRef<string>("");
 
+  const selectedVariant = props.variants.find((v) => v.id === variantId);
+  const sourceCurrency = (
+    selectedVariant?.currency ?? props.product.currency
+  ).toUpperCase();
+  const activeCurrency = preview?.currency ?? selectedCurrency;
+  const activeBillingInterval = selectedVariant
+    ? (selectedVariant.billingInterval ?? null)
+    : props.product.billingInterval;
+  const isRecurringSelection =
+    props.product.pricingModel === "subscription" &&
+    activeBillingInterval !== null;
+  const effectiveOrderBump =
+    props.orderBump && !isRecurringSelection ? props.orderBump : null;
+  const bumpSelected = Boolean(effectiveOrderBump && includeOrderBump);
+  const bumpPrices = effectiveOrderBump
+    ? computeOrderBumpPrices({
+        bumpBasePriceCents: effectiveOrderBump.basePriceCents,
+        bumpCurrency: effectiveOrderBump.currency,
+        overridePriceCents: effectiveOrderBump.overridePriceCents,
+        mainProductCurrency: props.product.currency,
+        checkoutCurrency: selectedCurrency,
+        storeBaseCurrency: props.storeBaseCurrency,
+        currencyRates: props.currencyRates,
+      })
+    : null;
+  const activeOrderBumpCents =
+    bumpSelected && bumpPrices ? bumpPrices.priceCents : 0;
+  const isBumpPhysical = Boolean(
+    bumpSelected && effectiveOrderBump?.deliveryType === "physical",
+  );
+  const requiresShipping = isPhysical || isBumpPhysical;
+
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const isShippingValid =
-    !isPhysical ||
+    !requiresShipping ||
     (shipFullName.trim().length >= 2 &&
       shipPhone.trim().length >= 6 &&
       shipAddress.trim().length >= 4 &&
       shipCity.trim().length >= 2);
-  const checkoutFingerprint = `${variantId}|${extraSeats}|${quantity}|${appliedCoupon ?? ""}|${selectedCurrency}|${props.product.pricingModel === "pwyw" ? customAmount : ""}`;
+  const checkoutFingerprint = `${variantId}|${extraSeats}|${quantity}|${appliedCoupon ?? ""}|${selectedCurrency}|${props.product.pricingModel === "pwyw" ? customAmount : ""}|${bumpSelected ? "b1" : "b0"}`;
 
-  // Invalidate active embedded session if the buyer changes price/seats/coupon/currency
+  // Invalidate active embedded session if the buyer changes price/seats/coupon/currency/bump
   useEffect(() => {
     if (embeddedWhop && embeddedWhop.fingerprint !== checkoutFingerprint) {
       setEmbeddedWhop(null);
@@ -210,14 +256,6 @@ export function CheckoutForm(props: {
     }
   }, [checkoutFingerprint, embeddedWhop, embeddedRecurrente, manualOrder]);
 
-  const selectedVariant = props.variants.find((v) => v.id === variantId);
-  const sourceCurrency = (
-    selectedVariant?.currency ?? props.product.currency
-  ).toUpperCase();
-  const activeCurrency = preview?.currency ?? selectedCurrency;
-  const activeBillingInterval = selectedVariant
-    ? (selectedVariant.billingInterval ?? null)
-    : props.product.billingInterval;
   const rawUnitCents =
     props.product.pricingModel === "pwyw"
       ? Math.round(Number(customAmount || 0) * 100)
@@ -246,7 +284,7 @@ export function CheckoutForm(props: {
   const extraSeatsTotalCents = props.product.allowExtraSeats
     ? extraSeats * activeExtraSeatUnitCents
     : 0;
-  const activeShippingCents =
+  const mainShippingCents =
     isPhysical && (props.product.shippingCents ?? 0) > 0
       ? convertAmountCents(
           props.product.shippingCents ?? 0,
@@ -256,12 +294,25 @@ export function CheckoutForm(props: {
           props.currencyRates,
         )
       : 0;
+  const bumpShippingCents =
+    isBumpPhysical && (effectiveOrderBump?.shippingCents ?? 0) > 0
+      ? convertAmountCents(
+          effectiveOrderBump!.shippingCents,
+          effectiveOrderBump!.currency,
+          selectedCurrency,
+          props.storeBaseCurrency,
+          props.currencyRates,
+        )
+      : 0;
+  const activeShippingCents = Math.max(mainShippingCents, bumpShippingCents);
   const fallbackSubtotal =
     activeUnitCents * (isPhysical ? quantity : 1) + extraSeatsTotalCents;
   const subtotalCents = preview ? preview.subtotalCents : fallbackSubtotal;
   const discountCents = preview ? preview.discountCents : 0;
   const totalCents =
-    (preview ? preview.totalCents : fallbackSubtotal) + activeShippingCents;
+    (preview ? preview.totalCents : fallbackSubtotal) +
+    activeOrderBumpCents +
+    activeShippingCents;
   const baseSeats = props.product.baseSeatLimit;
   const maxExtraCap =
     props.product.maxExtraSeats !== null && props.product.maxExtraSeats >= 0
@@ -311,6 +362,7 @@ export function CheckoutForm(props: {
           couponCode: code,
           extraSeats: nextSeats ?? extraSeats,
           currency: nextCurrency ?? selectedCurrency,
+          includeOrderBump: bumpSelected,
           customAmountCents:
             props.product.pricingModel === "pwyw"
               ? Math.round(Number(customAmount || 0) * 100)
@@ -344,7 +396,7 @@ export function CheckoutForm(props: {
       setError("Ingresa un correo electrónico válido para recibir tu compra.");
       return false;
     }
-    if (isPhysical && !isShippingValid) {
+    if (requiresShipping && !isShippingValid) {
       setError("Completa tus datos de envío (nombre, teléfono/WhatsApp, dirección y ciudad).");
       return false;
     }
@@ -369,7 +421,8 @@ export function CheckoutForm(props: {
         couponCode: appliedCoupon || undefined,
         extraSeats,
         quantity: isPhysical ? quantity : 1,
-        shippingAddress: isPhysical
+        includeOrderBump: bumpSelected,
+        shippingAddress: requiresShipping
           ? {
               fullName: shipFullName.trim(),
               phone: shipPhone.trim(),
@@ -823,7 +876,7 @@ export function CheckoutForm(props: {
               </div>
             )}
 
-            {isPhysical && (
+            {requiresShipping && (
               <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
@@ -975,6 +1028,76 @@ export function CheckoutForm(props: {
                 </div>
               )}
             </div>
+
+            {/* 1-Click Order Bump Offer */}
+            {effectiveOrderBump && bumpPrices && (
+              <label
+                className={`block cursor-pointer rounded-2xl border-2 border-dashed p-3.5 transition ${
+                  bumpSelected
+                    ? "border-emerald-500 bg-emerald-50/60 dark:border-emerald-400/80 dark:bg-emerald-950/30"
+                    : "border-amber-400/90 bg-amber-50/50 hover:border-amber-500 dark:border-amber-500/60 dark:bg-amber-950/20"
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={includeOrderBump}
+                    onChange={(e) => setIncludeOrderBump(e.target.checked)}
+                    className="mt-1 h-4 w-4 shrink-0 rounded border-amber-400 accent-emerald-600"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                        ⚡ {isEs ? "Oferta especial · 1 clic" : "One-time offer · 1 click"}
+                      </span>
+                      {bumpPrices.savingsPercent > 0 && (
+                        <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                          -{bumpPrices.savingsPercent}% OFF
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-2 flex items-start gap-2.5">
+                      {effectiveOrderBump.coverUrl && (
+                        <img
+                          src={effectiveOrderBump.coverUrl}
+                          alt={effectiveOrderBump.name}
+                          className="h-11 w-11 shrink-0 rounded-lg border border-slate-200/80 object-cover"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold leading-snug text-slate-900 dark:text-zinc-100">
+                          {effectiveOrderBump.headline ||
+                            (isEs
+                              ? `Sí, agregar "${effectiveOrderBump.name}"`
+                              : `Yes, add "${effectiveOrderBump.name}"`)}
+                        </p>
+                        {effectiveOrderBump.description && (
+                          <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-slate-600 dark:text-zinc-400">
+                            {localizeBilingualText(
+                              effectiveOrderBump.description,
+                              props.locale ?? "en",
+                            )}
+                          </p>
+                        )}
+                        <div className="mt-1.5 flex items-baseline gap-2 tabular-nums">
+                          <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
+                            +{formatMoney(bumpPrices.priceCents, activeCurrency)}
+                          </span>
+                          {bumpPrices.originalPriceCents > bumpPrices.priceCents && (
+                            <span className="text-[11px] text-slate-400 line-through">
+                              {formatMoney(
+                                bumpPrices.originalPriceCents,
+                                activeCurrency,
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </label>
+            )}
           </div>
 
           {/* SECTION 2 — Order Summary */}
@@ -1095,6 +1218,28 @@ export function CheckoutForm(props: {
                 <span>{isEs ? "Descuento" : "Discount"} ({appliedCoupon})</span>
                 <span className="tabular-nums">
                   -{formatMoney(discountCents, activeCurrency)}
+                </span>
+              </div>
+            )}
+
+            {bumpSelected && effectiveOrderBump && (
+              <div className="flex items-center justify-between gap-2 text-emerald-800 dark:text-emerald-300">
+                <span className="truncate">
+                  ⚡ {effectiveOrderBump.name}
+                </span>
+                <span className="shrink-0 font-medium tabular-nums">
+                  +{formatMoney(activeOrderBumpCents, activeCurrency)}
+                </span>
+              </div>
+            )}
+
+            {!isPhysical && isBumpPhysical && (
+              <div className="flex items-center justify-between text-slate-600">
+                <span>{isEs ? "Envío" : "Shipping"}</span>
+                <span className="font-medium tabular-nums text-slate-900">
+                  {activeShippingCents > 0
+                    ? formatMoney(activeShippingCents, activeCurrency)
+                    : isEs ? "Gratis" : "Free"}
                 </span>
               </div>
             )}

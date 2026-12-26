@@ -36,6 +36,7 @@ import {
   type SetupChecklistStep,
   type SetupRuntimeDiagnostic,
 } from "./SetupChecklistPanel";
+import { SetupWizard } from "./SetupWizard";
 
 interface StoreItem {
   id: string;
@@ -107,6 +108,10 @@ interface ProductItem {
   maxExtraSeats: number | null;
   extraSeatPriceCents: number;
   extraSeatLabel: string;
+  orderBumpProductId?: string | null;
+  orderBumpPriceCents?: number | null;
+  orderBumpHeadline?: string | null;
+  orderBumpDescription?: string | null;
   variants: VariantItem[];
   files: FileItem[];
 }
@@ -369,6 +374,8 @@ export function DashboardWorkspace(props: {
   const [selectedDrawerOrderId, setSelectedDrawerOrderId] = useState<string | null>(
     null,
   );
+  const [setupWizardOpen, setSetupWizardOpen] = useState(false);
+  const [wizardBannerDismissed, setWizardBannerDismissed] = useState(false);
   const [editLicensePrefix, setEditLicensePrefix] = useState("PAY");
   const [editLicenseFormat, setEditLicenseFormat] = useState<"key" | "ed25519_pro">("key");
   const [editExternalId, setEditExternalId] = useState("");
@@ -378,6 +385,10 @@ export function DashboardWorkspace(props: {
   const [editMaxExtraSeats, setEditMaxExtraSeats] = useState("");
   const [editExtraSeatPrice, setEditExtraSeatPrice] = useState("0.00");
   const [editExtraSeatLabel, setEditExtraSeatLabel] = useState("Cuentas extra");
+  const [editBumpProductId, setEditBumpProductId] = useState("");
+  const [editBumpPrice, setEditBumpPrice] = useState("");
+  const [editBumpHeadline, setEditBumpHeadline] = useState("");
+  const [editBumpDescription, setEditBumpDescription] = useState("");
   const [variantName, setVariantName] = useState("");
   const [variantPrice, setVariantPrice] = useState("149.00");
   const [variantInterval, setVariantInterval] = useState<
@@ -691,6 +702,14 @@ export function DashboardWorkspace(props: {
     );
     setEditExtraSeatPrice(((p.extraSeatPriceCents || 0) / 100).toFixed(2));
     setEditExtraSeatLabel(p.extraSeatLabel || "Cuentas extra");
+    setEditBumpProductId(p.orderBumpProductId ?? "");
+    setEditBumpPrice(
+      p.orderBumpPriceCents !== null && p.orderBumpPriceCents !== undefined
+        ? (p.orderBumpPriceCents / 100).toFixed(2)
+        : "",
+    );
+    setEditBumpHeadline(p.orderBumpHeadline ?? "");
+    setEditBumpDescription(p.orderBumpDescription ?? "");
   }
 
   function applyWebhookPreset(preset: WebhookProductPreset) {
@@ -993,6 +1012,17 @@ export function DashboardWorkspace(props: {
           ? Math.round(Number(editExtraSeatPrice || 0) * 100)
           : 0,
         extraSeatLabel: editExtraSeatLabel.trim() || "Cuentas extra",
+        orderBumpProductId: editBumpProductId.trim() || null,
+        orderBumpPriceCents:
+          editBumpProductId.trim() && editBumpPrice.trim() !== ""
+            ? Math.max(0, Math.round(Number(editBumpPrice) * 100))
+            : null,
+        orderBumpHeadline: editBumpProductId.trim()
+          ? editBumpHeadline.trim() || null
+          : null,
+        orderBumpDescription: editBumpProductId.trim()
+          ? editBumpDescription.trim() || null
+          : null,
       }),
     });
     const data = (await res.json()) as { error?: string };
@@ -2691,6 +2721,55 @@ export function DashboardWorkspace(props: {
             </div>
           )}
 
+          {!props.demoMode &&
+            activeStore &&
+            !wizardBannerDismissed &&
+            (props.initialProducts.length === 0 ||
+              !props.configuredGateways.some((g) => g.enabled)) && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50/90 via-teal-50/70 to-amber-50/60 px-5 py-4 shadow-2xs">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                    ⚡ {isEs ? "Puesta en marcha rápida" : "Quick start"}
+                  </p>
+                  <p className="mt-0.5 text-sm font-bold text-slate-900">
+                    {isEs
+                      ? "Configura tu tienda, pasarela y primer producto en 2 minutos"
+                      : "Set up your store, payment gateway & first product in 2 minutes"}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {props.configuredGateways.some((g) => g.enabled)
+                      ? isEs
+                        ? "Pasarela lista · Solo falta publicar tu primer producto."
+                        : "Gateway connected · Just publish your first product."
+                      : props.initialProducts.length > 0
+                        ? isEs
+                          ? "Producto listo · Conecta una pasarela para empezar a cobrar."
+                          : "Product published · Connect a gateway to accept payments."
+                        : isEs
+                          ? "Te guiamos paso a paso sin tocar código."
+                          : "Step-by-step guided setup with zero guesswork."}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSetupWizardOpen(true)}
+                    className="btn-primary rounded-xl px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:brightness-105"
+                  >
+                    {isEs ? "Iniciar asistente →" : "Launch setup wizard →"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWizardBannerDismissed(true)}
+                    aria-label={isEs ? "Ocultar" : "Dismiss"}
+                    className="rounded-lg p-1.5 text-xs text-slate-400 hover:bg-white/70 hover:text-slate-700"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            )}
+
           {/* TAB 1: ORDERS & ANALYTICS */}
           {tab === "orders" && (
             <div className="space-y-6">
@@ -3536,7 +3615,14 @@ export function DashboardWorkspace(props: {
                       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4"
                     >
                       <div>
-                        <p className="font-semibold">{p.name}</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-semibold">{p.name}</p>
+                          {p.orderBumpProductId && (
+                            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-200/80">
+                              ⚡ Order Bump
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-slate-500">
                           {formatMoney(p.basePriceCents, p.currency)} ·{" "}
                           {p.pricingModel} · {p.files.length} archivo(s) ·{" "}
@@ -3792,6 +3878,85 @@ export function DashboardWorkspace(props: {
                         </div>
                       </>
                     )}
+
+                    {/* Order Bump / 1-Click Checkout Upsell */}
+                    <div className="space-y-2.5 rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-amber-900">
+                          ⚡ Order Bump (Upsell en 1 clic)
+                        </p>
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                          Aumenta ticket promedio
+                        </span>
+                      </div>
+                      <p className="text-[11px] leading-4 text-slate-600">
+                        {managingProduct.pricingModel === "subscription"
+                          ? "En productos de suscripción el Order Bump solo se muestra si el cliente elige una variante de pago único (vitalicia)."
+                          : "Ofrece otro producto de tu tienda con 1 casilla en el checkout (opcionalmente con precio especial)."}
+                      </p>
+                      <select
+                        value={editBumpProductId}
+                        onChange={(e) => setEditBumpProductId(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-800"
+                      >
+                        <option value="">— Sin Order Bump —</option>
+                        {props.initialProducts
+                          .filter(
+                            (cand) =>
+                              cand.id !== managingProduct.id &&
+                              cand.pricingModel === "one_time",
+                          )
+                          .map((cand) => (
+                            <option key={cand.id} value={cand.id}>
+                              {cand.name} ({formatMoney(cand.basePriceCents, cand.currency)})
+                            </option>
+                          ))}
+                      </select>
+                      {editBumpProductId && (
+                        <div className="space-y-2 pt-1">
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600">
+                                Precio especial ({managingProduct.currency})
+                              </label>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                value={editBumpPrice}
+                                onChange={(e) => setEditBumpPrice(e.target.value)}
+                                placeholder="Vacío = precio normal"
+                                className="mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600">
+                                Título de la oferta (opcional)
+                              </label>
+                              <input
+                                value={editBumpHeadline}
+                                onChange={(e) =>
+                                  setEditBumpHeadline(e.target.value)
+                                }
+                                maxLength={120}
+                                placeholder="Ej. ¡Agrega la guía con 40% OFF!"
+                                className="mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                              />
+                            </div>
+                          </div>
+                          <input
+                            value={editBumpDescription}
+                            onChange={(e) =>
+                              setEditBumpDescription(e.target.value)
+                            }
+                            maxLength={300}
+                            placeholder="Descripción breve del add-on (opcional — si la dejas vacía usa la del producto)"
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                        </div>
+                      )}
+                    </div>
+
                     <button
                       type="submit"
                       className="rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-4 py-2 text-xs font-semibold text-white"
@@ -5540,6 +5705,7 @@ export function DashboardWorkspace(props: {
             steps={setupSteps}
             diagnostics={props.setupDiagnostics ?? []}
             onNavigateTab={(t) => selectTab(t as DashboardTab)}
+            onLaunchWizard={() => setSetupWizardOpen(true)}
           />
         )}
 
@@ -5814,6 +5980,28 @@ export function DashboardWorkspace(props: {
         }}
         onShippingUpdated={() => router.refresh()}
       />
+      {activeStore && (
+        <SetupWizard
+          open={setupWizardOpen}
+          onClose={() => setSetupWizardOpen(false)}
+          locale={props.locale ?? "en"}
+          demoMode={props.demoMode}
+          appUrl={props.appUrl}
+          store={{
+            id: activeStore.id,
+            name: activeStore.name,
+            slug: activeStore.slug,
+            storeType: activeStore.storeType,
+            defaultCurrency: activeStore.defaultCurrency,
+            primaryColor: activeStore.primaryColor,
+          }}
+          hasGateway={props.configuredGateways.some((g) => g.enabled)}
+          hasProduct={props.initialProducts.length > 0}
+          firstProductSlug={props.initialProducts[0]?.slug ?? null}
+          onCompleted={() => router.refresh()}
+          onOpenGatewaysTab={() => selectTab("gateways")}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { orders, products, stores } from "@/db/schema";
@@ -40,6 +40,10 @@ const updateProductSchema = z.object({
   extraSeatLabel: z.string().max(60).optional(),
   redirectUrl: z.string().url().nullable().optional().or(z.literal("")),
   githubRepo: z.string().max(120).nullable().optional().or(z.literal("")),
+  orderBumpProductId: z.string().max(80).nullable().optional().or(z.literal("")),
+  orderBumpPriceCents: z.number().int().min(0).nullable().optional(),
+  orderBumpHeadline: z.string().max(120).nullable().optional().or(z.literal("")),
+  orderBumpDescription: z.string().max(300).nullable().optional().or(z.literal("")),
 });
 
 async function getOwnedProduct(productId: string, userId: string) {
@@ -73,6 +77,39 @@ export async function PATCH(
 
     const body = updateProductSchema.parse(await request.json());
     const now = new Date().toISOString();
+
+    let resolvedBumpId: string | null | undefined;
+    if (body.orderBumpProductId !== undefined) {
+      const cleaned = body.orderBumpProductId?.trim() || null;
+      if (cleaned) {
+        if (cleaned === productId) {
+          return NextResponse.json(
+            { error: "Un producto no puede ser su propio Order Bump." },
+            { status: 400 },
+          );
+        }
+        const bumpTarget = await owned.db.query.products.findFirst({
+          where: and(
+            eq(products.id, cleaned),
+            eq(products.storeId, owned.store.id),
+            ne(products.status, "archived"),
+          ),
+        });
+        if (!bumpTarget) {
+          return NextResponse.json(
+            { error: "El producto seleccionado para Order Bump no existe en esta tienda." },
+            { status: 400 },
+          );
+        }
+        if (bumpTarget.pricingModel !== "one_time") {
+          return NextResponse.json(
+            { error: "El Order Bump debe ser un producto de pago único (one-time)." },
+            { status: 400 },
+          );
+        }
+      }
+      resolvedBumpId = cleaned;
+    }
 
     await owned.db
       .update(products)
@@ -146,6 +183,34 @@ export async function PATCH(
         ...(body.githubRepo !== undefined
           ? { githubRepo: normalizeGitHubRepo(body.githubRepo) }
           : {}),
+        ...(resolvedBumpId !== undefined
+          ? { orderBumpProductId: resolvedBumpId }
+          : {}),
+        ...(body.orderBumpPriceCents !== undefined
+          ? { orderBumpPriceCents: resolvedBumpId === null ? null : body.orderBumpPriceCents }
+          : resolvedBumpId === null
+            ? { orderBumpPriceCents: null }
+            : {}),
+        ...(body.orderBumpHeadline !== undefined
+          ? {
+              orderBumpHeadline:
+                resolvedBumpId === null
+                  ? null
+                  : body.orderBumpHeadline?.trim() || null,
+            }
+          : resolvedBumpId === null
+            ? { orderBumpHeadline: null }
+            : {}),
+        ...(body.orderBumpDescription !== undefined
+          ? {
+              orderBumpDescription:
+                resolvedBumpId === null
+                  ? null
+                  : body.orderBumpDescription?.trim() || null,
+            }
+          : resolvedBumpId === null
+            ? { orderBumpDescription: null }
+            : {}),
         updatedAt: now,
       })
       .where(eq(products.id, productId));

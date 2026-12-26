@@ -108,7 +108,7 @@ export default async function BuyProductPage(props: {
   if (!resolvedStore || !product) notFound();
   const store = resolvedStore;
 
-  const [variants, gateways, auth] = await Promise.all([
+  const [variants, gateways, auth, bumpCandidate] = await Promise.all([
     db.query.productVariants.findMany({
       where: and(
         eq(productVariants.productId, product.id),
@@ -122,7 +122,38 @@ export default async function BuyProductPage(props: {
       ),
     }),
     requireSession().catch(() => null),
+    product.orderBumpProductId && product.orderBumpProductId !== product.id
+      ? db.query.products.findFirst({
+          where: and(
+            eq(products.id, product.orderBumpProductId),
+            eq(products.storeId, store.id),
+            eq(products.status, "published"),
+          ),
+        })
+      : Promise.resolve(undefined),
   ]);
+
+  const activeOrderBump =
+    bumpCandidate &&
+    bumpCandidate.pricingModel === "one_time" &&
+    (bumpCandidate.deliveryType !== "physical" ||
+      bumpCandidate.stockQuantity === null ||
+      bumpCandidate.stockQuantity === undefined ||
+      bumpCandidate.stockQuantity > 0)
+      ? {
+          productId: bumpCandidate.id,
+          name: bumpCandidate.name,
+          description:
+            product.orderBumpDescription?.trim() || bumpCandidate.description,
+          headline: product.orderBumpHeadline?.trim() || "",
+          coverUrl: bumpCandidate.coverUrl,
+          deliveryType: bumpCandidate.deliveryType,
+          shippingCents: bumpCandidate.shippingCents,
+          basePriceCents: bumpCandidate.basePriceCents,
+          currency: bumpCandidate.currency,
+          overridePriceCents: product.orderBumpPriceCents,
+        }
+      : undefined;
 
   const canUseSandbox =
     isDemoMode() || Boolean(auth && auth.user.id === store.ownerId);
@@ -327,6 +358,7 @@ export default async function BuyProductPage(props: {
           initialCurrency={search.currency?.trim().toUpperCase()}
           initialExtraSeats={initialExtraSeats}
           renewLicense={activeRenewLicense}
+          orderBump={activeOrderBump}
         />
         <ConversionPixels
           metaPixelId={store.metaPixelId}

@@ -9,6 +9,7 @@ import {
   parseCurrencyRates,
 } from "@/lib/currency";
 import { calculateCheckoutPrice } from "@/lib/pricing";
+import { computeOrderBumpPrices } from "@/lib/order-bump";
 
 const previewSchema = z.object({
   storeId: z.string().min(1),
@@ -18,6 +19,7 @@ const previewSchema = z.object({
   customAmountCents: z.number().int().min(0).optional(),
   extraSeats: z.number().int().min(0).max(1000).default(0),
   currency: z.string().length(3).optional(),
+  includeOrderBump: z.boolean().default(false),
 });
 
 export async function POST(request: Request) {
@@ -157,8 +159,37 @@ export async function POST(request: Request) {
       );
     }
 
+    let orderBumpCents = 0;
+    if (
+      body.includeOrderBump &&
+      effectivePricingModel !== "subscription" &&
+      product.orderBumpProductId &&
+      product.orderBumpProductId !== product.id
+    ) {
+      const bumpProduct = await db.query.products.findFirst({
+        where: and(
+          eq(products.id, product.orderBumpProductId),
+          eq(products.storeId, body.storeId),
+          eq(products.status, "published"),
+        ),
+      });
+      if (bumpProduct && bumpProduct.pricingModel === "one_time") {
+        const computed = computeOrderBumpPrices({
+          bumpBasePriceCents: bumpProduct.basePriceCents,
+          bumpCurrency: bumpProduct.currency,
+          overridePriceCents: product.orderBumpPriceCents,
+          mainProductCurrency: product.currency,
+          checkoutCurrency,
+          storeBaseCurrency,
+          currencyRates: storeRates,
+        });
+        orderBumpCents = computed.priceCents;
+      }
+    }
+
     return NextResponse.json({
       pricing,
+      orderBumpCents,
       couponCode: pricing.couponApplied ? cleanCode : null,
     });
   } catch (error) {

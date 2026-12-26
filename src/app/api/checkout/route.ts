@@ -28,6 +28,7 @@ import {
   parseGatewayFeeConfig,
   validateReturnUrl,
 } from "@/lib/pricing";
+import { computeOrderBumpPrices } from "@/lib/order-bump";
 import {
   generateSecureOrderNumber,
   sanitizeCheckoutCustomData,
@@ -54,6 +55,7 @@ const checkoutSchema = z.object({
     })
     .optional(),
   currency: z.string().length(3).optional(),
+  includeOrderBump: z.boolean().default(false),
   returnUrl: z.string().optional(),
   customData: z.record(z.string().max(40), z.string().max(200)).optional(),
 });
@@ -259,7 +261,75 @@ export async function POST(request: Request) {
       }
     }
 
-    const convertedShippingCents =
+    // Resolve optional server-side Order Bump (only on non-subscription checkouts)
+    let bumpProduct: typeof products.$inferSelect | null = null;
+    let bumpPriceCents = 0;
+    let bumpOriginalPriceCents = 0;
+    if (
+      body.includeOrderBump &&
+      effectivePricingModel !== "subscription" &&
+      product.orderBumpProductId &&
+      product.orderBumpProductId !== product.id
+    ) {
+      const candidateBump = await db.query.products.findFirst({
+        where: and(
+          eq(products.id, product.orderBumpProductId),
+          eq(products.storeId, store.id),
+          eq(products.status, "published"),
+        ),
+      });
+      if (!candidateBump || candidateBump.pricingModel !== "one_time") {
+        return NextResponse.json(
+          { error: "La oferta adicional seleccionada ya no está disponible." },
+          { status: 400 },
+        );
+      }
+      if (
+        candidateBump.deliveryType === "physical" &&
+        candidateBump.stockQuantity !== null &&
+        candidateBump.stockQuantity !== undefined &&
+        candidateBump.stockQuantity < 1
+      ) {
+        return NextResponse.json(
+          { error: `La oferta adicional "${candidateBump.name}" está agotada.` },
+          { status: 400 },
+        );
+      }
+      const computedBump = computeOrderBumpPrices({
+        bumpBasePriceCents: candidateBump.basePriceCents,
+        bumpCurrency: candidateBump.currency,
+        overridePriceCents: product.orderBumpPriceCents,
+        mainProductCurrency: product.currency,
+        checkoutCurrency,
+        storeBaseCurrency: store.defaultCurrency,
+        currencyRates: storeRates,
+      });
+      bumpProduct = candidateBump;
+      bumpPriceCents = computedBump.priceCents;
+      bumpOriginalPriceCents = computedBump.originalPriceCents;
+    }
+
+    const isBumpPhysical = bumpProduct?.deliveryType === "physical";
+    const requiresShipping = isPhysical || isBumpPhysical;
+
+    if (requiresShipping && !body.shippingAddress) {
+      return NextResponse.json(
+        { error: "Ingresa tu dirección de envío y teléfono para continuar." },
+        { status: 400 },
+      );
+    }
+
+    if (bumpProduct) {
+      safeCustomData.order_bump = JSON.stringify({
+        productId: bumpProduct.id,
+        name: bumpProduct.name,
+        priceCents: bumpPriceCents,
+        originalPriceCents: bumpOriginalPriceCents,
+        deliveryType: bumpProduct.deliveryType,
+      });
+    }
+
+    const mainShippingCents =
       isPhysical && (product.shippingCents ?? 0) > 0
         ? convertAmountCents(
             product.shippingCents ?? 0,
@@ -269,7 +339,19 @@ export async function POST(request: Request) {
             storeRates,
           )
         : 0;
-    const preFeeTotalCents = pricing.totalCents + convertedShippingCents;
+    const bumpShippingCents =
+      isBumpPhysical && (bumpProduct?.shippingCents ?? 0) > 0
+        ? convertAmountCents(
+            bumpProduct!.shippingCents ?? 0,
+            bumpProduct!.currency,
+            checkoutCurrency,
+            store.defaultCurrency,
+            storeRates,
+          )
+        : 0;
+    const convertedShippingCents = Math.max(mainShippingCents, bumpShippingCents);
+    const preFeeTotalCents =
+      pricing.totalCents + bumpPriceCents + convertedShippingCents;
 
     // Handle 100% discounted or free products instantly
     if (preFeeTotalCents === 0) {
@@ -342,6 +424,54 @@ export async function POST(request: Request) {
         stockClaimedAtomically = true;
       }
 
+      if (
+        isBumpPhysical &&
+        bumpProduct &&
+        bumpProduct.stockQuantity !== null &&
+        bumpProduct.stockQuantity !== undefined
+      ) {
+        const claimedBumpStock = await db
+          .update(products)
+          .set({
+            stockQuantity: sql`${products.stockQuantity} - 1`,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(products.id, bumpProduct.id),
+              eq(products.storeId, store.id),
+              gte(products.stockQuantity, 1),
+            ),
+          )
+          .returning({ id: products.id });
+
+        if (claimedBumpStock.length === 0) {
+          if (stockClaimedAtomically) {
+            await db
+              .update(products)
+              .set({
+                stockQuantity: sql`${products.stockQuantity} + ${quantity}`,
+                updatedAt: now,
+              })
+              .where(eq(products.id, product.id));
+          }
+          if (couponClaimedAtomically && coupon) {
+            await db
+              .update(coupons)
+              .set({
+                usedCount: sql`MAX(0, ${coupons.usedCount} - 1)`,
+                updatedAt: now,
+              })
+              .where(eq(coupons.id, coupon.id));
+          }
+          return NextResponse.json(
+            { error: `La oferta adicional "${bumpProduct.name}" está agotada.` },
+            { status: 409 },
+          );
+        }
+        stockClaimedAtomically = true;
+      }
+
       await db.insert(orders).values({
         id: orderId,
         storeId: store.id,
@@ -355,7 +485,7 @@ export async function POST(request: Request) {
         gatewayProvider: "free",
         gatewayMode: "live",
         status: "pending",
-        subtotalCents: pricing.subtotalCents,
+        subtotalCents: pricing.subtotalCents + bumpPriceCents,
         discountCents: pricing.discountCents,
         taxCents: 0,
         totalCents: 0,
@@ -367,7 +497,7 @@ export async function POST(request: Request) {
         shippingAddressJson: body.shippingAddress
           ? JSON.stringify(body.shippingAddress)
           : null,
-        shippingStatus: isPhysical ? "pending" : null,
+        shippingStatus: requiresShipping ? "pending" : null,
         customDataJson: JSON.stringify(safeCustomData),
         returnUrl: validatedReturnUrl ?? product.redirectUrl ?? null,
         createdAt: now,
@@ -436,7 +566,7 @@ export async function POST(request: Request) {
       gatewayProvider: adapter.metadata.id,
       gatewayMode: context.mode,
       status: "pending",
-      subtotalCents: pricing.subtotalCents,
+      subtotalCents: pricing.subtotalCents + bumpPriceCents,
       discountCents: pricing.discountCents,
       taxCents: 0,
       totalCents: finalTotalCents,
@@ -448,7 +578,7 @@ export async function POST(request: Request) {
       shippingAddressJson: body.shippingAddress
         ? JSON.stringify(body.shippingAddress)
         : null,
-      shippingStatus: isPhysical ? "pending" : null,
+      shippingStatus: requiresShipping ? "pending" : null,
       customDataJson: JSON.stringify({
         ...safeCustomData,
         ...(gatewayFeeCents > 0
@@ -461,13 +591,19 @@ export async function POST(request: Request) {
     });
 
     const appUrl = await getAppUrl(request.url);
+    const baseProductLabel = variant
+      ? `${product.name} — ${variant.name}`
+      : product.name;
+    const checkoutProductLabel = bumpProduct
+      ? `${baseProductLabel} + ${bumpProduct.name}`
+      : baseProductLabel;
     const result = await adapter.createCheckout(
       {
         orderId,
         orderNumber,
         storeId: store.id,
         storeName: store.name,
-        productName: variant ? `${product.name} — ${variant.name}` : product.name,
+        productName: checkoutProductLabel,
         productDescription: product.description,
         pricingModel: effectivePricingModel,
         billingInterval: effectiveBillingInterval,
