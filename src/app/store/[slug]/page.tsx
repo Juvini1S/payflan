@@ -47,6 +47,7 @@ export default async function StoreBySlugPage(props: {
   const isOwner = Boolean(auth && auth.user.id === store.ownerId);
   const data = await loadStorefrontData(store, {
     includeSandbox: isOwner || isDemoMode(),
+    locale,
   });
   return (
     <StorefrontView

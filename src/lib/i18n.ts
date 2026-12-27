@@ -101,3 +101,27 @@ export function localizeCommonLabel(
     .replace(/\bYearly\b/gi, "Anual")
     .replace(/\bLifetime\b/gi, "Vitalicia");
 }
+
+/**
+ * Parses Google Translate GTX JSON payload:
+ * `[ [ ["translated seg", "orig seg", ...], ... ], null, "es", ... ]`
+ */
+export function parseGtxTranslatePayload(raw: unknown): {
+  translatedText: string;
+  sourceLocale: string | null;
+} | null {
+  if (!Array.isArray(raw) || !Array.isArray(raw[0])) return null;
+  const segments: string[] = [];
+  for (const part of raw[0]) {
+    if (Array.isArray(part) && typeof part[0] === "string") {
+      segments.push(part[0]);
+    }
+  }
+  const translatedText = segments.join("").trim();
+  if (!translatedText) return null;
+  const sourceLocale =
+    typeof raw[2] === "string" && raw[2].trim()
+      ? raw[2].trim().toLowerCase()
+      : null;
+  return { translatedText, sourceLocale };
+}

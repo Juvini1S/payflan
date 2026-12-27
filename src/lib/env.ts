@@ -24,6 +24,7 @@ export type AppEnvKey =
   | "DEMO_MODE"
   | "CORS_ALLOWED_ORIGINS"
   | "SKIP_EMAIL_MX_CHECK"
+  | "DISABLE_AUTO_TRANSLATE"
   | "PORT"
   | "NODE_ENV";
 

@@ -16,6 +16,7 @@ import { parseCurrencyRates } from "@/lib/currency";
 import { isDemoMode } from "@/lib/demo-mode";
 import { getEnv } from "@/lib/env";
 import { parseGatewayFeeConfig } from "@/lib/pricing";
+import { autoTranslateMerchantTexts } from "@/lib/auto-translate.service";
 import { getProductReviewsPublic } from "@/lib/reviews.service";
 import { resolveStoreForRequest } from "@/lib/store-resolver";
 import { CheckoutForm } from "@/components/CheckoutForm";
@@ -140,7 +141,7 @@ export default async function BuyProductPage(props: {
       })),
     ]);
 
-  const activeOrderBump =
+  const activeOrderBumpRaw =
     bumpCandidate &&
     bumpCandidate.pricingModel === "one_time" &&
     (bumpCandidate.deliveryType !== "physical" ||
@@ -161,6 +162,32 @@ export default async function BuyProductPage(props: {
           overridePriceCents: product.orderBumpPriceCents,
         }
       : undefined;
+
+  const translatedMap = await autoTranslateMerchantTexts(
+    [
+      product.description,
+      ...variants.map((v) => v.name),
+      ...variants.map((v) => v.description),
+      activeOrderBumpRaw?.headline,
+      activeOrderBumpRaw?.description,
+    ],
+    locale,
+  );
+
+  const localizedProductDescription =
+    translatedMap.get(product.description.trim()) ?? product.description;
+
+  const activeOrderBump = activeOrderBumpRaw
+    ? {
+        ...activeOrderBumpRaw,
+        headline:
+          translatedMap.get(activeOrderBumpRaw.headline.trim()) ??
+          activeOrderBumpRaw.headline,
+        description:
+          translatedMap.get(activeOrderBumpRaw.description.trim()) ??
+          activeOrderBumpRaw.description,
+      }
+    : undefined;
 
   const canUseSandbox =
     isDemoMode() || Boolean(auth && auth.user.id === store.ownerId);
@@ -322,7 +349,7 @@ export default async function BuyProductPage(props: {
           product={{
             id: product.id,
             name: product.name,
-            description: product.description,
+            description: localizedProductDescription,
             coverUrl: product.coverUrl,
             deliveryType: product.deliveryType,
             stockQuantity: product.stockQuantity,
@@ -344,8 +371,9 @@ export default async function BuyProductPage(props: {
           }}
           variants={variants.map((v) => ({
             id: v.id,
-            name: v.name,
-            description: v.description,
+            name: translatedMap.get(v.name.trim()) ?? v.name,
+            description:
+              translatedMap.get(v.description.trim()) ?? v.description,
             priceCents: v.priceCents,
             currency: v.currency,
             billingInterval: v.billingInterval,

@@ -577,3 +577,11 @@ export const productReviews = sqliteTable(
     index("idx_product_reviews_store").on(t.storeId),
   ],
 );
+
+export const translationCache = sqliteTable("translation_cache", {
+  cacheKey: text("cache_key").primaryKey(),
+  targetLocale: text("target_locale").notNull(),
+  sourceLocale: text("source_locale"),
+  translatedText: text("translated_text").notNull(),
+  createdAt: text("created_at").notNull(),
+});

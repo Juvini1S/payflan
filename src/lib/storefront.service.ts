@@ -15,6 +15,8 @@ import type {
   StorefrontStore,
 } from "@/components/StorefrontView";
 import { parseGatewayFeeConfig } from "./pricing";
+import { autoTranslateMerchantTexts } from "./auto-translate.service";
+import type { AppLocale } from "./i18n";
 import {
   getReviewStatsByProductIds,
   getReviewStatsByStoreIds,
@@ -22,7 +24,7 @@ import {
 
 export async function loadStorefrontData(
   store: typeof stores.$inferSelect,
-  options?: { includeSandbox?: boolean },
+  options?: { includeSandbox?: boolean; locale?: AppLocale },
 ): Promise<{
   store: StorefrontStore;
   products: StorefrontProduct[];
@@ -60,6 +62,13 @@ export async function loadStorefrontData(
   const productReviewMap = await getReviewStatsByProductIds(
     publishedProducts.map((p) => p.id),
   ).catch(() => new Map());
+
+  const translatedMap = options?.locale
+    ? await autoTranslateMerchantTexts(
+        [store.description, ...publishedProducts.map((p) => p.description)],
+        options.locale,
+      )
+    : new Map<string, string>();
 
   const includeSandbox = Boolean(options?.includeSandbox);
   const visibleGateways = includeSandbox
@@ -107,7 +116,7 @@ export async function loadStorefrontData(
       id: p.id,
       slug: p.slug,
       name: p.name,
-      description: p.description,
+      description: translatedMap.get(p.description.trim()) ?? p.description,
       category: p.category,
       coverUrl: p.coverUrl,
       deliveryType: p.deliveryType,
@@ -131,7 +140,8 @@ export async function loadStorefrontData(
       slug: store.slug,
       name: store.name,
       storeType: store.storeType,
-      description: store.description,
+      description:
+        translatedMap.get(store.description.trim()) ?? store.description,
       logoUrl: store.logoUrl,
       primaryColor: store.primaryColor,
       defaultCurrency: store.defaultCurrency,

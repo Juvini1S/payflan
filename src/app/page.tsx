@@ -19,6 +19,7 @@ import {
 } from "@/lib/reviews.service";
 import { resolveCustomDomainStore } from "@/lib/store-resolver";
 import { loadStorefrontData } from "@/lib/storefront.service";
+import { autoTranslateMerchantTexts } from "@/lib/auto-translate.service";
 import { getServerLocale } from "@/lib/i18n.server";
 import { StorefrontView } from "@/components/StorefrontView";
 import {
@@ -70,6 +71,7 @@ export default async function HomePage() {
     const isOwner = Boolean(auth && auth.user.id === customDomainStore.ownerId);
     const data = await loadStorefrontData(customDomainStore, {
       includeSandbox: isOwner || isDemoMode(),
+      locale,
     });
     return (
       <StorefrontView
@@ -231,11 +233,27 @@ export default async function HomePage() {
   const ownedStoreLogo = auth ? (hubStores[0]?.logoUrl ?? null) : null;
   const locale = await getServerLocale();
 
+  const translatedMap = await autoTranslateMerchantTexts(
+    [
+      ...hubStores.map((s) => s.description),
+      ...featuredProducts.map((p) => p.description),
+    ],
+    locale,
+  );
+  const localizedStores = hubStores.map((s) => ({
+    ...s,
+    description: translatedMap.get(s.description.trim()) ?? s.description,
+  }));
+  const localizedFeatured = featuredProducts.map((p) => ({
+    ...p,
+    description: translatedMap.get(p.description.trim()) ?? p.description,
+  }));
+
   return (
     <InstanceHub
       locale={locale}
-      stores={hubStores}
-      featuredProducts={featuredProducts}
+      stores={localizedStores}
+      featuredProducts={localizedFeatured}
       hasAnyUser={hasAnyUser}
       currentUser={
         auth

@@ -18,6 +18,10 @@ import {
   buildWhatsAppUrl,
   normalizeWhatsAppNumber,
 } from "../src/lib/whatsapp";
+import {
+  localizeCommonLabel,
+  parseGtxTranslatePayload,
+} from "../src/lib/i18n";
 
 test("sanitizeCheckoutCustomData strips reserved internal keys and bounds payload size", () => {
   const dirty: Record<string, string> = {
@@ -164,4 +168,38 @@ test("CSP enforces strict frame-ancestors by default and only allows HTTPS embed
 
   const embedCsp = buildContentSecurityPolicy(false, true);
   assert.match(embedCsp, /frame-ancestors https: http:\/\/localhost:\* http:\/\/127\.0\.0\.1:\*/);
+});
+
+test("localizeCommonLabel and GTX payload parser translate standard labels cleanly", () => {
+  assert.equal(localizeCommonLabel("Cuentas extra", "en"), "Extra seats");
+  assert.equal(
+    localizeCommonLabel("Anual (2 meses gratis)", "en"),
+    "Annual (2 months free)",
+  );
+  assert.equal(
+    localizeCommonLabel("Renovación cada mes · 2 cuentas base", "en"),
+    "Billed monthly · 2 base seats",
+  );
+  assert.equal(
+    localizeCommonLabel("English copy\n---es---\nTexto en español", "en"),
+    "English copy",
+  );
+  assert.equal(
+    localizeCommonLabel("English copy\n---es---\nTexto en español", "es"),
+    "Texto en español",
+  );
+
+  const parsed = parseGtxTranslatePayload([
+    [
+      ["QuetzalMail Pro license: ", "Licencia QuetzalMail Pro: "],
+      ["custom branding.", "marca personalizada."],
+    ],
+    null,
+    "es",
+  ]);
+  assert.deepEqual(parsed, {
+    translatedText: "QuetzalMail Pro license: custom branding.",
+    sourceLocale: "es",
+  });
+  assert.equal(parseGtxTranslatePayload({ invalid: true }), null);
 });
