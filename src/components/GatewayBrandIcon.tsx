@@ -40,24 +40,44 @@ export function getGatewayShortName(
   }
 }
 
-export function getGatewayHelperText(provider: string): string {
+export function getGatewayHelperText(
+  provider: string,
+  locale: "en" | "es" = "en",
+): string {
+  const isEs = locale === "es";
   switch (provider) {
     case "whop":
-      return "Paga con tarjeta, Apple Pay o Link sin salir de esta página.";
+      return isEs
+        ? "Paga con tarjeta, Apple Pay o Link sin salir de esta página."
+        : "Pay with card, Apple Pay, or Link without leaving this page.";
     case "paypal":
-      return "Paga con tu cuenta PayPal o tarjeta de débito/crédito.";
+      return isEs
+        ? "Paga con tu cuenta PayPal o tarjeta de débito/crédito."
+        : "Pay with your PayPal account or debit/credit card.";
     case "stripe":
-      return "Tarjeta de crédito/débito, Apple Pay y Google Pay en checkout seguro Stripe.";
+      return isEs
+        ? "Tarjeta de crédito/débito, Apple Pay y Google Pay en checkout seguro Stripe."
+        : "Credit/debit card, Apple Pay, and Google Pay via Stripe secure checkout.";
     case "recurrente":
-      return "Tarjeta local e internacional, Apple Pay y Google Pay (Guatemala) sin salir de aquí.";
+      return isEs
+        ? "Tarjeta local e internacional, Apple Pay y Google Pay (Guatemala) sin salir de aquí."
+        : "Local & international cards, Apple Pay, and Google Pay (Guatemala) right here.";
     case "manual_bank_gt":
-      return "Genera tu referencia única para transferencia o depósito bancario en Guatemala.";
+      return isEs
+        ? "Genera tu referencia única para transferencia o depósito bancario en Guatemala."
+        : "Generate your unique reference code for a bank transfer or deposit.";
     case "mercadopago":
-      return "Paga con tarjeta, efectivo o saldo de Mercado Pago.";
+      return isEs
+        ? "Paga con tarjeta, efectivo o saldo de Mercado Pago."
+        : "Pay with card, cash, or Mercado Pago balance.";
     case "crypto":
-      return "Pago en criptomonedas con confirmación automática.";
+      return isEs
+        ? "Pago en criptomonedas con confirmación automática."
+        : "Cryptocurrency payment with automatic confirmation.";
     default:
-      return "Checkout seguro PCI-free procesado directamente por la pasarela.";
+      return isEs
+        ? "Checkout seguro PCI-free procesado directamente por la pasarela."
+        : "PCI-free secure checkout processed directly by the payment gateway.";
   }
 }
 

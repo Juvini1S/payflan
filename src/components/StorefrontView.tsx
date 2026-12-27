@@ -287,8 +287,9 @@ export function StorefrontView(props: {
                 </p>
               ) : (
                 <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600">
-                  Explora nuestros planes y productos digitales con entrega
-                  automática y pagos 100% procesados por pasarelas certificadas.
+                  {isEs
+                    ? "Explora nuestros planes y productos con entrega automática y pagos 100% procesados por pasarelas certificadas."
+                    : "Explore our products and plans with instant delivery and 100% PCI-free certified gateways."}
                 </p>
               )}
 
@@ -419,15 +420,21 @@ export function StorefrontView(props: {
           <div className="mt-10 rounded-2xl border border-slate-200/80 bg-white p-12 text-center shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             <p className="text-base font-bold text-slate-800">
               {props.products.length === 0
-                ? "Esta tienda todavía no tiene productos publicados."
-                : "No se encontraron productos con ese filtro."}
+                ? isEs
+                  ? "Esta tienda todavía no tiene productos publicados."
+                  : "This store doesn't have any published products yet."
+                : isEs
+                  ? "No se encontraron productos con ese filtro."
+                  : "No products matched your filter."}
             </p>
             {props.products.length === 0 && props.isOwner && (
               <Link
                 href={`/dashboard?store=${encodeURIComponent(props.store.id)}`}
                 className="btn-primary mt-4 inline-flex rounded-xl px-4 py-2.5 text-sm font-semibold transition"
               >
-                Crear mi primer producto en el Dashboard
+                {isEs
+                  ? "Crear mi primer producto en el Dashboard"
+                  : "Create your first product in the Dashboard"}
               </Link>
             )}
           </div>
@@ -441,8 +448,8 @@ export function StorefrontView(props: {
               const billingSuffix =
                 product.pricingModel === "subscription"
                   ? product.billingInterval === "year"
-                    ? "/año"
-                    : "/mes"
+                    ? isEs ? "/año" : "/yr"
+                    : isEs ? "/mes" : "/mo"
                   : "";
 
               return (
@@ -476,7 +483,7 @@ export function StorefrontView(props: {
                     )}
                     {product.pricingModel === "subscription" && (
                       <span className="absolute right-3 top-3 rounded-full bg-zinc-900/80 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-white/15 backdrop-blur-xs">
-                        Suscripción
+                        {isEs ? "Suscripción" : "Subscription"}
                       </span>
                     )}
                   </div>
@@ -504,17 +511,21 @@ export function StorefrontView(props: {
                     <div className="mt-4 flex flex-wrap gap-1.5">
                       {product.licenseEnabled && (
                         <span className="rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
-                          Licencia incluida
+                          {isEs ? "Licencia incluida" : "License included"}
                         </span>
                       )}
                       {product.fileCount > 0 && (
                         <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                          {product.fileCount} descarga(s)
+                          {product.fileCount}{" "}
+                          {product.fileCount === 1
+                            ? isEs ? "descarga" : "download"
+                            : isEs ? "descargas" : "downloads"}
                         </span>
                       )}
                       {product.variantCount > 0 && (
                         <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                          {product.variantCount} planes
+                          {product.variantCount}{" "}
+                          {isEs ? "planes" : "plans"}
                         </span>
                       )}
                     </div>
@@ -523,12 +534,12 @@ export function StorefrontView(props: {
                       <div className="tabular-nums">
                         {product.variantCount > 0 && (
                           <p className="text-[11px] font-medium text-slate-400">
-                            Desde
+                            {isEs ? "Desde" : "From"}
                           </p>
                         )}
                         <p className="text-lg font-extrabold text-slate-950">
                           {displayCents === 0
-                            ? "Gratis"
+                            ? isEs ? "Gratis" : "Free"
                             : formatMoney(displayCents, product.currency)}
                           {billingSuffix && (
                             <span className="ml-0.5 text-xs font-medium text-slate-500">
@@ -560,8 +571,8 @@ export function StorefrontView(props: {
                               product.stockQuantity !== null &&
                               product.stockQuantity !== undefined &&
                               product.stockQuantity <= 0
-                                ? "Agotado"
-                                : "+ Carrito"}
+                                ? isEs ? "Agotado" : "Sold out"
+                                : isEs ? "+ Carrito" : "+ Cart"}
                             </button>
                           )}
                         <span className="btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold transition">
@@ -582,8 +593,10 @@ export function StorefrontView(props: {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-6 text-xs text-slate-500 sm:flex-row sm:px-6">
           <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
             <p>
-              © {new Date().getFullYear()} {props.store.name}. Pagos procesados de
-              forma segura (PCI-free).
+              © {new Date().getFullYear()} {props.store.name}.{" "}
+              {isEs
+                ? "Pagos procesados de forma segura (PCI-free)."
+                : "Secure PCI-free checkout."}
             </p>
             <PoweredByBadge />
           </div>
@@ -604,26 +617,28 @@ export function StorefrontView(props: {
                 href={`mailto:${props.store.supportEmail}`}
                 className="hover:text-slate-800 hover:underline"
               >
-                Soporte: {props.store.supportEmail}
+                {isEs ? "Soporte:" : "Support:"} {props.store.supportEmail}
               </a>
             )}
             <Link href="/portal" className="hover:text-slate-800 hover:underline">
-              Portal de Clientes
+              {isEs ? "Portal de Clientes" : "Customer Portal"}
             </Link>
             <Link href="/terms" className="hover:text-slate-800 hover:underline">
-              Términos
+              {isEs ? "Términos" : "Terms"}
             </Link>
             <Link href="/refunds" className="hover:text-slate-800 hover:underline">
-              Reembolsos
+              {isEs ? "Reembolsos" : "Refunds"}
             </Link>
             <Link href="/privacy" className="hover:text-slate-800 hover:underline">
-              Privacidad
+              {isEs ? "Privacidad" : "Privacy"}
             </Link>
             <Link
               href={props.isOwner ? "/dashboard" : "/login"}
               className="text-slate-400 hover:text-slate-700 hover:underline"
             >
-              {props.isOwner ? "Dashboard" : "Acceso comercio"}
+              {props.isOwner
+                ? "Dashboard"
+                : isEs ? "Acceso comercio" : "Merchant login"}
             </Link>
           </div>
         </div>

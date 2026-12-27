@@ -59,3 +59,45 @@ export function localizeBilingualText(
   if (locale === "es") return esPart || enPart;
   return enPart || esPart;
 }
+
+/**
+ * Localizes short merchant labels (variant names, billing summaries, extra-seat labels)
+ * supporting `---es---` plus translating common built-in PayFlan Spanish/English presets.
+ */
+export function localizeCommonLabel(
+  raw: string | null | undefined,
+  locale: AppLocale = "en",
+): string {
+  const base = localizeBilingualText(raw, locale);
+  if (!base) return "";
+  // If user explicitly provided bilingual text with ---es---, trust it verbatim
+  if ((raw || "").includes("---es---")) return base;
+
+  if (locale === "en") {
+    return base
+      .replace(/\bCuentas extra\b/gi, "Extra seats")
+      .replace(/\bAsientos extra\b/gi, "Extra seats")
+      .replace(/\bMensual\b/gi, "Monthly")
+      .replace(/\bAnual\b/gi, "Annual")
+      .replace(/\bVitalicia\b/gi, "Lifetime")
+      .replace(/\bVitalicio\b/gi, "Lifetime")
+      .replace(/\bPago único\b/gi, "One-time")
+      .replace(/\b(\d+)\s+meses gratis\b/gi, "$1 months free")
+      .replace(/\b1\s+mes gratis\b/gi, "1 month free")
+      .replace(/\bRenovación cada mes\b/gi, "Billed monthly")
+      .replace(/\bRenovación mensual\b/gi, "Billed monthly")
+      .replace(/\bRenovación anual\b/gi, "Billed yearly")
+      .replace(/\bAhorra\s+(\d+)\s+meses\b/gi, "Save $1 months")
+      .replace(/\b(\d+)\s+cuentas base\b/gi, "$1 base seats")
+      .replace(/\b(\d+)\s+asientos base\b/gi, "$1 base seats")
+      .replace(/\bcuentas ilimitadas\b/gi, "unlimited seats")
+      .replace(/\basientos ilimitados\b/gi, "unlimited seats");
+  }
+
+  return base
+    .replace(/\bExtra seats?\b/gi, "Cuentas extra")
+    .replace(/\bMonthly\b/gi, "Mensual")
+    .replace(/\bAnnual\b/gi, "Anual")
+    .replace(/\bYearly\b/gi, "Anual")
+    .replace(/\bLifetime\b/gi, "Vitalicia");
+}
