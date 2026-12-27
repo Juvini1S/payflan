@@ -455,6 +455,7 @@ export default async function DashboardPage(props: {
         ga4MeasurementId: s.ga4MeasurementId,
         tiktokPixelId: s.tiktokPixelId,
         abandonedRecoveryEnabled: s.abandonedRecoveryEnabled,
+        collectTaxId: s.collectTaxId,
         isDefault: s.isDefault,
       }))}
       initialProducts={storeProducts.map((p) => ({

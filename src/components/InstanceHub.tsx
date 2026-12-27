@@ -3,23 +3,61 @@ import { BRAND_NAME } from "@/lib/brand";
 import { BrandLogo } from "@/components/BrandLogo";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import type { AppLocale } from "@/lib/i18n";
+import { localizeBilingualText, type AppLocale } from "@/lib/i18n";
+import { formatMoney } from "@/lib/pricing";
+
+export interface HubReviewStats {
+  average: number;
+  count: number;
+}
 
 export interface HubStoreItem {
   id: string;
   slug: string;
   name: string;
+  storeType?: string;
   description: string;
   logoUrl: string | null;
   primaryColor: string;
   defaultCurrency: string;
   productCount: number;
   gatewayNames: string[];
+  reviewStats?: HubReviewStats | null;
+}
+
+export interface HubFeaturedProduct {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  coverUrl: string | null;
+  basePriceCents: number;
+  minVariantPriceCents: number | null;
+  currency: string;
+  pricingModel: string;
+  billingInterval: string | null;
+  deliveryType: string;
+  licenseEnabled: boolean;
+  storeSlug: string;
+  storeName: string;
+  storeColor: string;
+  reviewStats?: HubReviewStats | null;
+}
+
+function getStoreTypeLabel(storeType: string | undefined, isEs: boolean): string {
+  if (storeType === "physical") {
+    return isEs ? "Tienda física · Envíos" : "Physical store · Shipping";
+  }
+  if (storeType === "hybrid") {
+    return isEs ? "Digital y envíos" : "Digital & shipping";
+  }
+  return isEs ? "Tienda digital" : "Digital store";
 }
 
 export function InstanceHub(props: {
   locale?: AppLocale;
   stores: HubStoreItem[];
+  featuredProducts?: HubFeaturedProduct[];
   hasAnyUser: boolean;
   currentUser: {
     name: string;
@@ -30,6 +68,7 @@ export function InstanceHub(props: {
   const isEs = props.locale === "es";
   const hasStores = props.stores.length > 0;
   const isSingleStore = props.stores.length === 1;
+  const featured = props.featuredProducts ?? [];
   const isLoggedIn = Boolean(props.currentUser);
   const isFreshInstall = !props.hasAnyUser && !hasStores;
   const authHref = isLoggedIn
@@ -132,8 +171,12 @@ export function InstanceHub(props: {
 
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">
             {hasStores
-              ? "Elige una tienda para ver sus productos y planes disponibles, o entra al Portal de Clientes para consultar tus compras y licencias."
-              : "Crea tu cuenta de administrador y tu primera tienda para comenzar a vender productos digitales, licencias y suscripciones."}
+              ? isEs
+                ? "Elige una tienda o producto para comprar con entrega inmediata, o entra al Portal de Clientes para consultar tus compras y licencias."
+                : "Pick a store or product for instant checkout and delivery, or open the Customer Portal to manage your orders and licenses."
+              : isEs
+                ? "Crea tu cuenta de administrador y tu primera tienda para comenzar a vender productos digitales, físicos, licencias y suscripciones."
+                : "Create your admin account and first store to start selling digital or physical products, license keys, and subscriptions."}
           </p>
 
           {!hasStores && (
@@ -142,14 +185,16 @@ export function InstanceHub(props: {
                 href={isFreshInstall ? "/login?mode=register" : "/login"}
                 className="btn-primary inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition"
               >
-                <span>Crear mi primera tienda</span>
+                <span>
+                  {isEs ? "Crear mi primera tienda" : "Create my first store"}
+                </span>
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
                 href="/portal"
                 className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
               >
-                Portal de Clientes
+                {isEs ? "Portal de Clientes" : "Customer Portal"}
               </Link>
             </div>
           )}
@@ -161,28 +206,36 @@ export function InstanceHub(props: {
             <div className="mb-4 flex items-center justify-between">
               <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
                 {props.stores.length === 1
-                  ? "TIENDA DISPONIBLE"
-                  : `TIENDAS DISPONIBLES (${props.stores.length})`}
+                  ? isEs ? "TIENDA DISPONIBLE" : "AVAILABLE STORE"
+                  : isEs
+                    ? `TIENDAS DISPONIBLES (${props.stores.length})`
+                    : `AVAILABLE STORES (${props.stores.length})`}
               </p>
               {isLoggedIn && (
                 <Link
                   href="/dashboard"
                   className="text-xs font-semibold text-teal-700 hover:underline"
                 >
-                  Administrar en Dashboard →
+                  {isEs
+                    ? "Administrar en Dashboard →"
+                    : "Manage in Dashboard →"}
                 </Link>
               )}
             </div>
 
             <div
               className={`grid gap-5 ${
-                isSingleStore
+                props.stores.length <= 2
                   ? "md:grid-cols-2"
                   : "sm:grid-cols-2 lg:grid-cols-3"
               }`}
             >
               {props.stores.map((store) => {
                 const brandColor = store.primaryColor || "#059669";
+                const desc = localizeBilingualText(
+                  store.description,
+                  props.locale,
+                );
                 return (
                   <Link
                     key={store.id}
@@ -212,8 +265,14 @@ export function InstanceHub(props: {
                             <h2 className="text-lg font-extrabold tracking-tight text-slate-950 transition group-hover:text-teal-700">
                               {store.name}
                             </h2>
-                            <p className="font-mono text-[11px] text-slate-400">
-                              /store/{store.slug}
+                            <p className="text-[11px] font-medium text-slate-500">
+                              {getStoreTypeLabel(store.storeType, isEs)}
+                              {store.reviewStats && (
+                                <span className="ml-2 font-semibold text-amber-600 tabular-nums">
+                                  ★ {store.reviewStats.average.toFixed(1)} (
+                                  {store.reviewStats.count})
+                                </span>
+                              )}
                             </p>
                           </div>
                         </div>
@@ -224,14 +283,18 @@ export function InstanceHub(props: {
                       </div>
 
                       <p className="mt-4 line-clamp-2 text-sm leading-6 text-slate-600">
-                        {store.description ||
-                          "Tienda digital oficial con entrega inmediata de productos y licencias."}
+                        {desc ||
+                          (isEs
+                            ? "Tienda oficial con entrega inmediata y pago seguro PCI-free."
+                            : "Official store with instant delivery and PCI-free checkout.")}
                       </p>
 
                       <div className="mt-4 flex flex-wrap gap-1.5">
                         <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
                           {store.productCount}{" "}
-                          {store.productCount === 1 ? "producto" : "productos"}
+                          {store.productCount === 1
+                            ? isEs ? "producto" : "product"
+                            : isEs ? "productos" : "products"}
                         </span>
                         {store.gatewayNames.slice(0, 3).map((gw) => (
                           <span
@@ -247,10 +310,12 @@ export function InstanceHub(props: {
 
                     <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
                       <span className="text-xs font-medium text-slate-500">
-                        Entrega inmediata
+                        {store.storeType === "physical"
+                          ? isEs ? "Envío seguro" : "Tracked shipping"
+                          : isEs ? "Entrega inmediata" : "Instant delivery"}
                       </span>
                       <span className="btn-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition">
-                        <span>Abrir tienda</span>
+                        <span>{isEs ? "Abrir tienda" : "Open store"}</span>
                         <span
                           aria-hidden="true"
                           className="transition group-hover:translate-x-0.5"
@@ -288,10 +353,12 @@ export function InstanceHub(props: {
                         </span>
                         <div>
                           <h2 className="text-lg font-extrabold tracking-tight text-slate-950 transition group-hover:text-teal-700">
-                            Portal de Clientes
+                            {isEs ? "Portal de Clientes" : "Customer Portal"}
                           </h2>
-                          <p className="font-mono text-[11px] text-slate-400">
-                            /portal
+                          <p className="text-[11px] font-medium text-slate-500">
+                            {isEs
+                              ? "Compras, recibos y licencias"
+                              : "Orders, receipts & licenses"}
                           </p>
                         </div>
                       </div>
@@ -301,30 +368,34 @@ export function InstanceHub(props: {
                     </div>
 
                     <p className="mt-4 text-sm leading-6 text-slate-600">
-                      ¿Ya compraste? Consulta tu historial de órdenes pagadas,
-                      descarga tus archivos, recupera tus llaves de licencia o
-                      gestiona tus suscripciones.
+                      {isEs
+                        ? "¿Ya compraste? Consulta tu historial de órdenes pagadas, descarga tus recibos PDF y archivos, recupera tus llaves de licencia o gestiona tus suscripciones."
+                        : "Already purchased? View paid orders, download PDF receipts and files, recover license keys, or manage active subscriptions."}
                     </p>
 
                     <div className="mt-4 flex flex-wrap gap-1.5">
                       <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
-                        Recibos
+                        {isEs ? "Recibos PDF" : "PDF Receipts"}
                       </span>
                       <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
-                        Licencias
+                        {isEs ? "Licencias" : "Licenses"}
                       </span>
                       <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
-                        Descargas
+                        {isEs ? "Descargas" : "Downloads"}
                       </span>
                     </div>
                   </div>
 
                   <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
                     <span className="text-xs font-medium text-slate-500">
-                      Acceso con correo + orden
+                      {isEs
+                        ? "Acceso con correo + orden u OTP"
+                        : "Sign in with email + order or OTP"}
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-800 transition group-hover:border-teal-300 group-hover:text-teal-700">
-                      <span>Consultar compras</span>
+                      <span>
+                        {isEs ? "Consultar compras" : "View purchases"}
+                      </span>
                       <span
                         aria-hidden="true"
                         className="transition group-hover:translate-x-0.5"
@@ -337,11 +408,128 @@ export function InstanceHub(props: {
               )}
             </div>
 
+            {/* Featured Products Direct-Buy Showcase */}
+            {featured.length > 0 && (
+              <div className="mt-9">
+                <div className="mb-4 flex items-center justify-between">
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+                    {isEs ? "PRODUCTOS DESTACADOS" : "FEATURED PRODUCTS"}
+                  </p>
+                  <span className="text-xs text-slate-500">
+                    {isEs
+                      ? "Compra directa en 1 clic"
+                      : "Direct 1-click checkout"}
+                  </span>
+                </div>
+
+                <div
+                  className={`grid gap-4 ${
+                    featured.length === 1
+                      ? "md:grid-cols-1 max-w-xl"
+                      : featured.length === 2
+                        ? "sm:grid-cols-2"
+                        : "sm:grid-cols-2 lg:grid-cols-3"
+                  }`}
+                >
+                  {featured.map((prod) => {
+                    const displayCents =
+                      prod.minVariantPriceCents !== null
+                        ? Math.min(prod.basePriceCents, prod.minVariantPriceCents)
+                        : prod.basePriceCents;
+                    const billingSuffix =
+                      prod.pricingModel === "subscription"
+                        ? prod.billingInterval === "year"
+                          ? isEs ? "/año" : "/yr"
+                          : isEs ? "/mes" : "/mo"
+                        : "";
+                    return (
+                      <Link
+                        key={prod.id}
+                        href={`/buy/${prod.slug}?store=${encodeURIComponent(prod.storeSlug)}`}
+                        className="card-interactive group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)]"
+                      >
+                        {prod.coverUrl ? (
+                          <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100">
+                            <img
+                              src={prod.coverUrl}
+                              alt={prod.name}
+                              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                            />
+                          </div>
+                        ) : (
+                          <div
+                            className="flex items-center justify-between px-4 py-3 text-xs font-semibold text-white"
+                            style={{
+                              background: `linear-gradient(135deg, ${prod.storeColor} 0%, #18181b 100%)`,
+                            }}
+                          >
+                            <span className="truncate">{prod.storeName}</span>
+                            {prod.licenseEnabled && (
+                              <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[10px]">
+                                {isEs ? "Licencia" : "License"}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="flex flex-1 flex-col p-4">
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                            <span className="truncate font-medium">
+                              {prod.storeName}
+                            </span>
+                            {prod.reviewStats && (
+                              <span className="shrink-0 font-semibold text-amber-600 tabular-nums">
+                                ★ {prod.reviewStats.average.toFixed(1)} (
+                                {prod.reviewStats.count})
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="mt-1 text-sm font-extrabold tracking-tight text-slate-950 transition group-hover:text-teal-700">
+                            {prod.name}
+                          </h3>
+                          {prod.description && (
+                            <p className="mt-1 line-clamp-2 flex-1 text-xs leading-5 text-slate-600">
+                              {localizeBilingualText(
+                                prod.description,
+                                props.locale,
+                              )}
+                            </p>
+                          )}
+                          <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                            <div className="tabular-nums">
+                              {prod.minVariantPriceCents !== null && (
+                                <span className="block text-[10px] text-slate-400">
+                                  {isEs ? "Desde" : "From"}
+                                </span>
+                              )}
+                              <span className="text-sm font-extrabold text-slate-950">
+                                {displayCents === 0
+                                  ? isEs ? "Gratis" : "Free"
+                                  : formatMoney(displayCents, prod.currency)}
+                                {billingSuffix && (
+                                  <span className="ml-0.5 text-[11px] font-medium text-slate-500">
+                                    {billingSuffix}
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800 transition group-hover:border-teal-300 group-hover:bg-teal-50/50 group-hover:text-teal-700">
+                              {isEs ? "Comprar →" : "Buy →"}
+                            </span>
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Wide Portal Banner when there are 2+ stores */}
             {!isSingleStore && (
               <Link
                 href="/portal"
-                className="card-interactive group mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-6 py-5 shadow-[0_1px_4px_rgba(15,23,42,0.03)]"
+                className="card-interactive group mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-6 py-5 shadow-[0_1px_4px_rgba(15,23,42,0.03)]"
               >
                 <div className="flex items-center gap-3.5">
                   <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-teal-700 ring-1 ring-emerald-200/80">
@@ -360,16 +548,19 @@ export function InstanceHub(props: {
                   </span>
                   <div>
                     <p className="text-sm font-bold text-slate-950 transition group-hover:text-teal-700">
-                      ¿Ya realizaste una compra?
+                      {isEs
+                        ? "¿Ya realizaste una compra?"
+                        : "Already made a purchase?"}
                     </p>
                     <p className="text-xs text-slate-500">
-                      Consulta tus recibos, licencias activas, descargas y
-                      suscripciones en el Portal de Clientes.
+                      {isEs
+                        ? "Descarga tus recibos PDF, archivos, licencias activas y gestiona tus suscripciones en el Portal de Clientes."
+                        : "Download PDF receipts and files, view active licenses, or manage subscriptions in the Customer Portal."}
                     </p>
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition group-hover:border-teal-300 group-hover:text-teal-700">
-                  <span>Ir al Portal</span>
+                  <span>{isEs ? "Ir al Portal" : "Open Portal"}</span>
                   <span
                     aria-hidden="true"
                     className="transition group-hover:translate-x-0.5"
@@ -386,15 +577,19 @@ export function InstanceHub(props: {
         <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-500">
           <span className="inline-flex items-center gap-1.5">
             <span className="text-teal-600">✓</span>
-            Entrega digital automática
+            {isEs ? "Entrega automática al instante" : "Automatic instant delivery"}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="text-teal-600">✓</span>
-            Pagos procesados 100% PCI-free
+            {isEs
+              ? "Pagos procesados 100% PCI-free"
+              : "100% PCI-free checkout"}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="text-teal-600">✓</span>
-            Recibos y licencias al instante
+            {isEs
+              ? "Recibos PDF y licencias al instante"
+              : "Instant PDF receipts & licenses"}
           </span>
         </div>
       </main>
@@ -402,19 +597,22 @@ export function InstanceHub(props: {
       {/* Minimal Footer */}
       <footer className="border-t border-slate-200/80 bg-white">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-5 py-5 text-xs text-slate-500 sm:flex-row sm:px-6">
-          <p>© {new Date().getFullYear()} {BRAND_NAME} · Comercio digital seguro</p>
+          <p>
+            © {new Date().getFullYear()} {BRAND_NAME} ·{" "}
+            {isEs ? "Comercio digital seguro" : "Secure digital commerce"}
+          </p>
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/portal" className="hover:text-slate-800 hover:underline">
-              Portal de Clientes
+              {isEs ? "Portal de Clientes" : "Customer Portal"}
             </Link>
             <Link href="/terms" className="hover:text-slate-800 hover:underline">
-              Términos
+              {isEs ? "Términos" : "Terms"}
             </Link>
             <Link href="/refunds" className="hover:text-slate-800 hover:underline">
-              Reembolsos
+              {isEs ? "Reembolsos" : "Refunds"}
             </Link>
             <Link href="/privacy" className="hover:text-slate-800 hover:underline">
-              Privacidad
+              {isEs ? "Privacidad" : "Privacy"}
             </Link>
             <Link
               href={authHref}
@@ -423,8 +621,8 @@ export function InstanceHub(props: {
               {isLoggedIn
                 ? "Dashboard"
                 : isFreshInstall
-                  ? "Registrarse"
-                  : "Acceso comercio"}
+                  ? isEs ? "Registrarse" : "Sign up"
+                  : isEs ? "Acceso comercio" : "Merchant login"}
             </Link>
           </div>
         </div>

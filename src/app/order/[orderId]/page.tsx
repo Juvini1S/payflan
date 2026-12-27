@@ -6,6 +6,7 @@ import {
   orders,
   productFiles,
   productLicenses,
+  productReviews,
   products,
   stores,
 } from "@/db/schema";
@@ -24,6 +25,7 @@ import { GitHubAccessClaimCard } from "@/components/GitHubAccessClaimCard";
 import { LicensePassCard3D } from "@/components/LicensePassCard3D";
 import { PendingOrderPoller } from "@/components/PendingOrderPoller";
 import { PoweredByBadge } from "@/components/PoweredByBadge";
+import { ReviewSubmitCard } from "@/components/ReviewSubmitCard";
 import { getAppUrl } from "@/lib/env";
 import { getServerLocale } from "@/lib/i18n.server";
 import { splitTextWithUrls } from "@/lib/linkify";
@@ -138,6 +140,7 @@ export default async function OrderStatusPage(props: {
     orderLicenses,
     mainFiles,
     bumpFiles,
+    existingReview,
     canWhiteLabel,
     locale,
   ] = await Promise.all([
@@ -158,6 +161,9 @@ export default async function OrderStatusPage(props: {
           where: eq(productFiles.productId, orderBump.productId),
         })
       : Promise.resolve([]),
+    db.query.productReviews.findFirst({
+      where: eq(productReviews.orderId, order.id),
+    }),
     hasPlatformProFeature("white_label").catch(() => false),
     getServerLocale(),
   ]);
@@ -561,6 +567,29 @@ export default async function OrderStatusPage(props: {
             />
           )}
 
+        {order.status === "paid" && product && (
+          <ReviewSubmitCard
+            orderId={order.id}
+            orderNumber={order.orderNumber}
+            productName={product.name}
+            defaultAuthorName={
+              order.customerName?.trim() ||
+              order.customerEmail.split("@")[0] ||
+              "Cliente"
+            }
+            locale={locale}
+            initialReview={
+              existingReview
+                ? {
+                    authorName: existingReview.authorName,
+                    rating: existingReview.rating,
+                    comment: existingReview.comment,
+                  }
+                : null
+            }
+          />
+        )}
+
         {orderWhatsAppUrl && isManualPending && (
           <a
             href={orderWhatsAppUrl}
@@ -590,6 +619,14 @@ export default async function OrderStatusPage(props: {
               >
                 {isEs ? "Ver en Portal" : "View in Portal"}
               </Link>
+              {order.status === "paid" && (
+                <Link
+                  href={`/order/${order.id}/receipt`}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  {isEs ? "Recibo PDF" : "PDF Receipt"}
+                </Link>
+              )}
               <Link
                 href={storeHref}
                 className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-600 transition hover:bg-slate-50"
@@ -605,6 +642,14 @@ export default async function OrderStatusPage(props: {
               >
                 {isEs ? "Ir al Portal de Clientes" : "Open Customer Portal"}
               </Link>
+              {order.status === "paid" && (
+                <Link
+                  href={`/order/${order.id}/receipt`}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  {isEs ? "Recibo PDF" : "PDF Receipt"}
+                </Link>
+              )}
               <Link
                 href={storeHref}
                 className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 transition hover:bg-slate-50"

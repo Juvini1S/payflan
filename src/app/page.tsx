@@ -2,16 +2,30 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { gatewayConfigs, products, stores, users } from "@/db/schema";
+import {
+  gatewayConfigs,
+  products,
+  productVariants,
+  stores,
+  users,
+} from "@/db/schema";
 import { BRAND_NAME } from "@/lib/brand";
 import { requireSession } from "@/lib/auth";
 import { isDemoMode } from "@/lib/demo-mode";
 import { hasPlatformProFeature } from "@/lib/platform-license.service";
+import {
+  getReviewStatsByProductIds,
+  getReviewStatsByStoreIds,
+} from "@/lib/reviews.service";
 import { resolveCustomDomainStore } from "@/lib/store-resolver";
 import { loadStorefrontData } from "@/lib/storefront.service";
 import { getServerLocale } from "@/lib/i18n.server";
 import { StorefrontView } from "@/components/StorefrontView";
-import { InstanceHub, type HubStoreItem } from "@/components/InstanceHub";
+import {
+  InstanceHub,
+  type HubFeaturedProduct,
+  type HubStoreItem,
+} from "@/components/InstanceHub";
 
 export const dynamic = "force-dynamic";
 
@@ -21,19 +35,19 @@ export async function generateMetadata(): Promise<Metadata> {
     const customStore = await resolveCustomDomainStore(reqHeaders.get("host"));
     if (customStore) {
       return {
-        title: `${customStore.name} — Tienda oficial`,
+        title: `${customStore.name} — Official Store`,
         description:
           customStore.description ||
-          `Tienda oficial de ${customStore.name} con entrega digital inmediata.`,
+          `Official store for ${customStore.name} with instant delivery and PCI-free checkout.`,
       };
     }
   } catch {
     // Fall back to default metadata
   }
   return {
-    title: `${BRAND_NAME} — Centro de tiendas y portal de pagos`,
+    title: `${BRAND_NAME} — Store Hub & Customer Portal`,
     description:
-      "Explora nuestras tiendas digitales o consulta tus compras, licencias y descargas en el Portal de Clientes.",
+      "Browse official stores and products with instant delivery, or manage your orders, downloads, and licenses in the Customer Portal.",
   };
 }
 
@@ -73,30 +87,52 @@ export default async function HomePage() {
   }
 
   const auth = await requireSession().catch(() => null);
+  const demoMode = isDemoMode();
   let hubStores: HubStoreItem[] = [];
+  let featuredProducts: HubFeaturedProduct[] = [];
   let hasAnyUser = false;
 
   try {
     const db = await getDb();
-    const [firstUser, allStores, publishedProducts, activeGateways] =
-      await Promise.all([
-        db.query.users.findFirst({ columns: { id: true } }),
-        db.query.stores.findMany({
-          where: eq(stores.status, "active"),
-          orderBy: [desc(stores.isDefault), desc(stores.createdAt)],
-        }),
-        db.query.products.findMany({
-          where: eq(products.status, "published"),
-        }),
-        db.query.gatewayConfigs.findMany({
-          where: eq(gatewayConfigs.enabled, true),
-        }),
-      ]);
+    const [
+      firstUser,
+      allStores,
+      publishedProducts,
+      activeVariants,
+      activeGateways,
+    ] = await Promise.all([
+      db.query.users.findFirst({ columns: { id: true } }),
+      db.query.stores.findMany({
+        where: eq(stores.status, "active"),
+        orderBy: [desc(stores.isDefault), desc(stores.createdAt)],
+      }),
+      db.query.products.findMany({
+        where: eq(products.status, "published"),
+        orderBy: [desc(products.createdAt)],
+      }),
+      db.query.productVariants.findMany({
+        where: eq(productVariants.active, true),
+      }),
+      db.query.gatewayConfigs.findMany({
+        where: eq(gatewayConfigs.enabled, true),
+      }),
+    ]);
 
     hasAnyUser = Boolean(firstUser);
 
+    const storeById = new Map(allStores.map((s) => [s.id, s]));
+    const [storeReviewStats, productReviewStats] = await Promise.all([
+      getReviewStatsByStoreIds(allStores.map((s) => s.id)).catch(
+        () => new Map(),
+      ),
+      getReviewStatsByProductIds(publishedProducts.map((p) => p.id)).catch(
+        () => new Map(),
+      ),
+    ]);
+
     const productCountByStore = new Map<string, number>();
     for (const p of publishedProducts) {
+      if (!storeById.has(p.storeId)) continue;
       productCountByStore.set(
         p.storeId,
         (productCountByStore.get(p.storeId) ?? 0) + 1,
@@ -105,6 +141,11 @@ export default async function HomePage() {
 
     const gatewaysByStore = new Map<string, Set<string>>();
     for (const g of activeGateways) {
+      const st = storeById.get(g.storeId);
+      if (!st) continue;
+      const canSeeSandbox =
+        demoMode || Boolean(auth && auth.user.id === st.ownerId);
+      if (g.mode !== "live" && !canSeeSandbox) continue;
       let set = gatewaysByStore.get(g.storeId);
       if (!set) {
         set = new Set<string>();
@@ -117,27 +158,84 @@ export default async function HomePage() {
       id: s.id,
       slug: s.slug,
       name: s.name,
+      storeType: s.storeType,
       description: s.description,
       logoUrl: s.logoUrl,
       primaryColor: s.primaryColor,
       defaultCurrency: s.defaultCurrency,
       productCount: productCountByStore.get(s.id) ?? 0,
       gatewayNames: Array.from(gatewaysByStore.get(s.id) ?? []),
+      reviewStats: storeReviewStats.get(s.id) ?? null,
     }));
+
+    // Build balanced featured products across active stores (up to 6 items)
+    const minVariantPriceByProduct = new Map<string, number>();
+    for (const v of activeVariants) {
+      const prev = minVariantPriceByProduct.get(v.productId);
+      if (prev === undefined || v.priceCents < prev) {
+        minVariantPriceByProduct.set(v.productId, v.priceCents);
+      }
+    }
+
+    const productsByStore = new Map<string, typeof publishedProducts>();
+    for (const p of publishedProducts) {
+      if (!storeById.has(p.storeId)) continue;
+      const arr = productsByStore.get(p.storeId) ?? [];
+      arr.push(p);
+      productsByStore.set(p.storeId, arr);
+    }
+
+    const picked: typeof publishedProducts = [];
+    const maxFeatured = 6;
+    let round = 0;
+    while (picked.length < maxFeatured && round < maxFeatured) {
+      let addedInRound = false;
+      for (const s of allStores) {
+        const list = productsByStore.get(s.id);
+        if (list && list[round]) {
+          picked.push(list[round]);
+          addedInRound = true;
+          if (picked.length >= maxFeatured) break;
+        }
+      }
+      if (!addedInRound) break;
+      round += 1;
+    }
+
+    featuredProducts = picked.map((p) => {
+      const st = storeById.get(p.storeId)!;
+      return {
+        id: p.id,
+        slug: p.slug,
+        name: p.name,
+        description: p.description,
+        coverUrl: p.coverUrl,
+        basePriceCents: p.basePriceCents,
+        minVariantPriceCents: minVariantPriceByProduct.get(p.id) ?? null,
+        currency: p.currency,
+        pricingModel: p.pricingModel,
+        billingInterval: p.billingInterval,
+        deliveryType: p.deliveryType,
+        licenseEnabled: p.licenseEnabled,
+        storeSlug: st.slug,
+        storeName: st.name,
+        storeColor: st.primaryColor || "#059669",
+        reviewStats: productReviewStats.get(p.id) ?? null,
+      };
+    });
   } catch {
     hubStores = [];
+    featuredProducts = [];
   }
 
-  const ownedStoreLogo = auth
-    ? hubStores[0]?.logoUrl ?? null
-    : null;
-
+  const ownedStoreLogo = auth ? (hubStores[0]?.logoUrl ?? null) : null;
   const locale = await getServerLocale();
 
   return (
     <InstanceHub
       locale={locale}
       stores={hubStores}
+      featuredProducts={featuredProducts}
       hasAnyUser={hasAnyUser}
       currentUser={
         auth

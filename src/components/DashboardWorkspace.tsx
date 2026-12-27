@@ -65,6 +65,7 @@ interface StoreItem {
   ga4MeasurementId?: string | null;
   tiktokPixelId?: string | null;
   abandonedRecoveryEnabled?: boolean;
+  collectTaxId?: boolean;
   isDefault: boolean;
 }
 
@@ -378,6 +379,10 @@ export function DashboardWorkspace(props: {
   );
   const [setupWizardOpen, setSetupWizardOpen] = useState(false);
   const [wizardBannerDismissed, setWizardBannerDismissed] = useState(false);
+  const [embedModalProduct, setEmbedModalProduct] = useState<ProductItem | null>(
+    null,
+  );
+  const [embedCopied, setEmbedCopied] = useState(false);
   const [editLicensePrefix, setEditLicensePrefix] = useState("PAY");
   const [editLicenseFormat, setEditLicenseFormat] = useState<"key" | "ed25519_pro">("key");
   const [editExternalId, setEditExternalId] = useState("");
@@ -518,6 +523,9 @@ export function DashboardWorkspace(props: {
   );
   const [storeAbandonedRecoveryEdit, setStoreAbandonedRecoveryEdit] = useState(
     Boolean(activeStore?.abandonedRecoveryEnabled),
+  );
+  const [storeCollectTaxIdEdit, setStoreCollectTaxIdEdit] = useState(
+    Boolean(activeStore?.collectTaxId),
   );
   const [runningAbandonedRecovery, setRunningAbandonedRecovery] =
     useState(false);
@@ -1518,6 +1526,7 @@ export function DashboardWorkspace(props: {
         ga4MeasurementId: storeGa4Edit.trim() || null,
         tiktokPixelId: storeTiktokPixelEdit.trim() || null,
         abandonedRecoveryEnabled: storeAbandonedRecoveryEdit,
+        collectTaxId: storeCollectTaxIdEdit,
         allowedRedirectDomains,
         currencyRates,
         telegramAlertsEnabled: storeTgEnabled,
@@ -2818,8 +2827,8 @@ export function DashboardWorkspace(props: {
                 </div>
               )}
 
-              {/* Contextual onboarding banner (like screenshot) when no gateway is enabled */}
-              {enabledGatewaysCount === 0 && (
+              {/* Contextual onboarding banner when no gateway is enabled and quick-start banner is dismissed */}
+              {enabledGatewaysCount === 0 && (wizardBannerDismissed || props.demoMode) && (
                 <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-teal-200/70 bg-gradient-to-r from-emerald-50/80 via-teal-50/60 to-sky-50/80 px-5 py-4">
                   <div>
                     <p className="text-sm font-semibold text-slate-900">
@@ -3639,13 +3648,24 @@ export function DashboardWorkspace(props: {
                           {p.variants.length} variante(s)
                         </p>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={() => openManageProduct(p)}
                           className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
                           Editar / Archivos
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEmbedCopied(false);
+                            setEmbedModalProduct(p);
+                          }}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-700 hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-800"
+                          title="Copiar código para abrir el checkout en modal desde cualquier web"
+                        >
+                          &lt;/&gt; Incrustar
                         </button>
                         <Link
                           href={`/buy/${p.slug}${activeStore ? `?store=${encodeURIComponent(activeStore.slug)}` : ""}`}
@@ -5354,6 +5374,24 @@ export function DashboardWorkspace(props: {
                 </div>
               </div>
             </div>
+
+            {/* Optional Tax ID / NIT collection (OFF by default) */}
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <input
+                type="checkbox"
+                checked={storeCollectTaxIdEdit}
+                onChange={(e) => setStoreCollectTaxIdEdit(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded accent-emerald-600"
+              />
+              <div>
+                <p className="text-xs font-bold text-slate-900">
+                  Pedir NIT / Tax ID opcional en el checkout (desactivado por defecto)
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Actívalo solo si tus clientes necesitan incluir NIT, RFC, VAT o Razón Social en su Recibo PDF descargable.
+                </p>
+              </div>
+            </label>
             {storeTypeEdit !== "physical" && (
               <div>
                 <label className="block text-sm font-medium">
@@ -6056,6 +6094,66 @@ export function DashboardWorkspace(props: {
           onOpenGatewaysTab={() => selectTab("gateways")}
         />
       )}
+      {embedModalProduct && activeStore && (() => {
+        const cleanBase = props.appUrl.replace(/\/+$/, "");
+        const productUrl = `${cleanBase}/buy/${embedModalProduct.slug}?store=${encodeURIComponent(activeStore.slug)}`;
+        const snippet = `<a href="${productUrl}" data-payflan-overlay>\n  Comprar ${embedModalProduct.name}\n</a>\n<script src="${cleanBase}/embed.js" async></script>`;
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+            onClick={() => setEmbedModalProduct(null)}
+          >
+            <div
+              className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
+                    Checkout Popup Embebido · 0% PCI
+                  </p>
+                  <h3 className="mt-0.5 text-base font-bold text-slate-900">
+                    Incrustar: {embedModalProduct.name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEmbedModalProduct(null)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  ✕
+                </button>
+              </div>
+              <p className="mt-2 text-xs leading-5 text-slate-600">
+                Pega estas líneas en tu landing (HTML, WordPress, Framer, Webflow o Carrd). Al hacer clic se abrirá el checkout en modal sin sacar al cliente de tu sitio.
+              </p>
+              <pre className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs leading-6 text-slate-800">
+                {snippet}
+              </pre>
+              <div className="mt-4 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEmbedModalProduct(null)}
+                  className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cerrar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(snippet);
+                    setEmbedCopied(true);
+                    window.setTimeout(() => setEmbedCopied(false), 1800);
+                  }}
+                  className="btn-primary rounded-lg px-4 py-2 text-xs font-semibold text-white"
+                >
+                  {embedCopied ? "✓ ¡Código copiado!" : "Copiar snippet HTML"}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

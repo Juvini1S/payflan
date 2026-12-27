@@ -26,6 +26,7 @@ export interface StorefrontStore {
   supportEmail: string | null;
   whatsappNumber?: string | null;
   whatsappGreeting?: string | null;
+  reviewStats?: { average: number; count: number } | null;
 }
 
 export interface StorefrontGateway {
@@ -54,6 +55,7 @@ export interface StorefrontProduct {
   fileCount: number;
   variantCount: number;
   minVariantPriceCents: number | null;
+  reviewStats?: { average: number; count: number } | null;
 }
 
 export function StorefrontView(props: {
@@ -292,17 +294,30 @@ export function StorefrontView(props: {
 
               {/* Trust Highlights */}
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
+                {props.store.reviewStats && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-800 ring-1 ring-amber-200/80 tabular-nums">
+                    ★ {props.store.reviewStats.average.toFixed(1)} ·{" "}
+                    {props.store.reviewStats.count}{" "}
+                    {isEs ? "reseñas verificadas" : "verified reviews"}
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1.5">
                   <span className="text-teal-600">✓</span>
-                  Activación y entrega al instante
+                  {isEs
+                    ? "Activación y entrega al instante"
+                    : "Instant delivery & activation"}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="text-teal-600">✓</span>
-                  Checkout seguro PCI-free
+                  {isEs
+                    ? "Checkout seguro PCI-free"
+                    : "PCI-free secure checkout"}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="text-teal-600">✓</span>
-                  Portal de compras y licencias 24/7
+                  {isEs
+                    ? "Portal de compras y licencias 24/7"
+                    : "24/7 Customer Portal & receipts"}
                 </span>
               </div>
             </div>
@@ -310,7 +325,7 @@ export function StorefrontView(props: {
             {props.enabledGatewayNames.length > 0 && (
               <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] lg:max-w-xs">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Métodos de pago aceptados
+                  {isEs ? "Métodos de pago aceptados" : "Accepted payment methods"}
                 </p>
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {props.enabledGatewayNames.map((name) => (
@@ -343,7 +358,7 @@ export function StorefrontView(props: {
                   : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               }`}
             >
-              Todos ({props.products.length})
+              {isEs ? "Todos" : "All"} ({props.products.length})
             </button>
             {categories.map((cat) => (
               <button
@@ -383,7 +398,7 @@ export function StorefrontView(props: {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar productos..."
+                placeholder={isEs ? "Buscar productos..." : "Search products..."}
                 className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-8 text-sm"
               />
               {search && (
@@ -468,9 +483,16 @@ export function StorefrontView(props: {
 
                   {/* Card Body */}
                   <div className="flex flex-1 flex-col p-5">
-                    <h2 className="text-base font-bold tracking-tight text-slate-950 transition group-hover:text-teal-700">
-                      {product.name}
-                    </h2>
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="text-base font-bold tracking-tight text-slate-950 transition group-hover:text-teal-700">
+                        {product.name}
+                      </h2>
+                      {product.reviewStats && (
+                        <span className="shrink-0 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold text-amber-700 tabular-nums">
+                          ★ {product.reviewStats.average.toFixed(1)} ({product.reviewStats.count})
+                        </span>
+                      )}
+                    </div>
 
                     <p className="mt-2 line-clamp-2 flex-1 text-sm leading-6 text-slate-600">
                       {localizeBilingualText(product.description, props.locale) ||
@@ -543,7 +565,7 @@ export function StorefrontView(props: {
                             </button>
                           )}
                         <span className="btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold transition">
-                          Ver producto →
+                          {isEs ? "Ver producto →" : "View product →"}
                         </span>
                       </div>
                     </div>

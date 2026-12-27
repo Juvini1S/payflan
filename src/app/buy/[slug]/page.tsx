@@ -16,6 +16,7 @@ import { parseCurrencyRates } from "@/lib/currency";
 import { isDemoMode } from "@/lib/demo-mode";
 import { getEnv } from "@/lib/env";
 import { parseGatewayFeeConfig } from "@/lib/pricing";
+import { getProductReviewsPublic } from "@/lib/reviews.service";
 import { resolveStoreForRequest } from "@/lib/store-resolver";
 import { CheckoutForm } from "@/components/CheckoutForm";
 import { ConversionPixels } from "@/components/ConversionPixels";
@@ -63,6 +64,7 @@ export default async function BuyProductPage(props: {
     currency?: string;
     seats?: string;
     renew?: string;
+    embed?: string;
   }>;
 }) {
   const { slug } = await props.params;
@@ -108,30 +110,35 @@ export default async function BuyProductPage(props: {
   if (!resolvedStore || !product) notFound();
   const store = resolvedStore;
 
-  const [variants, gateways, auth, bumpCandidate] = await Promise.all([
-    db.query.productVariants.findMany({
-      where: and(
-        eq(productVariants.productId, product.id),
-        eq(productVariants.active, true),
-      ),
-    }),
-    db.query.gatewayConfigs.findMany({
-      where: and(
-        eq(gatewayConfigs.storeId, store.id),
-        eq(gatewayConfigs.enabled, true),
-      ),
-    }),
-    requireSession().catch(() => null),
-    product.orderBumpProductId && product.orderBumpProductId !== product.id
-      ? db.query.products.findFirst({
-          where: and(
-            eq(products.id, product.orderBumpProductId),
-            eq(products.storeId, store.id),
-            eq(products.status, "published"),
-          ),
-        })
-      : Promise.resolve(undefined),
-  ]);
+  const [variants, gateways, auth, bumpCandidate, reviewsSummary] =
+    await Promise.all([
+      db.query.productVariants.findMany({
+        where: and(
+          eq(productVariants.productId, product.id),
+          eq(productVariants.active, true),
+        ),
+      }),
+      db.query.gatewayConfigs.findMany({
+        where: and(
+          eq(gatewayConfigs.storeId, store.id),
+          eq(gatewayConfigs.enabled, true),
+        ),
+      }),
+      requireSession().catch(() => null),
+      product.orderBumpProductId && product.orderBumpProductId !== product.id
+        ? db.query.products.findFirst({
+            where: and(
+              eq(products.id, product.orderBumpProductId),
+              eq(products.storeId, store.id),
+              eq(products.status, "published"),
+            ),
+          })
+        : Promise.resolve(undefined),
+      getProductReviewsPublic(product.id, 6).catch(() => ({
+        stats: null,
+        reviews: [],
+      })),
+    ]);
 
   const activeOrderBump =
     bumpCandidate &&
@@ -261,8 +268,11 @@ export default async function BuyProductPage(props: {
         )
       : 0;
 
+  const isEmbedMode = search.embed === "1";
+
   return (
     <div className="min-h-screen bg-[#fafafa] text-slate-900">
+      {!isEmbedMode && (
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-2.5">
@@ -296,15 +306,18 @@ export default async function BuyProductPage(props: {
           </div>
         </div>
       </header>
+      )}
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
+      <main className={`mx-auto max-w-6xl ${isEmbedMode ? "px-4 py-5 sm:px-5" : "px-4 py-8 sm:px-6 lg:py-12"}`}>
         <CheckoutForm
           locale={locale}
+          embedMode={isEmbedMode}
           storeId={store.id}
           storeName={store.name}
           storeColor={store.primaryColor || "#0f766e"}
           storeBaseCurrency={store.defaultCurrency}
           storeWhatsAppNumber={store.whatsappNumber}
+          storeCollectTaxId={Boolean(store.collectTaxId)}
           currencyRates={parseCurrencyRates(store.currencyRatesJson)}
           product={{
             id: product.id,
@@ -360,6 +373,7 @@ export default async function BuyProductPage(props: {
           initialExtraSeats={initialExtraSeats}
           renewLicense={activeRenewLicense}
           orderBump={activeOrderBump}
+          reviewsSummary={reviewsSummary}
         />
         <ConversionPixels
           metaPixelId={store.metaPixelId}

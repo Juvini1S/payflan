@@ -494,7 +494,10 @@ export function logSecurityEvent(params: {
   console.warn(`[SECURITY] ${JSON.stringify(payload)}`);
 }
 
-export function buildContentSecurityPolicy(isDev: boolean): string {
+export function buildContentSecurityPolicy(
+  isDev: boolean,
+  allowExternalEmbed = false,
+): string {
   const scriptSrc = [
     "'self'",
     "'unsafe-inline'",
@@ -520,6 +523,8 @@ export function buildContentSecurityPolicy(isDev: boolean): string {
     "frame-src 'self' https://www.paypal.com https://www.sandbox.paypal.com https://*.paypal.com https://app.recurrente.com https://checkout.recurrente.com https://js.stripe.com https://hooks.stripe.com https://whop.com https://sandbox.whop.com https://*.whop.com https://cdn.whop.com",
     "object-src 'none'",
     "base-uri 'self'",
-    "frame-ancestors 'self'",
+    allowExternalEmbed
+      ? "frame-ancestors https: http://localhost:* http://127.0.0.1:*"
+      : "frame-ancestors 'self'",
   ].join("; ");
 }

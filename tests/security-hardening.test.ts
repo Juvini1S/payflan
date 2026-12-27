@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildContentSecurityPolicy,
   burnOtpHash,
   checkOtpHashAllowed,
   generateSecureOrderNumber,
@@ -155,4 +156,12 @@ test("WhatsApp helper normalizes E.164 numbers and builds safe wa.me links", () 
   const url = buildWhatsAppUrl("+502 5555-1234", msg);
   assert.ok(url?.startsWith("https://wa.me/50255551234?text="));
   assert.equal(buildWhatsAppUrl("invalid", msg), null);
+});
+
+test("CSP enforces strict frame-ancestors by default and only allows HTTPS embeds when explicitly opted in", () => {
+  const defaultCsp = buildContentSecurityPolicy(false, false);
+  assert.match(defaultCsp, /frame-ancestors 'self'/);
+
+  const embedCsp = buildContentSecurityPolicy(false, true);
+  assert.match(embedCsp, /frame-ancestors https: http:\/\/localhost:\* http:\/\/127\.0\.0\.1:\*/);
 });

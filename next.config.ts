@@ -25,11 +25,10 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
           {
             key: "Permissions-Policy",
             value:
-              'camera=(), microphone=(), geolocation=(), payment=(self "https://www.paypal.com" "https://app.recurrente.com")',
+              'camera=(), microphone=(), geolocation=(), payment=(self "https://www.paypal.com" "https://app.recurrente.com" "https://whop.com" "https://sandbox.whop.com")',
           },
         ],
       },

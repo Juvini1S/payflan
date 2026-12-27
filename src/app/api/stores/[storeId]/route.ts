@@ -80,6 +80,7 @@ const updateStoreSchema = z.object({
     .nullable()
     .optional(),
   abandonedRecoveryEnabled: z.boolean().optional(),
+  collectTaxId: z.boolean().optional(),
   isDefault: z.boolean().optional(),
 });
 
@@ -349,6 +350,9 @@ export async function PATCH(
           : {}),
         ...(body.abandonedRecoveryEnabled !== undefined
           ? { abandonedRecoveryEnabled: body.abandonedRecoveryEnabled }
+          : {}),
+        ...(body.collectTaxId !== undefined
+          ? { collectTaxId: body.collectTaxId }
           : {}),
         ...(cleanEmailCustomizationJson !== undefined
           ? { emailCustomizationJson: cleanEmailCustomizationJson }

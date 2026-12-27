@@ -47,11 +47,13 @@ const PAYPAL_SUPPORTED_CURRENCIES = new Set([
 
 export function CheckoutForm(props: {
   locale?: AppLocale;
+  embedMode?: boolean;
   storeId: string;
   storeName: string;
   storeColor: string;
   storeBaseCurrency: string;
   storeWhatsAppNumber?: string | null;
+  storeCollectTaxId?: boolean;
   currencyRates: CurrencyRatesMap;
   product: {
     id: string;
@@ -111,11 +113,23 @@ export function CheckoutForm(props: {
     currency: string;
     overridePriceCents: number | null;
   };
+  reviewsSummary?: {
+    stats: { average: number; count: number } | null;
+    reviews: Array<{
+      id: string;
+      authorName: string;
+      rating: number;
+      comment: string;
+      createdAt: string;
+    }>;
+  };
 }) {
   const isEs = props.locale === "es";
   const router = useRouter();
   const [email, setEmail] = useState(props.prefillEmail);
   const [name, setName] = useState("");
+  const [taxId, setTaxId] = useState("");
+  const [taxName, setTaxName] = useState("");
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [includeOrderBump, setIncludeOrderBump] = useState(false);
   const [variantId, setVariantId] = useState(props.preselectedVariantId);
@@ -446,6 +460,12 @@ export function CheckoutForm(props: {
             : undefined,
         customData: {
           ...(marketingOptIn ? { marketing_opt_in: "true" } : {}),
+          ...(props.storeCollectTaxId && taxId.trim()
+            ? { tax_id: taxId.trim().slice(0, 60) }
+            : {}),
+          ...(props.storeCollectTaxId && taxName.trim()
+            ? { tax_name: taxName.trim().slice(0, 120) }
+            : {}),
           ...(props.renewLicense
             ? { renew_license_id: props.renewLicense.id }
             : {}),
@@ -516,6 +536,18 @@ export function CheckoutForm(props: {
             mode: data.gatewayMode === "sandbox" ? "sandbox" : "live",
             fingerprint: checkoutFingerprint,
           });
+          return;
+        }
+        if (props.embedMode && window.self !== window.top) {
+          try {
+            window.parent.postMessage(
+              { type: "payflan:redirect", url: data.checkoutUrl },
+              "*",
+            );
+          } catch {
+            // fallback below
+          }
+          window.open(data.checkoutUrl, "_top");
           return;
         }
         window.location.href = data.checkoutUrl;
@@ -885,6 +917,64 @@ export function CheckoutForm(props: {
             </div>
           </div>
         )}
+
+        {/* Verified Buyer Reviews (only shown when real verified reviews exist) */}
+        {props.reviewsSummary &&
+          props.reviewsSummary.reviews.length > 0 &&
+          props.reviewsSummary.stats && (
+            <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    {isEs ? "Reseñas verificadas" : "Verified reviews"}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {isEs
+                      ? "Solo compradores con orden pagada"
+                      : "Verified paid buyers only"}
+                  </p>
+                </div>
+                <div className="text-right tabular-nums">
+                  <p className="text-base font-extrabold text-slate-900">
+                    <span className="text-amber-500">★</span>{" "}
+                    {props.reviewsSummary.stats.average.toFixed(1)}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {props.reviewsSummary.stats.count}{" "}
+                    {props.reviewsSummary.stats.count === 1
+                      ? isEs ? "reseña" : "review"
+                      : isEs ? "reseñas" : "reviews"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {props.reviewsSummary.reviews.slice(0, 4).map((rev) => (
+                  <div key={rev.id} className="py-3 first:pt-1 last:pb-0">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-900">
+                        {rev.authorName}
+                      </span>
+                      <span className="text-amber-500">
+                        {"★".repeat(rev.rating)}
+                        <span className="text-slate-200">
+                          {"★".repeat(5 - rev.rating)}
+                        </span>
+                      </span>
+                    </div>
+                    {rev.comment && (
+                      <p className="mt-1 text-xs leading-5 text-slate-600">
+                        {rev.comment}
+                      </p>
+                    )}
+                    <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                      ✓ {isEs ? "Compra verificada" : "Verified purchase"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
       </section>
 
       {/* RIGHT COLUMN — Unified PCI-Free Payment Panel */}
@@ -939,6 +1029,48 @@ export function CheckoutForm(props: {
                   placeholder={isEs ? "Tu nombre" : "Your name"}
                   className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/15"
                 />
+              </div>
+            )}
+
+            {props.storeCollectTaxId && (
+              <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                    {isEs
+                      ? "Datos fiscales (opcional)"
+                      : "Tax / Billing ID (optional)"}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTaxId("CF");
+                      setTaxName(isEs ? "Consumidor Final" : "Final Consumer");
+                    }}
+                    className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    CF
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={taxId}
+                    onChange={(e) => setTaxId(e.target.value)}
+                    placeholder={isEs ? "NIT / RFC / Tax ID" : "Tax ID / VAT"}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs"
+                  />
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={taxName}
+                    onChange={(e) => setTaxName(e.target.value)}
+                    placeholder={
+                      isEs ? "Nombre o Razón Social" : "Legal / Company name"
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
               </div>
             )}
 

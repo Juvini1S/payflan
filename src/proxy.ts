@@ -64,9 +64,12 @@ function applySecurityHeaders(
   isHttps: boolean,
   isDev: boolean,
   pathname: string,
+  allowExternalEmbed = false,
 ): NextResponse {
   response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("X-Frame-Options", "SAMEORIGIN");
+  if (!allowExternalEmbed) {
+    response.headers.set("X-Frame-Options", "SAMEORIGIN");
+  }
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set(
     "Permissions-Policy",
@@ -82,7 +85,7 @@ function applySecurityHeaders(
       "Content-Security-Policy",
       pathname.startsWith("/api/")
         ? "default-src 'none'; frame-ancestors 'none'"
-        : buildContentSecurityPolicy(isDev),
+        : buildContentSecurityPolicy(isDev, allowExternalEmbed),
     );
   }
   if (isHttps && !isDev) {
@@ -252,7 +255,25 @@ export function proxy(request: NextRequest) {
     return applySecurityHeaders(res, isHttps, isDev, pathname);
   }
 
-  return applySecurityHeaders(NextResponse.next(), isHttps, isDev, pathname);
+  const isEmbeddableCheckout =
+    pathname.startsWith("/buy/") &&
+    request.nextUrl.searchParams.get("embed") === "1";
+
+  if (pathname === "/embed.js") {
+    const embedRes = NextResponse.next();
+    embedRes.headers.set("Access-Control-Allow-Origin", "*");
+    embedRes.headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+    embedRes.headers.set("Cache-Control", "public, max-age=3600");
+    return applySecurityHeaders(embedRes, isHttps, isDev, pathname);
+  }
+
+  return applySecurityHeaders(
+    NextResponse.next(),
+    isHttps,
+    isDev,
+    pathname,
+    isEmbeddableCheckout,
+  );
 }
 
 export const config = {

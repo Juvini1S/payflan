@@ -561,12 +561,23 @@ export function CustomerPortalWorkspace(props: {
             <p className="text-base font-extrabold text-slate-950 tabular-nums">
               {formatMoney(order.totalCents, order.currency)}
             </p>
-            <Link
-              href={`/order/${order.id}`}
-              className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
-            >
-              {isEs ? "Ver recibo →" : "View receipt →"}
-            </Link>
+            <div className="mt-1 flex items-center justify-end gap-2.5 text-xs font-semibold">
+              {order.status === "paid" && (
+                <Link
+                  href={`/order/${order.id}/receipt`}
+                  target="_blank"
+                  className="text-slate-600 hover:text-slate-900 hover:underline"
+                >
+                  PDF
+                </Link>
+              )}
+              <Link
+                href={`/order/${order.id}`}
+                className="inline-flex items-center gap-1 text-teal-700 hover:underline"
+              >
+                {isEs ? "Ver recibo →" : "View receipt →"}
+              </Link>
+            </div>
           </div>
         </div>
 

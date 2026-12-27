@@ -15,6 +15,10 @@ import type {
   StorefrontStore,
 } from "@/components/StorefrontView";
 import { parseGatewayFeeConfig } from "./pricing";
+import {
+  getReviewStatsByProductIds,
+  getReviewStatsByStoreIds,
+} from "./reviews.service";
 
 export async function loadStorefrontData(
   store: typeof stores.$inferSelect,
@@ -26,30 +30,36 @@ export async function loadStorefrontData(
   enabledGateways: StorefrontGateway[];
 }> {
   const db = await getDb();
-  const [publishedProducts, variants, files, gateways] = await Promise.all([
-    db.query.products.findMany({
-      where: and(
-        eq(products.storeId, store.id),
-        eq(products.status, "published"),
-      ),
-      orderBy: [desc(products.createdAt)],
-    }),
-    db.query.productVariants.findMany({
-      where: and(
-        eq(productVariants.storeId, store.id),
-        eq(productVariants.active, true),
-      ),
-    }),
-    db.query.productFiles.findMany({
-      where: eq(productFiles.storeId, store.id),
-    }),
-    db.query.gatewayConfigs.findMany({
-      where: and(
-        eq(gatewayConfigs.storeId, store.id),
-        eq(gatewayConfigs.enabled, true),
-      ),
-    }),
-  ]);
+  const [publishedProducts, variants, files, gateways, storeReviewMap] =
+    await Promise.all([
+      db.query.products.findMany({
+        where: and(
+          eq(products.storeId, store.id),
+          eq(products.status, "published"),
+        ),
+        orderBy: [desc(products.createdAt)],
+      }),
+      db.query.productVariants.findMany({
+        where: and(
+          eq(productVariants.storeId, store.id),
+          eq(productVariants.active, true),
+        ),
+      }),
+      db.query.productFiles.findMany({
+        where: eq(productFiles.storeId, store.id),
+      }),
+      db.query.gatewayConfigs.findMany({
+        where: and(
+          eq(gatewayConfigs.storeId, store.id),
+          eq(gatewayConfigs.enabled, true),
+        ),
+      }),
+      getReviewStatsByStoreIds([store.id]).catch(() => new Map()),
+    ]);
+
+  const productReviewMap = await getReviewStatsByProductIds(
+    publishedProducts.map((p) => p.id),
+  ).catch(() => new Map());
 
   const includeSandbox = Boolean(options?.includeSandbox);
   const visibleGateways = includeSandbox
@@ -111,6 +121,7 @@ export async function loadStorefrontData(
       fileCount: prodFiles.length,
       variantCount: prodVariants.length,
       minVariantPriceCents,
+      reviewStats: productReviewMap.get(p.id) ?? null,
     };
   });
 
@@ -127,6 +138,7 @@ export async function loadStorefrontData(
       supportEmail: store.supportEmail,
       whatsappNumber: store.whatsappNumber,
       whatsappGreeting: store.whatsappGreeting,
+      reviewStats: storeReviewMap.get(store.id) ?? null,
     },
     products: storefrontProducts,
     enabledGatewayNames,

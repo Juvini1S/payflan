@@ -61,6 +61,9 @@ export const stores = sqliteTable(
     })
       .notNull()
       .default(false),
+    collectTaxId: integer("collect_tax_id", { mode: "boolean" })
+      .notNull()
+      .default(false),
     isDefault: integer("is_default", { mode: "boolean" })
       .notNull()
       .default(false),
@@ -544,5 +547,33 @@ export const issuedProLicenses = sqliteTable(
   (t) => [
     index("idx_issued_pro_email").on(t.holderEmail),
     index("idx_issued_pro_created").on(t.createdAt),
+  ],
+);
+
+export const productReviews = sqliteTable(
+  "product_reviews",
+  {
+    id: text("id").primaryKey(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    customerEmail: text("customer_email").notNull(),
+    authorName: text("author_name").notNull(),
+    rating: integer("rating").notNull(), // 1..5
+    comment: text("comment").notNull().default(""),
+    hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("uniq_product_reviews_order").on(t.orderId),
+    index("idx_product_reviews_product").on(t.productId),
+    index("idx_product_reviews_store").on(t.storeId),
   ],
 );
