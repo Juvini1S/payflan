@@ -11,6 +11,7 @@ import {
 } from "../src/lib/security";
 import {
   computeOrderBumpPrices,
+  parseCartItemsSnapshot,
   parseOrderBumpSnapshot,
 } from "../src/lib/order-bump";
 import {
@@ -202,4 +203,25 @@ test("localizeCommonLabel and GTX payload parser translate standard labels clean
     sourceLocale: "es",
   });
   assert.equal(parseGtxTranslatePayload({ invalid: true }), null);
+});
+
+test("parseCartItemsSnapshot safely extracts valid cart items and ignores malformed entries", () => {
+  const validJson = JSON.stringify({
+    cart_items: JSON.stringify([
+      {
+        productId: "p-1",
+        name: "Template Kit",
+        quantity: 2,
+        unitPriceCents: 1500,
+        deliveryType: "mixed",
+      },
+      { productId: "", quantity: 3 },
+      { productId: "p-2", quantity: 0 },
+    ]),
+  });
+  const parsed = parseCartItemsSnapshot(validJson);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].productId, "p-1");
+  assert.equal(parsed[0].quantity, 2);
+  assert.deepEqual(parseCartItemsSnapshot("{bad"), []);
 });

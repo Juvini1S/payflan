@@ -624,6 +624,61 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     });
   }
 
+  // Also issue licenses & collect delivery notes for additional digital items in a multi-item cart
+  const extraCartDeliveryBlocks: string[] = [];
+  if (parsedCartItems.length > 1) {
+    const extraCartIds = Array.from(
+      new Set(
+        parsedCartItems
+          .map((ci) => ci.productId)
+          .filter((pid) => pid !== order.productId && pid !== bumpProduct?.id),
+      ),
+    );
+    if (extraCartIds.length > 0) {
+      const extraProds = await db.query.products.findMany({
+        where: and(
+          eq(products.storeId, order.storeId),
+          inArray(products.id, extraCartIds),
+        ),
+      });
+      for (const ep of extraProds) {
+        if (ep.deliveryContent?.trim()) {
+          extraCartDeliveryBlocks.push(
+            `--- ${ep.name} ---\n${ep.deliveryContent.trim()}`,
+          );
+        }
+        if (ep.licenseEnabled) {
+          const epLicId = crypto.randomUUID();
+          const epPrefix =
+            (ep.licensePrefix || "PAY")
+              .trim()
+              .toUpperCase()
+              .replace(/[^A-Z0-9]/g, "")
+              .slice(0, 8) || "PAY";
+          const epKey = generateLicenseKey(epPrefix, ep.licensePlan);
+          const epKeyHash = await sha256Hex(epKey);
+          await db.insert(productLicenses).values({
+            id: epLicId,
+            storeId: order.storeId,
+            productId: ep.id,
+            variantId: null,
+            orderId: order.id,
+            subscriptionId: null,
+            customerId: customer.id,
+            licenseKey: epKey,
+            licenseKeyHash: epKeyHash,
+            status: "active",
+            seatLimit: ep.baseSeatLimit ?? null,
+            expiresAt: null,
+            createdAt: now,
+            updatedAt: now,
+          });
+          extraCartDeliveryBlocks.push(`Licencia (${ep.name}): ${epKey}`);
+        }
+      }
+    }
+  }
+
   const combinedDeliveryContent = [
     product?.deliveryContent?.trim() || "",
     bumpProduct?.deliveryContent?.trim()
@@ -632,6 +687,7 @@ export async function fulfillPaidOrder(input: FulfillOrderInput) {
     issuedBumpLicense
       ? `Licencia adicional (${bumpProduct?.name ?? "Order Bump"}): ${issuedBumpLicense.licenseKey}`
       : "",
+    ...extraCartDeliveryBlocks,
   ]
     .filter(Boolean)
     .join("\n\n") || null;

@@ -30,6 +30,7 @@ import { IssuedProLedgerPanel } from "./IssuedProLedgerPanel";
 import { SecurityAuditPanel } from "./SecurityAuditPanel";
 import { StoreProSettingsPanel } from "./StoreProSettingsPanel";
 import { CustomersPanel, type CrmCustomerRow } from "./CustomersPanel";
+import { ReviewsModerationPanel } from "./ReviewsModerationPanel";
 import { OrderDetailDrawer, type DrawerOrderData } from "./OrderDetailDrawer";
 import {
   SetupChecklistPanel,
@@ -66,6 +67,7 @@ interface StoreItem {
   tiktokPixelId?: string | null;
   abandonedRecoveryEnabled?: boolean;
   collectTaxId?: boolean;
+  freeShippingThresholdCents?: number | null;
   isDefault: boolean;
 }
 
@@ -99,6 +101,7 @@ interface ProductItem {
   githubRepo?: string | null;
   pricingModel: string;
   basePriceCents: number;
+  compareAtPriceCents?: number | null;
   currency: string;
   status: string;
   licenseEnabled: boolean;
@@ -372,6 +375,7 @@ export function DashboardWorkspace(props: {
   const [editDescription, setEditDescription] = useState("");
   const [editCoverUrl, setEditCoverUrl] = useState("");
   const [editPrice, setEditPrice] = useState("");
+  const [editCompareAtPrice, setEditCompareAtPrice] = useState("");
   const [editDeliveryContent, setEditDeliveryContent] = useState("");
   const [editGithubRepo, setEditGithubRepo] = useState("");
   const [selectedDrawerOrderId, setSelectedDrawerOrderId] = useState<string | null>(
@@ -526,6 +530,12 @@ export function DashboardWorkspace(props: {
   );
   const [storeCollectTaxIdEdit, setStoreCollectTaxIdEdit] = useState(
     Boolean(activeStore?.collectTaxId),
+  );
+  const [storeFreeShipThresholdEdit, setStoreFreeShipThresholdEdit] = useState(
+    activeStore?.freeShippingThresholdCents &&
+      activeStore.freeShippingThresholdCents > 0
+      ? (activeStore.freeShippingThresholdCents / 100).toFixed(2)
+      : "",
   );
   const [runningAbandonedRecovery, setRunningAbandonedRecovery] =
     useState(false);
@@ -690,6 +700,11 @@ export function DashboardWorkspace(props: {
     setEditDescription(p.description);
     setEditCoverUrl(p.coverUrl ?? "");
     setEditPrice((p.basePriceCents / 100).toFixed(2));
+    setEditCompareAtPrice(
+      p.compareAtPriceCents && p.compareAtPriceCents > 0
+        ? (p.compareAtPriceCents / 100).toFixed(2)
+        : "",
+    );
     setEditDeliveryContent(p.deliveryContent);
     setEditIsPhysical(p.deliveryType === "physical");
     setEditStock(
@@ -1003,6 +1018,10 @@ export function DashboardWorkspace(props: {
         description: editDescription,
         coverUrl: editCoverUrl || null,
         basePriceCents: Math.round(Number(editPrice) * 100),
+        compareAtPriceCents:
+          editCompareAtPrice.trim() !== "" && Number(editCompareAtPrice) > 0
+            ? Math.round(Number(editCompareAtPrice) * 100)
+            : null,
         deliveryType: editIsPhysical ? "physical" : "mixed",
         deliveryContent: editDeliveryContent,
         stockQuantity:
@@ -1527,6 +1546,11 @@ export function DashboardWorkspace(props: {
         tiktokPixelId: storeTiktokPixelEdit.trim() || null,
         abandonedRecoveryEnabled: storeAbandonedRecoveryEdit,
         collectTaxId: storeCollectTaxIdEdit,
+        freeShippingThresholdCents:
+          storeFreeShipThresholdEdit.trim() !== "" &&
+          Number(storeFreeShipThresholdEdit) > 0
+            ? Math.round(Number(storeFreeShipThresholdEdit) * 100)
+            : null,
         allowedRedirectDomains,
         currencyRates,
         telegramAlertsEnabled: storeTgEnabled,
@@ -3720,14 +3744,35 @@ export function DashboardWorkspace(props: {
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                       placeholder="Categoría (ej. Licencias)"
                     />
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={editPrice}
-                      onChange={(e) => setEditPrice(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                      placeholder="Precio"
-                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600">
+                          Precio actual ({managingProduct.currency})
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={editPrice}
+                          onChange={(e) => setEditPrice(e.target.value)}
+                          className="mt-0.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                          placeholder="Precio"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600">
+                          Precio tachado (oferta)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={editCompareAtPrice}
+                          onChange={(e) => setEditCompareAtPrice(e.target.value)}
+                          className="mt-0.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                          placeholder="Opcional"
+                        />
+                      </div>
+                    </div>
                     <div className="space-y-2 rounded-lg border border-slate-200/80 bg-slate-50/60 p-3">
                       <p className="text-xs font-semibold text-slate-700">
                         Portada del producto
@@ -5392,6 +5437,26 @@ export function DashboardWorkspace(props: {
                 </p>
               </div>
             </label>
+
+            {(storeTypeEdit === "physical" || storeTypeEdit === "hybrid") && (
+              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <label className="block text-xs font-bold text-slate-900">
+                  Envío gratis a partir de ({storeCurrencyEdit}) — opcional
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={storeFreeShipThresholdEdit}
+                  onChange={(e) => setStoreFreeShipThresholdEdit(e.target.value)}
+                  placeholder="Ej. 250.00 (vacío = siempre cobrar envío configurado)"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Cuando el subtotal supera este monto, el envío pasa a gratis automáticamente y el carrito muestra una barra de progreso.
+                </p>
+              </div>
+            )}
             {storeTypeEdit !== "physical" && (
               <div>
                 <label className="block text-sm font-medium">
@@ -5781,12 +5846,23 @@ export function DashboardWorkspace(props: {
           </div>
         )}
 
-        {/* TAB: CUSTOMERS CRM */}
+        {/* TAB: CUSTOMERS CRM & VERIFIED REVIEWS */}
         {tab === "customers" && (
-          <CustomersPanel
-            customers={props.crmCustomers ?? []}
-            defaultCurrency={activeStore?.defaultCurrency || "GTQ"}
-          />
+          <div className="space-y-6">
+            <CustomersPanel
+              customers={props.crmCustomers ?? []}
+              defaultCurrency={activeStore?.defaultCurrency || "GTQ"}
+            />
+            {activeStore && (
+              <ReviewsModerationPanel
+                storeId={activeStore.id}
+                products={props.initialProducts.map((p) => ({
+                  id: p.id,
+                  name: p.name,
+                }))}
+              />
+            )}
+          </div>
         )}
 
         {/* TAB: SETUP CHECKLIST & RUNTIME DIAGNOSTICS */}

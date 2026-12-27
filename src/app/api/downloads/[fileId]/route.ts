@@ -3,7 +3,10 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { orders, productFiles, stores } from "@/db/schema";
 import { requireSession } from "@/lib/auth";
-import { parseOrderBumpSnapshot } from "@/lib/order-bump";
+import {
+  parseCartItemsSnapshot,
+  parseOrderBumpSnapshot,
+} from "@/lib/order-bump";
 import { sanitizeDownloadFilename } from "@/lib/security";
 import { getStorage } from "@/lib/storage";
 
@@ -63,6 +66,14 @@ export async function GET(
             !fileRecord.variantId
           ) {
             authorized = true;
+          } else {
+            const cartItems = parseCartItemsSnapshot(order.customDataJson);
+            if (
+              !fileRecord.variantId &&
+              cartItems.some((ci) => ci.productId === fileRecord.productId)
+            ) {
+              authorized = true;
+            }
           }
         }
       }

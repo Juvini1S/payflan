@@ -3,7 +3,10 @@ import "server-only";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { getEnv } from "@/lib/env";
-import { parseOrderBumpSnapshot } from "@/lib/order-bump";
+import {
+  parseCartItemsSnapshot,
+  parseOrderBumpSnapshot,
+} from "@/lib/order-bump";
 import {
   customers,
   licenseActivations,
@@ -181,19 +184,25 @@ export async function loadCustomerPortalData(input: {
     null;
 
   const bumpByOrderId = new Map<string, ReturnType<typeof parseOrderBumpSnapshot>>();
-  const bumpProductIds: string[] = [];
+  const cartItemsByOrderId = new Map<string, ReturnType<typeof parseCartItemsSnapshot>>();
+  const extraProductIds: string[] = [];
   for (const o of matchedOrders) {
     const bump = parseOrderBumpSnapshot(o.customDataJson);
     if (bump) {
       bumpByOrderId.set(o.id, bump);
-      bumpProductIds.push(bump.productId);
+      extraProductIds.push(bump.productId);
+    }
+    const cartItems = parseCartItemsSnapshot(o.customDataJson);
+    if (cartItems.length > 0) {
+      cartItemsByOrderId.set(o.id, cartItems);
+      for (const ci of cartItems) extraProductIds.push(ci.productId);
     }
   }
 
   const productIds = Array.from(
     new Set([
       ...matchedOrders.map((o) => o.productId),
-      ...bumpProductIds,
+      ...extraProductIds,
       ...matchedLicenses.map((l) => l.productId),
       ...matchedSubs.map((s) => s.productId),
     ]),
@@ -384,8 +393,15 @@ export async function loadCustomerPortalData(input: {
       const variant = o.variantId ? variantMap.get(o.variantId) : undefined;
       const bump = bumpByOrderId.get(o.id) ?? null;
       const bumpProd = bump ? productMap.get(bump.productId) : undefined;
+      const cartItems = cartItemsByOrderId.get(o.id) ?? [];
+      const extraCartProductIds = cartItems
+        .map((c) => c.productId)
+        .filter((pid) => pid !== o.productId && pid !== bump?.productId);
       const productFilesList = filesByProduct.get(o.productId) ?? [];
       const bumpFilesList = bump ? (filesByProduct.get(bump.productId) ?? []) : [];
+      const cartExtraFiles = extraCartProductIds.flatMap(
+        (pid) => filesByProduct.get(pid) ?? [],
+      );
       const eligibleFiles =
         o.status === "paid"
           ? [
@@ -397,7 +413,7 @@ export async function loadCustomerPortalData(input: {
                   sizeBytes: f.sizeBytes,
                   downloadUrl: `/api/downloads/${f.id}?orderId=${encodeURIComponent(o.id)}`,
                 })),
-              ...bumpFilesList
+              ...[...bumpFilesList, ...cartExtraFiles]
                 .filter((f) => !f.variantId)
                 .map((f) => ({
                   id: f.id,
@@ -408,6 +424,11 @@ export async function loadCustomerPortalData(input: {
             ]
           : [];
 
+      const extraCartDeliveries = extraCartProductIds
+        .map((pid) => productMap.get(pid))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p?.deliveryContent?.trim()))
+        .map((p) => `--- ${p.name} ---\n${p.deliveryContent.trim()}`);
+
       const combinedDelivery =
         o.status === "paid"
           ? [
@@ -415,6 +436,7 @@ export async function loadCustomerPortalData(input: {
               bumpProd?.deliveryContent?.trim()
                 ? `--- ${bumpProd.name} ---\n${bumpProd.deliveryContent.trim()}`
                 : "",
+              ...extraCartDeliveries,
             ]
               .filter(Boolean)
               .join("\n\n") || null

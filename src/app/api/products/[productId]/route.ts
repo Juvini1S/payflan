@@ -21,6 +21,7 @@ const updateProductSchema = z.object({
     .or(z.literal("")),
   status: z.enum(["draft", "published", "archived"]).optional(),
   basePriceCents: z.number().int().min(0).optional(),
+  compareAtPriceCents: z.number().int().min(0).nullable().optional(),
   minPriceCents: z.number().int().min(0).optional(),
   currency: z.string().length(3).optional(),
   deliveryType: z.enum(["file", "license", "text", "mixed", "physical"]).optional(),
@@ -125,6 +126,14 @@ export async function PATCH(
         ...(body.status !== undefined ? { status: body.status } : {}),
         ...(body.basePriceCents !== undefined
           ? { basePriceCents: body.basePriceCents }
+          : {}),
+        ...(body.compareAtPriceCents !== undefined
+          ? {
+              compareAtPriceCents:
+                body.compareAtPriceCents && body.compareAtPriceCents > 0
+                  ? body.compareAtPriceCents
+                  : null,
+            }
           : {}),
         ...(body.minPriceCents !== undefined
           ? { minPriceCents: body.minPriceCents }

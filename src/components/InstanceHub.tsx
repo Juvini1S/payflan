@@ -32,6 +32,7 @@ export interface HubFeaturedProduct {
   description: string;
   coverUrl: string | null;
   basePriceCents: number;
+  compareAtPriceCents?: number | null;
   minVariantPriceCents: number | null;
   currency: string;
   pricingModel: string;
@@ -502,16 +503,28 @@ export function InstanceHub(props: {
                                   {isEs ? "Desde" : "From"}
                                 </span>
                               )}
-                              <span className="text-sm font-extrabold text-slate-950">
-                                {displayCents === 0
-                                  ? isEs ? "Gratis" : "Free"
-                                  : formatMoney(displayCents, prod.currency)}
-                                {billingSuffix && (
-                                  <span className="ml-0.5 text-[11px] font-medium text-slate-500">
-                                    {billingSuffix}
-                                  </span>
-                                )}
-                              </span>
+                              <div className="flex flex-wrap items-baseline gap-1.5">
+                                <span className="text-sm font-extrabold text-slate-950">
+                                  {displayCents === 0
+                                    ? isEs ? "Gratis" : "Free"
+                                    : formatMoney(displayCents, prod.currency)}
+                                  {billingSuffix && (
+                                    <span className="ml-0.5 text-[11px] font-medium text-slate-500">
+                                      {billingSuffix}
+                                    </span>
+                                  )}
+                                </span>
+                                {prod.compareAtPriceCents &&
+                                  prod.compareAtPriceCents > displayCents &&
+                                  displayCents > 0 && (
+                                    <span className="text-[11px] text-slate-400 line-through">
+                                      {formatMoney(
+                                        prod.compareAtPriceCents,
+                                        prod.currency,
+                                      )}
+                                    </span>
+                                  )}
+                              </div>
                             </div>
                             <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800 transition group-hover:border-teal-300 group-hover:bg-teal-50/50 group-hover:text-teal-700">
                               {isEs ? "Comprar →" : "Buy →"}

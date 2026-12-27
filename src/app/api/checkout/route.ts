@@ -349,7 +349,23 @@ export async function POST(request: Request) {
             storeRates,
           )
         : 0;
-    const convertedShippingCents = Math.max(mainShippingCents, bumpShippingCents);
+    const freeShipThresholdCents =
+      store.freeShippingThresholdCents && store.freeShippingThresholdCents > 0
+        ? convertAmountCents(
+            store.freeShippingThresholdCents,
+            store.defaultCurrency,
+            checkoutCurrency,
+            store.defaultCurrency,
+            storeRates,
+          )
+        : 0;
+    const rawCombinedShippingCents = Math.max(mainShippingCents, bumpShippingCents);
+    const convertedShippingCents =
+      requiresShipping &&
+      freeShipThresholdCents > 0 &&
+      pricing.subtotalCents + bumpPriceCents >= freeShipThresholdCents
+        ? 0
+        : rawCombinedShippingCents;
     const preFeeTotalCents =
       pricing.totalCents + bumpPriceCents + convertedShippingCents;
 

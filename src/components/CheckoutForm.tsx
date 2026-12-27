@@ -58,6 +58,7 @@ export function CheckoutForm(props: {
   storeBaseCurrency: string;
   storeWhatsAppNumber?: string | null;
   storeCollectTaxId?: boolean;
+  storeFreeShippingThresholdCents?: number | null;
   currencyRates: CurrencyRatesMap;
   product: {
     id: string;
@@ -72,6 +73,7 @@ export function CheckoutForm(props: {
     pricingModel: "one_time" | "subscription" | "pwyw";
     billingInterval: string | null;
     basePriceCents: number;
+    compareAtPriceCents?: number | null;
     minPriceCents: number;
     currency: string;
     allowExtraSeats: boolean;
@@ -330,9 +332,40 @@ export function CheckoutForm(props: {
           props.currencyRates,
         )
       : 0;
-  const activeShippingCents = Math.max(mainShippingCents, bumpShippingCents);
+  const rawCombinedShippingCents = Math.max(mainShippingCents, bumpShippingCents);
+  const convertedFreeShipThreshold =
+    requiresShipping &&
+    props.storeFreeShippingThresholdCents &&
+    props.storeFreeShippingThresholdCents > 0
+      ? convertAmountCents(
+          props.storeFreeShippingThresholdCents,
+          props.storeBaseCurrency,
+          selectedCurrency,
+          props.storeBaseCurrency,
+          props.currencyRates,
+        )
+      : 0;
   const fallbackSubtotal =
     activeUnitCents * (isPhysical ? quantity : 1) + extraSeatsTotalCents;
+  const freeShippingUnlocked = Boolean(
+    requiresShipping &&
+      convertedFreeShipThreshold > 0 &&
+      fallbackSubtotal + activeOrderBumpCents >= convertedFreeShipThreshold,
+  );
+  const activeShippingCents = freeShippingUnlocked ? 0 : rawCombinedShippingCents;
+  const activeCompareAtCents =
+    !selectedVariant &&
+    props.product.pricingModel !== "pwyw" &&
+    props.product.compareAtPriceCents &&
+    props.product.compareAtPriceCents > props.product.basePriceCents
+      ? convertAmountCents(
+          props.product.compareAtPriceCents,
+          props.product.currency,
+          selectedCurrency,
+          props.storeBaseCurrency,
+          props.currencyRates,
+        )
+      : 0;
   const subtotalCents = preview ? preview.subtotalCents : fallbackSubtotal;
   const discountCents = preview ? preview.discountCents : 0;
   const totalCents =
@@ -753,6 +786,11 @@ export function CheckoutForm(props: {
               </div>
             )}
             <div className="whitespace-nowrap text-right tabular-nums">
+              {activeCompareAtCents > activeUnitCents && (
+                <span className="mr-2 text-sm text-slate-400 line-through">
+                  {formatMoney(activeCompareAtCents, activeCurrency)}
+                </span>
+              )}
               <span className="text-xl font-extrabold text-slate-950 sm:text-2xl">
                 {formatMoney(activeUnitCents, activeCurrency)}
               </span>

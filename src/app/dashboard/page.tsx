@@ -456,6 +456,7 @@ export default async function DashboardPage(props: {
         tiktokPixelId: s.tiktokPixelId,
         abandonedRecoveryEnabled: s.abandonedRecoveryEnabled,
         collectTaxId: s.collectTaxId,
+        freeShippingThresholdCents: s.freeShippingThresholdCents ?? null,
         isDefault: s.isDefault,
       }))}
       initialProducts={storeProducts.map((p) => ({

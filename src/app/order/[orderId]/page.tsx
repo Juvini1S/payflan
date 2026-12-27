@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { eq } from "drizzle-orm";
+import { inArray, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   orders,
@@ -29,7 +29,10 @@ import { ReviewSubmitCard } from "@/components/ReviewSubmitCard";
 import { getAppUrl } from "@/lib/env";
 import { getServerLocale } from "@/lib/i18n.server";
 import { splitTextWithUrls } from "@/lib/linkify";
-import { parseOrderBumpSnapshot } from "@/lib/order-bump";
+import {
+  parseCartItemsSnapshot,
+  parseOrderBumpSnapshot,
+} from "@/lib/order-bump";
 import {
   buildBankProofWhatsAppMessage,
   buildOrderSupportWhatsAppMessage,
@@ -131,15 +134,25 @@ export default async function OrderStatusPage(props: {
   }
 
   const orderBump = parseOrderBumpSnapshot(order.customDataJson);
+  const cartItemsSnap = parseCartItemsSnapshot(order.customDataJson);
+  const extraCartProductIds = Array.from(
+    new Set(
+      cartItemsSnap
+        .map((c) => c.productId)
+        .filter((pid) => pid !== order.productId && pid !== orderBump?.productId),
+    ),
+  );
 
   const [
     auth,
     store,
     product,
     bumpProduct,
+    extraCartProducts,
     orderLicenses,
     mainFiles,
     bumpFiles,
+    extraCartFiles,
     existingReview,
     canWhiteLabel,
     locale,
@@ -150,6 +163,11 @@ export default async function OrderStatusPage(props: {
     orderBump
       ? db.query.products.findFirst({ where: eq(products.id, orderBump.productId) })
       : Promise.resolve(undefined),
+    extraCartProductIds.length > 0
+      ? db.query.products.findMany({
+          where: inArray(products.id, extraCartProductIds),
+        })
+      : Promise.resolve([]),
     db.query.productLicenses.findMany({
       where: eq(productLicenses.orderId, order.id),
     }),
@@ -159,6 +177,11 @@ export default async function OrderStatusPage(props: {
     orderBump
       ? db.query.productFiles.findMany({
           where: eq(productFiles.productId, orderBump.productId),
+        })
+      : Promise.resolve([]),
+    extraCartProductIds.length > 0
+      ? db.query.productFiles.findMany({
+          where: inArray(productFiles.productId, extraCartProductIds),
         })
       : Promise.resolve([]),
     db.query.productReviews.findFirst({
@@ -172,6 +195,7 @@ export default async function OrderStatusPage(props: {
   const files = [
     ...mainFiles.filter((f) => !f.variantId || f.variantId === order.variantId),
     ...bumpFiles.filter((f) => !f.variantId),
+    ...extraCartFiles.filter((f) => !f.variantId),
   ];
 
   const licensesToShow = [...orderLicenses];
@@ -303,7 +327,10 @@ export default async function OrderStatusPage(props: {
               const licProductName =
                 lic.productId === bumpProduct?.id
                   ? bumpProduct.name
-                  : product?.name || "License";
+                  : extraCartProducts.find((ep) => ep.id === lic.productId)
+                      ?.name ||
+                    product?.name ||
+                    "License";
               return (
                 <div key={lic.id} className="space-y-4">
                   <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5">
@@ -555,6 +582,37 @@ export default async function OrderStatusPage(props: {
             </div>
           </div>
         )}
+
+        {order.status === "paid" &&
+          extraCartProducts
+            .filter((ep) => ep.deliveryContent?.trim())
+            .map((ep) => (
+              <div
+                key={ep.id}
+                className="mt-4 rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4 text-sm text-slate-700"
+              >
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-800">
+                  {isEs ? "Entrega" : "Delivery"} · {ep.name}
+                </p>
+                <div className="whitespace-pre-wrap break-words leading-6">
+                  {splitTextWithUrls(ep.deliveryContent).map((seg, idx) =>
+                    seg.type === "url" ? (
+                      <a
+                        key={idx}
+                        href={seg.value}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-teal-700 underline decoration-teal-500/60 underline-offset-2 hover:text-teal-900"
+                      >
+                        {seg.value}
+                      </a>
+                    ) : (
+                      <span key={idx}>{seg.value}</span>
+                    ),
+                  )}
+                </div>
+              </div>
+            ))}
 
         {(order.status === "pending" ||
           (order.status === "paid" && product?.licenseEnabled && !license)) &&

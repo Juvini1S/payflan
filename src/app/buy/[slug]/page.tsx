@@ -345,6 +345,7 @@ export default async function BuyProductPage(props: {
           storeBaseCurrency={store.defaultCurrency}
           storeWhatsAppNumber={store.whatsappNumber}
           storeCollectTaxId={Boolean(store.collectTaxId)}
+          storeFreeShippingThresholdCents={store.freeShippingThresholdCents ?? null}
           currencyRates={parseCurrencyRates(store.currencyRatesJson)}
           product={{
             id: product.id,
@@ -362,6 +363,7 @@ export default async function BuyProductPage(props: {
               | "pwyw",
             billingInterval: product.billingInterval,
             basePriceCents: product.basePriceCents,
+            compareAtPriceCents: product.compareAtPriceCents ?? null,
             minPriceCents: product.minPriceCents,
             currency: product.currency,
             allowExtraSeats: product.allowExtraSeats,

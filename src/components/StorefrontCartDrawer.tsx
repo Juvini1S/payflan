@@ -3,9 +3,15 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BankAccountInstruction } from "@/gateways/types";
+import type { AppLocale } from "@/lib/i18n";
 import { calculateGatewayFeeCents, formatMoney } from "@/lib/pricing";
+import {
+  buildBankProofWhatsAppMessage,
+  buildWhatsAppUrl,
+} from "@/lib/whatsapp";
 import { GatewayBrandIcon, getGatewayShortName } from "./GatewayBrandIcon";
 import { RecurrenteEmbeddedCheckout } from "./RecurrenteEmbeddedCheckout";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 import { WhopEmbeddedCheckout } from "./WhopEmbeddedCheckout";
 
 export interface CartDrawerProduct {
@@ -33,17 +39,21 @@ export interface CartGatewayOption {
 }
 
 export function StorefrontCartDrawer(props: {
+  locale?: AppLocale;
   open: boolean;
   onClose: () => void;
   storeId: string;
   storeName: string;
   defaultCurrency: string;
+  whatsappNumber?: string | null;
+  freeShippingThresholdCents?: number | null;
   items: CartItemEntry[];
   gateways: CartGatewayOption[];
   onUpdateQty: (productId: string, delta: number) => void;
   onRemoveItem: (productId: string) => void;
   onClearCart: () => void;
 }) {
+  const isEs = props.locale === "es";
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
@@ -51,6 +61,11 @@ export function StorefrontCartDrawer(props: {
   const [addressLine1, setAddressLine1] = useState("");
   const [city, setCity] = useState("");
   const [notes, setNotes] = useState("");
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
+  const [couponDiscountCents, setCouponDiscountCents] = useState(0);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponError, setCouponError] = useState("");
   const [selectedProvider, setSelectedProvider] = useState(
     () => props.gateways[0]?.provider ?? "",
   );
@@ -68,6 +83,7 @@ export function StorefrontCartDrawer(props: {
   } | null>(null);
   const [manualOrder, setManualOrder] = useState<{
     orderId: string;
+    orderNumber?: string;
     referenceCode: string;
     amountCents: number;
     currency: string;
@@ -84,6 +100,16 @@ export function StorefrontCartDrawer(props: {
     return () => window.removeEventListener("keydown", onKey);
   }, [props]);
 
+  // Reset coupon discount if cart items change (user can re-apply cleanly)
+  const itemsFingerprint = props.items
+    .map((i) => `${i.product.id}:${i.quantity}`)
+    .join("|");
+  useEffect(() => {
+    if (!appliedCoupon) return;
+    setCouponDiscountCents(0);
+    setAppliedCoupon(null);
+  }, [itemsFingerprint]);
+
   if (!props.open) return null;
 
   const currency =
@@ -95,7 +121,7 @@ export function StorefrontCartDrawer(props: {
     (sum, i) => sum + i.product.basePriceCents * i.quantity,
     0,
   );
-  const shippingCents = hasPhysical
+  const rawShippingCents = hasPhysical
     ? Math.max(
         0,
         ...props.items
@@ -103,10 +129,26 @@ export function StorefrontCartDrawer(props: {
           .map((i) => i.product.shippingCents ?? 0),
       )
     : 0;
+  const freeThreshold =
+    hasPhysical &&
+    props.freeShippingThresholdCents &&
+    props.freeShippingThresholdCents > 0
+      ? props.freeShippingThresholdCents
+      : 0;
+  const freeShippingUnlocked =
+    freeThreshold > 0 && subtotalCents >= freeThreshold;
+  const remainingForFreeShipping = Math.max(0, freeThreshold - subtotalCents);
+  const freeShipProgressPct =
+    freeThreshold > 0
+      ? Math.min(100, Math.round((subtotalCents / freeThreshold) * 100))
+      : 0;
+
+  const shippingCents = freeShippingUnlocked ? 0 : rawShippingCents;
   const activeGateway =
     props.gateways.find((g) => g.provider === selectedProvider) ??
     props.gateways[0];
-  const preFeeTotalCents = subtotalCents + shippingCents;
+  const preFeeTotalCents =
+    Math.max(0, subtotalCents - couponDiscountCents) + shippingCents;
   const gatewayFeeCents =
     preFeeTotalCents > 0 && activeGateway
       ? calculateGatewayFeeCents(preFeeTotalCents, {
@@ -116,11 +158,62 @@ export function StorefrontCartDrawer(props: {
       : 0;
   const grandTotalCents = preFeeTotalCents + gatewayFeeCents;
 
+  async function handleApplyCoupon() {
+    const code = couponInput.trim().toUpperCase();
+    if (!code || props.items.length === 0) return;
+    setCouponLoading(true);
+    setCouponError("");
+    try {
+      const res = await fetch("/api/checkout/cart/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeId: props.storeId,
+          currency,
+          couponCode: code,
+          items: props.items.map((i) => ({
+            productId: i.product.id,
+            quantity: i.quantity,
+          })),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        discountCents?: number;
+        couponCode?: string | null;
+      };
+      if (!res.ok || !data.couponCode) {
+        throw new Error(
+          data.error ||
+            (isEs ? "Cupón inválido." : "Invalid discount code."),
+        );
+      }
+      setAppliedCoupon(data.couponCode);
+      setCouponDiscountCents(data.discountCents ?? 0);
+    } catch (err) {
+      setAppliedCoupon(null);
+      setCouponDiscountCents(0);
+      setCouponError(
+        err instanceof Error
+          ? err.message
+          : isEs
+            ? "Cupón inválido."
+            : "Invalid discount code.",
+      );
+    } finally {
+      setCouponLoading(false);
+    }
+  }
+
   async function handleCheckout() {
     setError("");
     const cleanEmail = email.trim();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setError("Ingresa un correo electrónico válido.");
+      setError(
+        isEs
+          ? "Ingresa un correo electrónico válido."
+          : "Enter a valid email address.",
+      );
       return;
     }
     if (
@@ -130,12 +223,20 @@ export function StorefrontCartDrawer(props: {
         addressLine1.trim().length < 4 ||
         city.trim().length < 2)
     ) {
-      setError("Completa tus datos de envío (nombre, WhatsApp, dirección y ciudad).");
+      setError(
+        isEs
+          ? "Completa tus datos de envío (nombre, WhatsApp, dirección y ciudad)."
+          : "Please complete your shipping details (name, phone, address, and city).",
+      );
       return;
     }
     const provider = grandTotalCents === 0 ? "free" : activeGateway?.provider;
     if (!provider) {
-      setError("Esta tienda aún no tiene pasarelas de pago configuradas.");
+      setError(
+        isEs
+          ? "Esta tienda aún no tiene pasarelas de pago configuradas."
+          : "This store doesn't have a payment gateway configured yet.",
+      );
       return;
     }
 
@@ -149,6 +250,7 @@ export function StorefrontCartDrawer(props: {
           gatewayProvider: provider,
           customerEmail: cleanEmail,
           customerName: fullName.trim() || undefined,
+          couponCode: appliedCoupon || undefined,
           currency,
           items: props.items.map((i) => ({
             productId: i.product.id,
@@ -169,6 +271,7 @@ export function StorefrontCartDrawer(props: {
         error?: string;
         flow?: string;
         orderId?: string;
+        orderNumber?: string;
         gatewayMode?: string;
         gatewaySessionId?: string;
         checkoutUrl?: string;
@@ -183,7 +286,12 @@ export function StorefrontCartDrawer(props: {
         };
       };
       if (!res.ok) {
-        throw new Error(data.error || "No se pudo iniciar el pago del carrito.");
+        throw new Error(
+          data.error ||
+            (isEs
+              ? "No se pudo iniciar el pago del carrito."
+              : "Could not start cart checkout."),
+        );
       }
 
       if (data.flow === "instant" && data.successUrl) {
@@ -228,17 +336,49 @@ export function StorefrontCartDrawer(props: {
         form.submit();
         return;
       }
-      if (data.flow === "manual_instructions" && data.instructions && data.orderId) {
-        setManualOrder({ orderId: data.orderId, ...data.instructions });
+      if (
+        data.flow === "manual_instructions" &&
+        data.instructions &&
+        data.orderId
+      ) {
+        setManualOrder({
+          orderId: data.orderId,
+          orderNumber: data.orderNumber,
+          ...data.instructions,
+        });
         return;
       }
-      throw new Error("Respuesta inesperada del servidor.");
+      throw new Error(
+        isEs ? "Respuesta inesperada del servidor." : "Unexpected server response.",
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error en el checkout.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEs
+            ? "Error en el checkout."
+            : "Checkout error.",
+      );
     } finally {
       setBusy(false);
     }
   }
+
+  const manualWhatsAppUrl = manualOrder
+    ? buildWhatsAppUrl(
+        props.whatsappNumber,
+        buildBankProofWhatsAppMessage({
+          storeName: props.storeName,
+          orderNumber: manualOrder.orderNumber || manualOrder.referenceCode,
+          formattedTotal: formatMoney(
+            manualOrder.amountCents,
+            manualOrder.currency,
+          ),
+          referenceCode: manualOrder.referenceCode,
+          locale: props.locale ?? "en",
+        }),
+      )
+    : null;
 
   return (
     <div
@@ -252,16 +392,23 @@ export function StorefrontCartDrawer(props: {
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              Tu carrito ({props.items.reduce((s, i) => s + i.quantity, 0)})
+              {isEs ? "Tu carrito" : "Your cart"} (
+              {props.items.reduce((s, i) => s + i.quantity, 0)})
             </h2>
             <p className="text-xs text-slate-500">
-              Un solo pago y un solo envío en {props.storeName}
+              {hasPhysical
+                ? isEs
+                  ? `Un solo pago y un solo envío en ${props.storeName}`
+                  : `Single checkout & combined shipping at ${props.storeName}`
+                : isEs
+                  ? `Pago único con entrega inmediata en ${props.storeName}`
+                  : `Single checkout with instant delivery at ${props.storeName}`}
             </p>
           </div>
           <button
             type="button"
             onClick={props.onClose}
-            aria-label="Cerrar carrito"
+            aria-label={isEs ? "Cerrar carrito" : "Close cart"}
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50"
           >
             ✕
@@ -300,14 +447,18 @@ export function StorefrontCartDrawer(props: {
             <div className="space-y-4">
               <div className="rounded-xl bg-teal-50 p-4">
                 <p className="text-xs font-bold uppercase text-teal-800">
-                  Transferencia / Depósito Bancario
+                  {isEs
+                    ? "Transferencia / Depósito Bancario"
+                    : "Bank Transfer / Deposit"}
                 </p>
                 <p className="mt-1 text-xl font-extrabold text-teal-950">
                   {formatMoney(manualOrder.amountCents, manualOrder.currency)}
                 </p>
                 <p className="mt-1 text-xs text-teal-900">
-                  Referencia obligatoria:{" "}
-                  <strong className="font-mono">{manualOrder.referenceCode}</strong>
+                  {isEs ? "Referencia obligatoria:" : "Required reference:"}{" "}
+                  <strong className="font-mono">
+                    {manualOrder.referenceCode}
+                  </strong>
                 </p>
               </div>
               {manualOrder.bankAccounts.map((acc, idx) => (
@@ -322,9 +473,24 @@ export function StorefrontCartDrawer(props: {
                     {acc.accountType}:{" "}
                     <strong className="font-mono">{acc.accountNumber}</strong>
                   </p>
-                  <p className="text-slate-600">Titular: {acc.accountHolder}</p>
+                  <p className="text-slate-600">
+                    {isEs ? "Titular:" : "Holder:"} {acc.accountHolder}
+                  </p>
                 </div>
               ))}
+              {manualWhatsAppUrl && (
+                <a
+                  href={manualWhatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] py-2.5 text-xs font-bold text-white transition hover:bg-[#1fb858]"
+                >
+                  <WhatsAppIcon className="h-4 w-4" />
+                  {isEs
+                    ? "Enviar comprobante por WhatsApp"
+                    : "Send transfer receipt on WhatsApp"}
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -333,15 +499,44 @@ export function StorefrontCartDrawer(props: {
                 }}
                 className="btn-primary w-full rounded-xl py-2.5 text-xs font-semibold text-white"
               >
-                Ver estado de mi pedido →
+                {isEs ? "Ver estado de mi pedido →" : "View my order status →"}
               </button>
             </div>
           ) : props.items.length === 0 ? (
             <div className="py-12 text-center text-sm text-slate-500">
-              Tu carrito está vacío. Agrega productos desde la tienda.
+              {isEs
+                ? "Tu carrito está vacío. Agrega productos desde la tienda."
+                : "Your cart is empty. Add products from the store."}
             </div>
           ) : (
             <>
+              {/* Free Shipping Progress Bar */}
+              {freeThreshold > 0 && rawShippingCents > 0 && (
+                <div
+                  className={`rounded-xl border p-3 text-xs ${
+                    freeShippingUnlocked
+                      ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+                      : "border-slate-200 bg-slate-50/70 text-slate-700"
+                  }`}
+                >
+                  <p className="font-semibold">
+                    {freeShippingUnlocked
+                      ? isEs
+                        ? "✓ ¡Envío gratis desbloqueado!"
+                        : "✓ Free shipping unlocked!"
+                      : isEs
+                        ? `Te faltan ${formatMoney(remainingForFreeShipping, currency)} para envío gratis`
+                        : `Add ${formatMoney(remainingForFreeShipping, currency)} more for free shipping`}
+                  </p>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                    <div
+                      className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+                      style={{ width: `${freeShipProgressPct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
               {/* Cart Items */}
               <div className="space-y-3">
                 {props.items.map(({ product, quantity }) => {
@@ -360,8 +555,9 @@ export function StorefrontCartDrawer(props: {
                         <p className="truncate text-sm font-semibold text-slate-900">
                           {product.name}
                         </p>
-                        <p className="text-xs text-slate-500">
-                          {formatMoney(product.basePriceCents, product.currency)} c/u
+                        <p className="text-xs text-slate-500 tabular-nums">
+                          {formatMoney(product.basePriceCents, product.currency)}{" "}
+                          {isEs ? "c/u" : "ea"}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
@@ -386,7 +582,7 @@ export function StorefrontCartDrawer(props: {
                         <button
                           type="button"
                           onClick={() => props.onRemoveItem(product.id)}
-                          aria-label="Quitar"
+                          aria-label={isEs ? "Quitar" : "Remove"}
                           className="ml-1 text-xs text-slate-400 hover:text-red-600"
                         >
                           ✕
@@ -397,17 +593,71 @@ export function StorefrontCartDrawer(props: {
                 })}
               </div>
 
+              {/* Coupon Input */}
+              <div className="space-y-1.5 border-t border-slate-200 pt-4">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) =>
+                      setCouponInput(e.target.value.toUpperCase())
+                    }
+                    placeholder={
+                      isEs ? "Código de descuento" : "Discount code"
+                    }
+                    className="flex-1 rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs uppercase"
+                  />
+                  <button
+                    type="button"
+                    disabled={couponLoading || !couponInput.trim()}
+                    onClick={() => void handleApplyCoupon()}
+                    className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    {couponLoading ? "..." : isEs ? "Aplicar" : "Apply"}
+                  </button>
+                </div>
+                {appliedCoupon && (
+                  <div className="flex items-center justify-between text-xs text-emerald-700">
+                    <span>
+                      {isEs
+                        ? `Cupón ${appliedCoupon} aplicado`
+                        : `Coupon ${appliedCoupon} applied`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCouponInput("");
+                        setAppliedCoupon(null);
+                        setCouponDiscountCents(0);
+                      }}
+                      className="underline"
+                    >
+                      {isEs ? "Quitar" : "Remove"}
+                    </button>
+                  </div>
+                )}
+                {couponError && (
+                  <p className="text-xs text-red-600">{couponError}</p>
+                )}
+              </div>
+
               {/* Buyer & Shipping Info */}
               <div className="space-y-2.5 border-t border-slate-200 pt-4">
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                  {hasPhysical ? "Contacto y datos de envío" : "Datos de contacto"}
+                  {hasPhysical
+                    ? isEs
+                      ? "Contacto y datos de envío"
+                      : "Contact & shipping details"
+                    : isEs
+                      ? "Datos de contacto"
+                      : "Contact details"}
                 </p>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Correo electrónico *"
+                  placeholder={isEs ? "Correo electrónico *" : "Email address *"}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 />
                 {hasPhysical && (
@@ -418,7 +668,7 @@ export function StorefrontCartDrawer(props: {
                         required
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Nombre completo *"
+                        placeholder={isEs ? "Nombre completo *" : "Full name *"}
                         className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
                       />
                       <input
@@ -426,7 +676,7 @@ export function StorefrontCartDrawer(props: {
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="WhatsApp / Tel *"
+                        placeholder={isEs ? "WhatsApp / Tel *" : "Phone / WhatsApp *"}
                         className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
                       />
                     </div>
@@ -435,7 +685,11 @@ export function StorefrontCartDrawer(props: {
                       required
                       value={addressLine1}
                       onChange={(e) => setAddressLine1(e.target.value)}
-                      placeholder="Dirección exacta (calle, zona, casa/apto) *"
+                      placeholder={
+                        isEs
+                          ? "Dirección exacta (calle, zona, casa/apto) *"
+                          : "Street address, apt/suite *"
+                      }
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
                     />
                     <div className="grid grid-cols-2 gap-2">
@@ -444,14 +698,16 @@ export function StorefrontCartDrawer(props: {
                         required
                         value={city}
                         onChange={(e) => setCity(e.target.value)}
-                        placeholder="Ciudad / Depto *"
+                        placeholder={isEs ? "Ciudad / Depto *" : "City / State *"}
                         className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
                       />
                       <input
                         type="text"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        placeholder="Referencia (opcional)"
+                        placeholder={
+                          isEs ? "Referencia (opcional)" : "Notes (optional)"
+                        }
                         className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
                       />
                     </div>
@@ -467,20 +723,34 @@ export function StorefrontCartDrawer(props: {
                     {formatMoney(subtotalCents, currency)}
                   </span>
                 </div>
+                {couponDiscountCents > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>
+                      {isEs ? "Descuento" : "Discount"} ({appliedCoupon})
+                    </span>
+                    <span className="font-semibold tabular-nums">
+                      -{formatMoney(couponDiscountCents, currency)}
+                    </span>
+                  </div>
+                )}
                 {hasPhysical && (
                   <div className="flex justify-between text-slate-600">
-                    <span>Envío único</span>
+                    <span>{isEs ? "Envío único" : "Shipping"}</span>
                     <span className="font-semibold tabular-nums text-slate-900">
                       {shippingCents > 0
                         ? formatMoney(shippingCents, currency)
-                        : "Gratis"}
+                        : isEs ? "Gratis" : "Free"}
                     </span>
                   </div>
                 )}
                 {gatewayFeeCents > 0 && activeGateway && (
                   <div className="flex justify-between text-slate-500">
                     <span>
-                      Comisión {getGatewayShortName(activeGateway.provider, activeGateway.displayName)}
+                      {isEs ? "Comisión" : "Processing fee"}{" "}
+                      {getGatewayShortName(
+                        activeGateway.provider,
+                        activeGateway.displayName,
+                      )}
                     </span>
                     <span className="tabular-nums">
                       {formatMoney(gatewayFeeCents, currency)}
@@ -534,8 +804,12 @@ export function StorefrontCartDrawer(props: {
                 className="btn-primary w-full rounded-xl py-3 text-sm font-semibold text-white transition disabled:opacity-60"
               >
                 {busy
-                  ? "Procesando..."
-                  : `Pagar ${formatMoney(grandTotalCents, currency)} →`}
+                  ? isEs ? "Procesando..." : "Processing..."
+                  : grandTotalCents === 0
+                    ? isEs ? "Completar gratis →" : "Complete for free →"
+                    : isEs
+                      ? `Pagar ${formatMoney(grandTotalCents, currency)} →`
+                      : `Pay ${formatMoney(grandTotalCents, currency)} →`}
               </button>
             </>
           )}

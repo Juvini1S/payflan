@@ -8,6 +8,51 @@ export interface OrderBumpSnapshot {
   deliveryType: string;
 }
 
+export interface CartItemSnapshot {
+  productId: string;
+  name: string;
+  quantity: number;
+  unitPriceCents: number;
+  deliveryType?: string;
+}
+
+/**
+ * Safely extracts server-recorded multi-item cart snapshot from `orders.customDataJson`.
+ */
+export function parseCartItemsSnapshot(
+  customDataJson: string | null | undefined,
+): CartItemSnapshot[] {
+  if (!customDataJson) return [];
+  try {
+    const meta = JSON.parse(customDataJson) as { cart_items?: string };
+    if (!meta.cart_items || typeof meta.cart_items !== "string") return [];
+    const parsed = JSON.parse(meta.cart_items);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (it): it is CartItemSnapshot =>
+          typeof it === "object" &&
+          it !== null &&
+          typeof (it as CartItemSnapshot).productId === "string" &&
+          (it as CartItemSnapshot).productId.trim().length > 0 &&
+          typeof (it as CartItemSnapshot).quantity === "number" &&
+          (it as CartItemSnapshot).quantity > 0,
+      )
+      .map((it) => ({
+        productId: it.productId,
+        name: typeof it.name === "string" ? it.name : "Producto",
+        quantity: Math.floor(it.quantity),
+        unitPriceCents:
+          typeof it.unitPriceCents === "number" && Number.isFinite(it.unitPriceCents)
+            ? Math.round(it.unitPriceCents)
+            : 0,
+        deliveryType: it.deliveryType,
+      }));
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Safely extracts a server-recorded Order Bump snapshot from `orders.customDataJson`.
  */

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { orders, products, productVariants, stores } from "@/db/schema";
+import { coupons, orders, products, productVariants, stores } from "@/db/schema";
 import type { GatewayProviderId } from "@/gateways/types";
 import { requireSession } from "@/lib/auth";
 import {
@@ -15,6 +15,7 @@ import { getAppUrl } from "@/lib/env";
 import { fulfillPaidOrder } from "@/lib/fulfillment.service";
 import { loadStoreGatewayRuntime } from "@/lib/gateways.service";
 import {
+  calculateCheckoutPrice,
   calculateGatewayFeeCents,
   parseGatewayFeeConfig,
 } from "@/lib/pricing";
@@ -25,6 +26,7 @@ const cartCheckoutSchema = z.object({
   gatewayProvider: z.string().min(1),
   customerEmail: z.string().email(),
   customerName: z.string().max(120).optional(),
+  couponCode: z.string().max(40).optional(),
   currency: z.string().length(3).optional(),
   items: z
     .array(
@@ -197,7 +199,93 @@ export async function POST(request: Request) {
       );
     }
 
-    const preFeeTotalCents = subtotalCents + maxShippingCents;
+    // Apply store free-shipping threshold if configured
+    const freeThresholdCents =
+      store.freeShippingThresholdCents && store.freeShippingThresholdCents > 0
+        ? convertAmountCents(
+            store.freeShippingThresholdCents,
+            store.defaultCurrency,
+            checkoutCurrency,
+            store.defaultCurrency,
+            storeRates,
+          )
+        : 0;
+    const effectiveShippingCents =
+      hasPhysical && freeThresholdCents > 0 && subtotalCents >= freeThresholdCents
+        ? 0
+        : maxShippingCents;
+
+    // Validate optional cart coupon
+    const cleanCouponCode = body.couponCode?.trim().toUpperCase();
+    const coupon = cleanCouponCode
+      ? await db.query.coupons.findFirst({
+          where: and(
+            eq(coupons.storeId, store.id),
+            eq(coupons.code, cleanCouponCode),
+          ),
+        })
+      : null;
+
+    let discountCents = 0;
+    let appliedCouponId: string | null = null;
+    if (cleanCouponCode) {
+      if (!coupon) {
+        return NextResponse.json(
+          { error: "El código de descuento no existe." },
+          { status: 400 },
+        );
+      }
+      if (coupon.productId && !qtyByProductId.has(coupon.productId)) {
+        return NextResponse.json(
+          { error: "Este cupón no aplica a los productos de tu carrito." },
+          { status: 400 },
+        );
+      }
+      const couponBaseCents = coupon.productId
+        ? (() => {
+            const p = matchedProducts.find((m) => m.id === coupon.productId)!;
+            const qty = qtyByProductId.get(p.id) ?? 1;
+            return (
+              convertAmountCents(
+                p.basePriceCents,
+                p.currency,
+                checkoutCurrency,
+                store.defaultCurrency,
+                storeRates,
+              ) * qty
+            );
+          })()
+        : subtotalCents;
+
+      const calc = calculateCheckoutPrice({
+        pricingModel: "one_time",
+        basePriceCents: couponBaseCents,
+        currency: checkoutCurrency,
+        productId: coupon.productId ?? matchedProducts[0].id,
+        coupon: {
+          type: coupon.type as "percent" | "fixed",
+          value: coupon.value,
+          currency: coupon.currency,
+          productId: coupon.productId,
+          maxUses: coupon.maxUses,
+          usedCount: coupon.usedCount,
+          startsAt: coupon.startsAt,
+          expiresAt: coupon.expiresAt,
+          active: coupon.active,
+        },
+      });
+      if (!calc.couponApplied) {
+        return NextResponse.json(
+          { error: calc.couponError || "Cupón inválido." },
+          { status: 400 },
+        );
+      }
+      discountCents = calc.discountCents;
+      appliedCouponId = coupon.id;
+    }
+
+    const preFeeTotalCents =
+      Math.max(0, subtotalCents - discountCents) + effectiveShippingCents;
     const now = new Date().toISOString();
     const orderId = crypto.randomUUID();
     const orderNumber = generateSecureOrderNumber();
@@ -209,6 +297,35 @@ export async function POST(request: Request) {
         : `${cartSnapshot[0].name} + ${cartSnapshot.length - 1} más (${totalUnits} artículos)`;
 
     if (preFeeTotalCents === 0) {
+      // Atomically claim coupon usage BEFORE creating $0 cart orders (prevents parallel replay)
+      let couponClaimedAtomically = false;
+      if (appliedCouponId && coupon) {
+        const claimedCoupon = await db
+          .update(coupons)
+          .set({
+            usedCount: sql`${coupons.usedCount} + 1`,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(coupons.id, coupon.id),
+              eq(coupons.active, true),
+              or(
+                isNull(coupons.maxUses),
+                lt(coupons.usedCount, coupons.maxUses),
+              ),
+            ),
+          )
+          .returning({ id: coupons.id });
+        if (claimedCoupon.length === 0) {
+          return NextResponse.json(
+            { error: "Este cupón ya alcanzó su límite de usos." },
+            { status: 409 },
+          );
+        }
+        couponClaimedAtomically = true;
+      }
+
       // Atomically claim tracked physical stock BEFORE creating $0 cart orders
       // so concurrent requests cannot oversell free physical items.
       const claimedStockItems: Array<{ productId: string; qty: number }> = [];
@@ -244,6 +361,15 @@ export async function POST(request: Request) {
                 })
                 .where(eq(products.id, prev.productId));
             }
+            if (couponClaimedAtomically && coupon) {
+              await db
+                .update(coupons)
+                .set({
+                  usedCount: sql`MAX(0, ${coupons.usedCount} - 1)`,
+                  updatedAt: now,
+                })
+                .where(eq(coupons.id, coupon.id));
+            }
             return NextResponse.json(
               { error: `"${prod.name}" se encuentra agotado.` },
               { status: 409 },
@@ -262,12 +388,12 @@ export async function POST(request: Request) {
           body.customerName?.trim() || body.shippingAddress?.fullName || "",
         productId: primaryProduct.id,
         variantId: null,
-        couponId: null,
+        couponId: appliedCouponId,
         gatewayProvider: "free",
         gatewayMode: "live",
         status: "pending",
         subtotalCents,
-        discountCents: 0,
+        discountCents,
         taxCents: 0,
         totalCents: 0,
         refundedCents: 0,
@@ -289,6 +415,7 @@ export async function POST(request: Request) {
 
       await fulfillPaidOrder({
         orderId,
+        couponAlreadyClaimed: couponClaimedAtomically,
         stockAlreadyDeducted: claimedStockItems.length > 0,
       });
       return NextResponse.json({
@@ -343,19 +470,19 @@ export async function POST(request: Request) {
         body.customerName?.trim() || body.shippingAddress?.fullName || "",
       productId: primaryProduct.id,
       variantId: null,
-      couponId: null,
+      couponId: appliedCouponId,
       gatewayProvider: adapter.metadata.id,
       gatewayMode: context.mode,
       status: "pending",
       subtotalCents,
-      discountCents: 0,
+      discountCents,
       taxCents: 0,
       totalCents: finalTotalCents,
       refundedCents: 0,
       currency: checkoutCurrency,
       extraSeats: 0,
       quantity: totalUnits,
-      shippingCents: maxShippingCents,
+      shippingCents: effectiveShippingCents,
       shippingAddressJson: body.shippingAddress
         ? JSON.stringify(body.shippingAddress)
         : null,

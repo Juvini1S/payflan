@@ -64,6 +64,7 @@ export const stores = sqliteTable(
     collectTaxId: integer("collect_tax_id", { mode: "boolean" })
       .notNull()
       .default(false),
+    freeShippingThresholdCents: integer("free_shipping_threshold_cents"),
     isDefault: integer("is_default", { mode: "boolean" })
       .notNull()
       .default(false),
@@ -138,6 +139,7 @@ export const products = sqliteTable(
     status: text("status").notNull().default("draft"), // draft | published | archived
     pricingModel: text("pricing_model").notNull().default("one_time"), // one_time | subscription | pwyw
     basePriceCents: integer("base_price_cents").notNull().default(0),
+    compareAtPriceCents: integer("compare_at_price_cents"),
     minPriceCents: integer("min_price_cents").notNull().default(0),
     currency: text("currency").notNull().default("GTQ"),
     billingInterval: text("billing_interval"), // month | year | null

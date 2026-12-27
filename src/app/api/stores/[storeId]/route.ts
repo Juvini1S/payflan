@@ -81,6 +81,7 @@ const updateStoreSchema = z.object({
     .optional(),
   abandonedRecoveryEnabled: z.boolean().optional(),
   collectTaxId: z.boolean().optional(),
+  freeShippingThresholdCents: z.number().int().min(0).nullable().optional(),
   isDefault: z.boolean().optional(),
 });
 
@@ -353,6 +354,15 @@ export async function PATCH(
           : {}),
         ...(body.collectTaxId !== undefined
           ? { collectTaxId: body.collectTaxId }
+          : {}),
+        ...(body.freeShippingThresholdCents !== undefined
+          ? {
+              freeShippingThresholdCents:
+                body.freeShippingThresholdCents &&
+                body.freeShippingThresholdCents > 0
+                  ? body.freeShippingThresholdCents
+                  : null,
+            }
           : {}),
         ...(cleanEmailCustomizationJson !== undefined
           ? { emailCustomizationJson: cleanEmailCustomizationJson }

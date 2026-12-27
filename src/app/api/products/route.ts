@@ -38,6 +38,7 @@ const createProductSchema = z.object({
   status: z.enum(["draft", "published", "archived"]).default("published"),
   pricingModel: z.enum(["one_time", "subscription", "pwyw"]).default("one_time"),
   basePriceCents: z.number().int().min(0),
+  compareAtPriceCents: z.number().int().min(0).nullable().optional(),
   minPriceCents: z.number().int().min(0).default(0),
   currency: z.string().length(3).default("GTQ"),
   billingInterval: z.enum(["month", "year"]).nullable().optional(),
@@ -175,6 +176,10 @@ export async function POST(request: Request) {
       status: body.status,
       pricingModel: body.pricingModel,
       basePriceCents: body.basePriceCents,
+      compareAtPriceCents:
+        body.compareAtPriceCents && body.compareAtPriceCents > 0
+          ? body.compareAtPriceCents
+          : null,
       minPriceCents: body.minPriceCents,
       currency,
       billingInterval: body.billingInterval ?? null,

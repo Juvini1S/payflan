@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { formatMoney } from "@/lib/pricing";
 import { PoweredByBadge } from "./PoweredByBadge";
@@ -26,6 +26,7 @@ export interface StorefrontStore {
   supportEmail: string | null;
   whatsappNumber?: string | null;
   whatsappGreeting?: string | null;
+  freeShippingThresholdCents?: number | null;
   reviewStats?: { average: number; count: number } | null;
 }
 
@@ -50,6 +51,7 @@ export interface StorefrontProduct {
   pricingModel: string;
   billingInterval: string | null;
   basePriceCents: number;
+  compareAtPriceCents?: number | null;
   currency: string;
   licenseEnabled: boolean;
   fileCount: number;
@@ -71,7 +73,84 @@ export function StorefrontView(props: {
   const isEs = props.locale === "es";
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [sortBy, setSortBy] = useState<
+    "newest" | "price_asc" | "price_desc" | "top_rated"
+  >("newest");
   const [cartOpen, setCartOpen] = useState(false);
+  const [cartItems, setCartItems] = useState<CartItemEntry[]>([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
+  const cartStorageKey = `payflan_cart_${props.store.id}`;
+
+  // Hydrate persisted cart from localStorage and sync with live product prices/stock
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(cartStorageKey);
+      if (raw) {
+        const saved = JSON.parse(raw) as Array<{
+          productId?: string;
+          quantity?: number;
+        }>;
+        if (Array.isArray(saved)) {
+          const prodMap = new Map(props.products.map((p) => [p.id, p]));
+          const restored: CartItemEntry[] = [];
+          for (const entry of saved) {
+            if (!entry.productId || !entry.quantity || entry.quantity < 1) continue;
+            const live = prodMap.get(entry.productId);
+            if (!live || live.pricingModel !== "one_time" || live.variantCount > 0) {
+              continue;
+            }
+            const maxQty =
+              live.deliveryType === "physical" &&
+              live.stockQuantity !== null &&
+              live.stockQuantity !== undefined
+                ? Math.max(0, live.stockQuantity)
+                : 50;
+            if (maxQty <= 0) continue;
+            restored.push({
+              product: {
+                id: live.id,
+                name: live.name,
+                coverUrl: live.coverUrl,
+                deliveryType: live.deliveryType || "mixed",
+                stockQuantity: live.stockQuantity,
+                shippingCents: live.shippingCents,
+                basePriceCents: live.basePriceCents,
+                currency: live.currency,
+              },
+              quantity: Math.min(maxQty, Math.floor(entry.quantity)),
+            });
+          }
+          if (restored.length > 0) setCartItems(restored);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      setCartHydrated(true);
+    }
+  }, [cartStorageKey, props.products]);
+
+  useEffect(() => {
+    if (!cartHydrated) return;
+    try {
+      if (cartItems.length === 0) {
+        window.localStorage.removeItem(cartStorageKey);
+      } else {
+        window.localStorage.setItem(
+          cartStorageKey,
+          JSON.stringify(
+            cartItems.map((i) => ({
+              productId: i.product.id,
+              quantity: i.quantity,
+            })),
+          ),
+        );
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [cartItems, cartHydrated, cartStorageKey]);
+
   const storefrontWhatsAppUrl = buildWhatsAppUrl(
     props.store.whatsappNumber,
     buildStorefrontWhatsAppMessage(
@@ -80,12 +159,15 @@ export function StorefrontView(props: {
       props.locale ?? "es",
     ),
   );
-  const [cartItems, setCartItems] = useState<CartItemEntry[]>([]);
 
+  const cartEligibleCount = props.products.filter(
+    (p) => p.pricingModel === "one_time" && p.variantCount === 0,
+  ).length;
   const supportsCart =
     props.store.storeType === "physical" ||
     props.store.storeType === "hybrid" ||
-    props.products.some((p) => p.deliveryType === "physical");
+    props.products.some((p) => p.deliveryType === "physical") ||
+    cartEligibleCount >= 2;
   const totalCartUnits = cartItems.reduce((s, i) => s + i.quantity, 0);
 
   function addToCart(product: StorefrontProduct) {
@@ -150,7 +232,7 @@ export function StorefrontView(props: {
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return props.products.filter((p) => {
+    const list = props.products.filter((p) => {
       if (
         selectedCategory !== "all" &&
         (p.category || "general").toLowerCase() !==
@@ -165,7 +247,23 @@ export function StorefrontView(props: {
         (p.category || "").toLowerCase().includes(q)
       );
     });
-  }, [props.products, search, selectedCategory]);
+    if (sortBy === "newest") return list;
+    const effectivePrice = (p: StorefrontProduct) =>
+      p.minVariantPriceCents !== null
+        ? Math.min(p.basePriceCents, p.minVariantPriceCents)
+        : p.basePriceCents;
+    return [...list].sort((a, b) => {
+      if (sortBy === "price_asc") return effectivePrice(a) - effectivePrice(b);
+      if (sortBy === "price_desc") return effectivePrice(b) - effectivePrice(a);
+      if (sortBy === "top_rated") {
+        const ra = a.reviewStats?.average ?? 0;
+        const rb = b.reviewStats?.average ?? 0;
+        if (rb !== ra) return rb - ra;
+        return (b.reviewStats?.count ?? 0) - (a.reviewStats?.count ?? 0);
+      }
+      return 0;
+    });
+  }, [props.products, search, selectedCategory, sortBy]);
 
   const storeQuery = props.explicitStoreSlug
     ? `?store=${encodeURIComponent(props.explicitStoreSlug)}`
@@ -377,41 +475,70 @@ export function StorefrontView(props: {
             ))}
           </div>
 
-          {/* Search */}
+          {/* Search & Sort */}
           {props.products.length > 0 && (
-            <div className="relative w-full sm:w-72">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={isEs ? "Buscar productos..." : "Search products..."}
-                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-8 text-sm"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  aria-label="Limpiar búsqueda"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-xs text-slate-400 hover:text-slate-700"
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+              <div className="relative w-full sm:w-64">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
                 >
-                  ✕
-                </button>
-              )}
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={isEs ? "Buscar productos..." : "Search products..."}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-8 text-sm"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label={isEs ? "Limpiar búsqueda" : "Clear search"}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-xs text-slate-400 hover:text-slate-700"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+              <select
+                value={sortBy}
+                onChange={(e) =>
+                  setSortBy(
+                    e.target.value as
+                      | "newest"
+                      | "price_asc"
+                      | "price_desc"
+                      | "top_rated",
+                  )
+                }
+                aria-label={isEs ? "Ordenar por" : "Sort by"}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+              >
+                <option value="newest">
+                  {isEs ? "Más recientes" : "Newest"}
+                </option>
+                <option value="price_asc">
+                  {isEs ? "Menor precio" : "Price: Low to High"}
+                </option>
+                <option value="price_desc">
+                  {isEs ? "Mayor precio" : "Price: High to Low"}
+                </option>
+                <option value="top_rated">
+                  {isEs ? "Mejor calificados" : "Top rated"}
+                </option>
+              </select>
             </div>
           )}
         </div>
@@ -537,16 +664,40 @@ export function StorefrontView(props: {
                             {isEs ? "Desde" : "From"}
                           </p>
                         )}
-                        <p className="text-lg font-extrabold text-slate-950">
-                          {displayCents === 0
-                            ? isEs ? "Gratis" : "Free"
-                            : formatMoney(displayCents, product.currency)}
-                          {billingSuffix && (
-                            <span className="ml-0.5 text-xs font-medium text-slate-500">
-                              {billingSuffix}
-                            </span>
-                          )}
-                        </p>
+                        <div className="flex flex-wrap items-baseline gap-1.5">
+                          <p className="text-lg font-extrabold text-slate-950">
+                            {displayCents === 0
+                              ? isEs ? "Gratis" : "Free"
+                              : formatMoney(displayCents, product.currency)}
+                            {billingSuffix && (
+                              <span className="ml-0.5 text-xs font-medium text-slate-500">
+                                {billingSuffix}
+                              </span>
+                            )}
+                          </p>
+                          {product.compareAtPriceCents &&
+                            product.compareAtPriceCents > displayCents &&
+                            displayCents > 0 && (
+                              <>
+                                <span className="text-xs text-slate-400 line-through">
+                                  {formatMoney(
+                                    product.compareAtPriceCents,
+                                    product.currency,
+                                  )}
+                                </span>
+                                <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                                  -
+                                  {Math.round(
+                                    ((product.compareAtPriceCents -
+                                      displayCents) /
+                                      product.compareAtPriceCents) *
+                                      100,
+                                  )}
+                                  %
+                                </span>
+                              </>
+                            )}
+                        </div>
                       </div>
                       <div className="flex items-center gap-2">
                         {supportsCart &&
@@ -646,11 +797,14 @@ export function StorefrontView(props: {
 
       {supportsCart && (
         <StorefrontCartDrawer
+          locale={props.locale}
           open={cartOpen}
           onClose={() => setCartOpen(false)}
           storeId={props.store.id}
           storeName={props.store.name}
           defaultCurrency={props.store.defaultCurrency}
+          whatsappNumber={props.store.whatsappNumber}
+          freeShippingThresholdCents={props.store.freeShippingThresholdCents}
           items={cartItems}
           gateways={props.enabledGateways ?? []}
           onUpdateQty={updateCartQty}

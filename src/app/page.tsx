@@ -213,6 +213,7 @@ export default async function HomePage() {
         description: p.description,
         coverUrl: p.coverUrl,
         basePriceCents: p.basePriceCents,
+        compareAtPriceCents: p.compareAtPriceCents ?? null,
         minVariantPriceCents: minVariantPriceByProduct.get(p.id) ?? null,
         currency: p.currency,
         pricingModel: p.pricingModel,
