@@ -1971,69 +1971,81 @@ export function DashboardWorkspace(props: {
     {
       id: "store-profile",
       group: "store",
-      title: "Personaliza tu tienda",
-      description:
-        "Sube tu logo o configura tu correo de soporte para los recibos de compra.",
+      title: isEs ? "Personaliza tu tienda" : "Customize your store",
+      description: isEs
+        ? "Sube tu logo o configura tu correo de soporte para los recibos de compra."
+        : "Upload your logo or set a support email for purchase receipts.",
       done: Boolean(activeStore?.logoUrl || activeStore?.supportEmail),
       required: true,
-      actionLabel: "Configurar",
+      actionLabel: isEs ? "Configurar" : "Configure",
       targetTab: "settings",
     },
     {
       id: "first-product",
       group: "store",
-      title: "Publica tu primer producto",
-      description:
-        "Crea al menos un producto digital o suscripción en estado publicado.",
+      title: isEs ? "Publica tu primer producto" : "Publish your first product",
+      description: isEs
+        ? "Crea al menos un producto digital o suscripción en estado publicado."
+        : "Create at least one published digital, physical, or subscription product.",
       done: hasPublishedProduct,
       required: true,
-      actionLabel: "Crear producto",
+      actionLabel: isEs ? "Crear producto" : "Create product",
       targetTab: "products",
     },
     {
       id: "connect-gateway",
       group: "payments",
-      title: "Conecta una pasarela de pago",
-      description:
-        "Activa Whop, PayPal, Stripe, Recurrente o Transferencia Bancaria.",
+      title: isEs ? "Conecta una pasarela de pago" : "Connect a payment gateway",
+      description: isEs
+        ? "Activa Whop, PayPal, Stripe, Recurrente o Transferencia Bancaria."
+        : "Enable Whop, PayPal, Stripe, Recurrente, or Bank Transfer.",
       done: enabledGatewaysCount > 0,
       required: true,
-      actionLabel: "Conectar",
+      actionLabel: isEs ? "Conectar" : "Connect",
       targetTab: "gateways",
     },
     {
       id: "live-gateway",
       group: "payments",
-      title: "Pasarela en modo Producción (Live)",
-      description:
-        "Cuando termines tus pruebas en Sandbox, cambia tu pasarela a modo Live.",
+      title: isEs
+        ? "Pasarela en modo Producción (Live)"
+        : "Switch gateway to Live mode",
+      description: isEs
+        ? "Cuando termines tus pruebas en Sandbox, cambia tu pasarela a modo Live."
+        : "Once Sandbox testing is done, switch your gateway to Live mode.",
       done: hasLiveGateway,
       required: false,
-      actionLabel: "Ver pasarelas",
+      actionLabel: isEs ? "Ver pasarelas" : "View gateways",
       targetTab: "gateways",
     },
     {
       id: "test-purchase",
       group: "testing",
-      title: "Completa tu primera venta o prueba",
-      description:
-        "Verifica que recibes el pago, el recibo por correo y la entrega automática.",
+      title: isEs
+        ? "Completa tu primera venta o prueba"
+        : "Complete your first sale or test",
+      description: isEs
+        ? "Verifica que recibes el pago, el recibo por correo y la entrega automática."
+        : "Verify you receive payment, email receipt, and automatic delivery.",
       done: hasPaidOrder,
       required: true,
-      actionLabel: "Ver productos",
+      actionLabel: isEs ? "Ver productos" : "View products",
       targetTab: "products",
     },
     {
       id: "webhooks",
       group: "testing",
-      title: "Conecta un webhook saliente o Telegram",
-      description:
-        "Sincroniza ventas con tu app o recibe alertas instantáneas en tu celular.",
+      title: isEs
+        ? "Conecta un webhook saliente o Telegram"
+        : "Connect an outbound webhook or Telegram",
+      description: isEs
+        ? "Sincroniza ventas con tu app o recibe alertas instantáneas en tu celular."
+        : "Sync sales with your app or receive instant alerts on your phone.",
       done:
         props.initialWebhooks.length > 0 ||
         Boolean(activeStore?.telegramAlertsEnabled),
       required: false,
-      actionLabel: "Configurar",
+      actionLabel: isEs ? "Configurar" : "Configure",
       targetTab: "developers",
     },
   ];
@@ -2303,8 +2315,12 @@ export function DashboardWorkspace(props: {
                           }`}
                           title={
                             enabledGatewaysCount > 0
-                              ? `${enabledGatewaysCount} activa(s)`
-                              : "Sin pasarela activa"
+                              ? isEs
+                                ? `${enabledGatewaysCount} activa(s)`
+                                : `${enabledGatewaysCount} active`
+                              : isEs
+                                ? "Sin pasarela activa"
+                                : "No active gateway"
                           }
                         />
                       ) : count > 0 ? (
@@ -2404,13 +2420,15 @@ export function DashboardWorkspace(props: {
           <div className="rounded-xl border border-sky-200/80 bg-gradient-to-br from-sky-50/90 to-emerald-50/70 p-3 text-xs leading-relaxed text-sky-950">
             <p>
               <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-sky-500 align-middle" />
-              Activa al menos una pasarela para comenzar a cobrar.{" "}
+              {isEs
+                ? "Activa al menos una pasarela para comenzar a cobrar."
+                : "Enable at least one gateway to start accepting payments."}{" "}
               <button
                 type="button"
                 onClick={() => selectTab("gateways")}
                 className="font-semibold text-teal-800 underline underline-offset-2 hover:text-teal-950"
               >
-                Configurar pasarelas
+                {isEs ? "Configurar pasarelas" : "Configure gateways"}
               </button>
             </p>
           </div>
@@ -2422,12 +2440,12 @@ export function DashboardWorkspace(props: {
             target="_blank"
             className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-teal-200 hover:bg-teal-50/50 hover:text-teal-900"
           >
-            <span>Ver tienda pública</span>
+            <span>{isEs ? "Ver tienda pública" : "View storefront"}</span>
             <span>↗</span>
           </Link>
         )}
 
-        <ThemeToggle variant="switch" />
+        <ThemeToggle variant="switch" locale={props.locale} />
 
         {/* Custom Store Switcher Popover (zero native OS select) */}
         <div className="relative rounded-xl border border-slate-200/90 bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
@@ -2439,7 +2457,7 @@ export function DashboardWorkspace(props: {
               />
               <div className="absolute bottom-full left-0 right-0 z-40 mb-2 overflow-hidden rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.12)]">
                 <p className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  Tus tiendas ({props.stores.length})
+                  {isEs ? "Tus tiendas" : "Your stores"} ({props.stores.length})
                 </p>
                 <div className="max-h-56 space-y-0.5 overflow-y-auto">
                   {props.stores.map((s) => {
@@ -2511,7 +2529,8 @@ export function DashboardWorkspace(props: {
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-teal-700 hover:bg-teal-50/70"
                   >
-                    <span>＋</span> Administrar tiendas
+                    <span>＋</span>{" "}
+                    {isEs ? "Administrar tiendas" : "Manage stores"}
                   </button>
                 </div>
               </div>
@@ -2520,7 +2539,7 @@ export function DashboardWorkspace(props: {
 
           <button
             type="button"
-            aria-label="Cambiar de tienda"
+            aria-label={isEs ? "Cambiar de tienda" : "Switch store"}
             onClick={() => setStoreMenuOpen((v) => !v)}
             className="flex w-full items-center gap-2.5 rounded-lg p-1 text-left transition hover:bg-slate-50"
           >
@@ -2542,11 +2561,15 @@ export function DashboardWorkspace(props: {
             )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-slate-800">
-                {activeStore?.name || "Mi tienda"}
+                {activeStore?.name || (isEs ? "Mi tienda" : "My store")}
               </p>
               <p className="truncate text-[10px] text-slate-400">
                 {activeStore?.defaultCurrency || "GTQ"}
-                {activeStore?.isDefault ? " · Principal" : ""}
+                {activeStore?.isDefault
+                  ? isEs
+                    ? " · Principal"
+                    : " · Default"
+                  : ""}
               </p>
             </div>
             <svg
@@ -2573,7 +2596,7 @@ export function DashboardWorkspace(props: {
               onClick={handleLogout}
               className="shrink-0 font-medium text-slate-500 hover:text-rose-600"
             >
-              Salir
+              {isEs ? "Salir" : "Sign out"}
             </button>
           </div>
         </div>
@@ -2652,20 +2675,20 @@ export function DashboardWorkspace(props: {
                 <Link
                   href={`/store/${activeStore.slug}`}
                   target="_blank"
-                  title="Abrir tienda pública"
+                  title={isEs ? "Abrir tienda pública" : "Open public storefront"}
                   className="hidden h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:border-sky-200 hover:bg-sky-50/50 hover:text-sky-800 sm:inline-flex"
                 >
-                  <span>Storefront</span>
+                  <span>{isEs ? "Tienda" : "Storefront"}</span>
                   <span>↗</span>
                 </Link>
               )}
 
-              <ThemeToggle variant="icon" />
+              <ThemeToggle variant="icon" locale={props.locale} />
 
               {/* Circular Jade Quick Action "+" button */}
               <button
                 type="button"
-                aria-label="Acciones rápidas"
+                aria-label={isEs ? "Acciones rápidas" : "Quick actions"}
                 onClick={() => setQuickAddOpen((v) => !v)}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-lg font-medium text-white shadow-sm transition-all hover:scale-[1.03] hover:bg-emerald-500 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               >
@@ -2680,35 +2703,39 @@ export function DashboardWorkspace(props: {
                   />
                   <div className="absolute right-0 top-12 z-40 w-52 rounded-xl border border-slate-200/90 bg-white p-1.5 text-xs shadow-[0_12px_32px_rgba(15,23,42,0.12)]">
                   <p className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Crear rápido
+                    {isEs ? "Crear rápido" : "Quick create"}
                   </p>
                   <button
                     type="button"
                     onClick={() => selectTab("products")}
                     className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900"
                   >
-                    <span className="text-teal-600">＋</span> Nuevo producto
+                    <span className="text-teal-600">＋</span>{" "}
+                    {isEs ? "Nuevo producto" : "New product"}
                   </button>
                   <button
                     type="button"
                     onClick={() => selectTab("licenses")}
                     className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900"
                   >
-                    <span className="text-sky-600">＋</span> Emitir licencia
+                    <span className="text-sky-600">＋</span>{" "}
+                    {isEs ? "Emitir licencia" : "Issue license"}
                   </button>
                   <button
                     type="button"
                     onClick={() => selectTab("coupons")}
                     className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-900"
                   >
-                    <span className="text-emerald-600">＋</span> Nuevo cupón
+                    <span className="text-emerald-600">＋</span>{" "}
+                    {isEs ? "Nuevo cupón" : "New coupon"}
                   </button>
                   <button
                     type="button"
                     onClick={() => selectTab("gateways")}
                     className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left font-medium text-slate-700 hover:bg-sky-50 hover:text-sky-900"
                   >
-                    <span className="text-sky-600">⚡</span> Conectar pasarela
+                    <span className="text-sky-600">⚡</span>{" "}
+                    {isEs ? "Conectar pasarela" : "Connect gateway"}
                   </button>
                   </div>
                 </>
@@ -2819,7 +2846,7 @@ export function DashboardWorkspace(props: {
               {showCustomize && (
                 <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-teal-200/70 bg-gradient-to-r from-emerald-50/50 to-sky-50/50 px-4 py-3 text-xs">
                   <span className="font-bold text-slate-800">
-                    Mostrar módulos en Inicio:
+                    {isEs ? "Mostrar módulos en Inicio:" : "Show modules on Overview:"}
                   </span>
                   <label className="flex cursor-pointer items-center gap-1.5 text-slate-700">
                     <input
@@ -2828,7 +2855,7 @@ export function DashboardWorkspace(props: {
                       onChange={() => toggleDashPref("chart")}
                       className="accent-teal-600"
                     />
-                    Gráfica de ingresos
+                    {isEs ? "Gráfica de ingresos" : "Revenue chart"}
                   </label>
                   <label className="flex cursor-pointer items-center gap-1.5 text-slate-700">
                     <input
@@ -2837,7 +2864,7 @@ export function DashboardWorkspace(props: {
                       onChange={() => toggleDashPref("kpis")}
                       className="accent-teal-600"
                     />
-                    Tarjetas resumen
+                    {isEs ? "Tarjetas resumen" : "Summary KPI cards"}
                   </label>
                   <label className="flex cursor-pointer items-center gap-1.5 text-slate-700">
                     <input
@@ -2846,7 +2873,7 @@ export function DashboardWorkspace(props: {
                       onChange={() => toggleDashPref("ordersTable")}
                       className="accent-teal-600"
                     />
-                    Órdenes recientes
+                    {isEs ? "Órdenes recientes" : "Recent orders"}
                   </label>
                 </div>
               )}
@@ -2856,10 +2883,14 @@ export function DashboardWorkspace(props: {
                 <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-teal-200/70 bg-gradient-to-r from-emerald-50/80 via-teal-50/60 to-sky-50/80 px-5 py-4">
                   <div>
                     <p className="text-sm font-semibold text-slate-900">
-                      Conecta una pasarela de pago para aceptar pagos
+                      {isEs
+                        ? "Conecta una pasarela de pago para aceptar pagos"
+                        : "Connect a payment gateway to accept payments"}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-600">
-                      Tus clientes pagan directo a tu cuenta — PayFlan nunca retiene tus fondos.
+                      {isEs
+                        ? "Tus clientes pagan directo a tu cuenta — PayFlan nunca retiene tus fondos."
+                        : "Customers pay directly to your account — PayFlan never holds your funds."}
                     </p>
                   </div>
                   <button
@@ -2867,7 +2898,7 @@ export function DashboardWorkspace(props: {
                     onClick={() => selectTab("gateways")}
                     className="rounded-lg btn-primary px-4 py-2 text-xs font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
                   >
-                    Conectar pasarelas
+                    {isEs ? "Conectar pasarelas" : "Connect gateways"}
                   </button>
                 </div>
               )}
@@ -2892,7 +2923,9 @@ export function DashboardWorkspace(props: {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                        Resumen consolidado · {props.multiStoreSummary.storeCount} tiendas
+                        {isEs ? "Resumen consolidado" : "Consolidated summary"} ·{" "}
+                        {props.multiStoreSummary.storeCount}{" "}
+                        {isEs ? "tiendas" : "stores"}
                       </p>
                       <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">
                         {Object.keys(props.multiStoreSummary.netByCurrency)
@@ -2910,13 +2943,16 @@ export function DashboardWorkspace(props: {
                             >
                               {formatMoney(t.netCents, cur)}{" "}
                               <span className="text-xs font-medium text-slate-500">
-                                neto
+                                {isEs ? "neto" : "net"}
                               </span>
                             </span>
                           ))
                         )}
                         <span className="text-xs font-medium text-slate-600">
-                          · {props.multiStoreSummary.totalPaidOrders} orden(es) pagadas en total
+                          · {props.multiStoreSummary.totalPaidOrders}{" "}
+                          {isEs
+                            ? "orden(es) pagadas en total"
+                            : "paid order(s) total"}
                         </span>
                       </div>
                     </div>
@@ -2941,7 +2977,8 @@ export function DashboardWorkspace(props: {
                           >
                             <span className="font-semibold">{st.name}</span>
                             <span className="ml-1.5 text-[11px] text-slate-500 tabular-nums">
-                              {summaryText || "0 ventas"} ({st.paidOrders})
+                              {summaryText || (isEs ? "0 ventas" : "0 sales")} (
+                              {st.paidOrders})
                             </span>
                           </button>
                         );
@@ -3018,13 +3055,13 @@ export function DashboardWorkspace(props: {
                     <p className="mt-1 truncate text-xs text-slate-500">
                       {Object.entries(revenueByGateway)
                         .map(([gw, count]) => `${gw}: ${count}`)
-                        .join(" · ") || "Sin ventas aún"}
+                        .join(" · ") || (isEs ? "Sin ventas aún" : "No sales yet")}
                     </p>
                   </div>
                   <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        MRR estimado
+                        {isEs ? "MRR estimado" : "Estimated MRR"}
                       </p>
                       <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
                     </div>
@@ -3035,13 +3072,15 @@ export function DashboardWorkspace(props: {
                       )}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Suscripciones activas recurrentes
+                      {isEs
+                        ? "Suscripciones activas recurrentes"
+                        : "Active recurring subscriptions"}
                     </p>
                   </div>
                   <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        Por verificar
+                        {isEs ? "Por verificar" : "Pending review"}
                       </p>
                       <span className="h-2.5 w-2.5 rounded-full bg-teal-500" />
                     </div>
@@ -3049,7 +3088,9 @@ export function DashboardWorkspace(props: {
                       {pendingReviewOrders.length}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Aprobación en 1 clic con entrega automática
+                      {isEs
+                        ? "Aprobación en 1 clic con entrega automática"
+                        : "1-click approval with automatic delivery"}
                     </p>
                   </div>
                 </div>
@@ -3058,31 +3099,35 @@ export function DashboardWorkspace(props: {
               {dashPrefs.ordersTable && (
                 <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-bold">Órdenes recientes</h2>
+                <h2 className="text-lg font-bold">
+                  {isEs ? "Órdenes recientes" : "Recent orders"}
+                </h2>
                 {selectedStoreId && (
                   <a
                     href={`/api/orders/export?storeId=${encodeURIComponent(selectedStoreId)}`}
                     className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    ⬇ Exportar CSV
+                    {isEs ? "⬇ Exportar CSV" : "⬇ Export CSV"}
                   </a>
                 )}
               </div>
               {props.initialOrders.length === 0 ? (
                 <p className="mt-3 text-sm text-slate-500">
-                  Aún no hay órdenes. Configura una pasarela y crea tu primer producto.
+                  {isEs
+                    ? "Aún no hay órdenes. Configura una pasarela y crea tu primer producto."
+                    : "No orders yet. Configure a payment gateway and create your first product."}
                 </p>
               ) : (
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                       <tr>
-                        <th className="py-2.5 pr-4">Orden</th>
-                        <th className="py-2.5 pr-4">Cliente</th>
-                        <th className="py-2.5 pr-4">Pasarela</th>
-                        <th className="py-2.5 pr-4">Total</th>
-                        <th className="py-2.5 pr-4">Estado</th>
-                        <th className="py-2.5">Acciones</th>
+                        <th className="py-2.5 pr-4">{isEs ? "Orden" : "Order"}</th>
+                        <th className="py-2.5 pr-4">{isEs ? "Cliente" : "Customer"}</th>
+                        <th className="py-2.5 pr-4">{isEs ? "Pasarela" : "Gateway"}</th>
+                        <th className="py-2.5 pr-4">{isEs ? "Total" : "Total"}</th>
+                        <th className="py-2.5 pr-4">{isEs ? "Estado" : "Status"}</th>
+                        <th className="py-2.5">{isEs ? "Acciones" : "Actions"}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100/90">
@@ -3145,7 +3190,7 @@ export function DashboardWorkspace(props: {
                                 onClick={(e) => e.stopPropagation()}
                                 className="ml-2 inline-flex items-center gap-1 rounded-md border border-teal-200/80 bg-emerald-50/70 px-2 py-0.5 text-[11px] font-semibold text-teal-800 hover:bg-emerald-100/80"
                               >
-                                Ver boleta ↗
+                                {isEs ? "Ver boleta ↗" : "View receipt ↗"}
                               </a>
                             )}
                           </td>
@@ -3160,14 +3205,14 @@ export function DashboardWorkspace(props: {
                                   onClick={() => void handleApproveOrder(order.id)}
                                   className="rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1 text-xs font-semibold text-white shadow-2xs hover:opacity-95"
                                 >
-                                  Aprobar
+                                  {isEs ? "Aprobar" : "Approve"}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => void handleRejectOrder(order.id)}
                                   className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
                                 >
-                                  Rechazar
+                                  {isEs ? "Rechazar" : "Reject"}
                                 </button>
                               </>
                             )}
@@ -3177,7 +3222,7 @@ export function DashboardWorkspace(props: {
                                 onClick={() => void handleRefundOrder(order.id)}
                                 className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
                               >
-                                Reembolsar
+                                {isEs ? "Reembolsar" : "Refund"}
                               </button>
                             )}
                           </td>
@@ -3202,7 +3247,9 @@ export function DashboardWorkspace(props: {
                 className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-bold">Nuevo producto</h2>
+                  <h2 className="text-lg font-bold">
+                    {isEs ? "Nuevo producto" : "New product"}
+                  </h2>
                   <div className="flex flex-wrap gap-1.5">
                     {props.webhookCatalogProviders.map((provider) => (
                       <div
@@ -3221,8 +3268,10 @@ export function DashboardWorkspace(props: {
                             className="rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
                           >
                             {installingCatalogId === provider.sourceEndpointId
-                              ? "Instalando..."
-                              : `⚡ ${provider.installAllLabel || `Auto-crear ${provider.providerName}`}`}
+                              ? isEs
+                                ? "Instalando..."
+                                : "Installing..."
+                              : `⚡ ${provider.installAllLabel || (isEs ? `Auto-crear ${provider.providerName}` : `Auto-create ${provider.providerName}`)}`}
                           </button>
                         )}
                         {provider.presets.map((preset) => (
@@ -3250,7 +3299,9 @@ export function DashboardWorkspace(props: {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium">Nombre</label>
+                  <label className="block text-sm font-medium">
+                    {isEs ? "Nombre" : "Name"}
+                  </label>
                   <input
                     required
                     value={prodName}
@@ -3266,15 +3317,21 @@ export function DashboardWorkspace(props: {
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
                     placeholder={
                       activeStore?.storeType === "physical"
-                        ? "Ej. Camiseta Oversize Negra"
-                        : "Licencia Pro Anual"
+                        ? isEs
+                          ? "Ej. Camiseta Oversize Negra"
+                          : "e.g. Black Oversized T-Shirt"
+                        : isEs
+                          ? "Licencia Pro Anual"
+                          : "Annual Pro License"
                     }
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium">
-                      Slug del checkout (/buy/slug)
+                      {isEs
+                        ? "Slug del checkout (/buy/slug)"
+                        : "Checkout slug (/buy/slug)"}
                     </label>
                     <input
                       required
@@ -3283,33 +3340,49 @@ export function DashboardWorkspace(props: {
                       className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-sm"
                       placeholder={
                         activeStore?.storeType === "physical"
-                          ? "camiseta-oversize-negra"
-                          : "licencia-pro-anual"
+                          ? isEs
+                            ? "camiseta-oversize-negra"
+                            : "black-oversized-tshirt"
+                          : isEs
+                            ? "licencia-pro-anual"
+                            : "annual-pro-license"
                       }
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium">Categoría</label>
+                    <label className="block text-sm font-medium">
+                      {isEs ? "Categoría" : "Category"}
+                    </label>
                     <input
                       value={prodCategory}
                       onChange={(e) => setProdCategory(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
                       placeholder={
                         activeStore?.storeType === "physical"
-                          ? "Ropa, Accesorios, Café, Hogar..."
-                          : "Software, Licencias, Cursos..."
+                          ? isEs
+                            ? "Ropa, Accesorios, Café, Hogar..."
+                            : "Apparel, Accessories, Coffee, Home..."
+                          : isEs
+                            ? "Software, Licencias, Cursos..."
+                            : "Software, Licenses, Courses..."
                       }
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium">Descripción</label>
+                  <label className="block text-sm font-medium">
+                    {isEs ? "Descripción" : "Description"}
+                  </label>
                   <textarea
                     rows={2}
                     value={prodDescription}
                     onChange={(e) => setProdDescription(e.target.value)}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
-                    placeholder="Describe qué incluye tu producto..."
+                    placeholder={
+                      isEs
+                        ? "Describe qué incluye tu producto..."
+                        : "Describe what your product includes..."
+                    }
                   />
                 </div>
                 {activeStore?.storeType !== "digital" && (
@@ -3321,26 +3394,32 @@ export function DashboardWorkspace(props: {
                         onChange={(e) => setProdIsPhysical(e.target.checked)}
                         className="accent-emerald-600"
                       />
-                      Producto físico (solicitar dirección de envío, WhatsApp y controlar stock)
+                      {isEs
+                        ? "Producto físico (solicitar dirección de envío, WhatsApp y controlar stock)"
+                        : "Physical product (collect shipping address, WhatsApp, and track inventory)"}
                     </label>
                     {prodIsPhysical && (
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[11px] font-medium text-slate-600">
-                            Stock disponible (vacío = ilimitado)
+                            {isEs
+                              ? "Stock disponible (vacío = ilimitado)"
+                              : "Available stock (blank = unlimited)"}
                           </label>
                           <input
                             type="number"
                             min="0"
                             value={prodStock}
                             onChange={(e) => setProdStock(e.target.value)}
-                            placeholder="Ej. 25"
+                            placeholder={isEs ? "Ej. 25" : "e.g. 25"}
                             className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
                           />
                         </div>
                         <div>
                           <label className="block text-[11px] font-medium text-slate-600">
-                            Costo de envío ({prodCurrency} · 0 = gratis)
+                            {isEs
+                              ? `Costo de envío (${prodCurrency} · 0 = gratis)`
+                              : `Shipping cost (${prodCurrency} · 0 = free)`}
                           </label>
                           <input
                             type="number"
@@ -3348,7 +3427,7 @@ export function DashboardWorkspace(props: {
                             min="0"
                             value={prodShipping}
                             onChange={(e) => setProdShipping(e.target.value)}
-                            placeholder="Ej. 35.00"
+                            placeholder={isEs ? "Ej. 35.00" : "e.g. 5.00"}
                             className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
                           />
                         </div>
@@ -3358,18 +3437,22 @@ export function DashboardWorkspace(props: {
                 )}
                 <div className="space-y-2">
                   <label className="block text-sm font-medium">
-                    Imagen de portada (opcional)
+                    {isEs
+                      ? "Imagen de portada (opcional)"
+                      : "Cover image (optional)"}
                   </label>
                   <div className="flex flex-wrap items-center gap-3">
                     {prodCoverPreview || prodCoverUrl ? (
                       <img
                         src={prodCoverPreview || prodCoverUrl}
-                        alt="Vista previa portada"
+                        alt={isEs ? "Vista previa portada" : "Cover preview"}
                         className="h-12 w-20 rounded-lg border border-slate-200 object-cover"
                       />
                     ) : null}
                     <label className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-900">
-                      📤 Subir imagen (PNG, JPG, WEBP, SVG)
+                      {isEs
+                        ? "📤 Subir imagen (PNG, JPG, WEBP, SVG)"
+                        : "📤 Upload image (PNG, JPG, WEBP, SVG)"}
                       <input
                         type="file"
                         accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
@@ -3393,7 +3476,7 @@ export function DashboardWorkspace(props: {
                         }}
                         className="rounded-lg border border-rose-200/80 bg-rose-50/70 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100/90"
                       >
-                        Quitar ({prodCoverFile.name})
+                        {isEs ? "Quitar" : "Remove"} ({prodCoverFile.name})
                       </button>
                     )}
                   </div>
@@ -3403,13 +3486,19 @@ export function DashboardWorkspace(props: {
                       value={prodCoverUrl}
                       onChange={(e) => setProdCoverUrl(e.target.value)}
                       className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
-                      placeholder="O pega una URL externa: https://.../portada.png"
+                      placeholder={
+                        isEs
+                          ? "O pega una URL externa: https://.../portada.png"
+                          : "Or paste an external URL: https://.../cover.png"
+                      }
                     />
                   )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium">
-                    Notas de entrega post-compra (opcional)
+                    {isEs
+                      ? "Notas de entrega post-compra (opcional)"
+                      : "Post-purchase delivery notes (optional)"}
                   </label>
                   <textarea
                     rows={2}
@@ -3418,8 +3507,12 @@ export function DashboardWorkspace(props: {
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
                     placeholder={
                       prodIsPhysical
-                        ? "Ej. Tiempo estimado de envío, horario de entrega o instrucciones..."
-                        : "Enlace de MEGA, Dropbox, Drive, Notion, comunidad o instrucciones (los https:// se vuelven clicables en el recibo, correo y portal)..."
+                        ? isEs
+                          ? "Ej. Tiempo estimado de envío, horario de entrega o instrucciones..."
+                          : "e.g. Estimated shipping time, delivery hours, or instructions..."
+                        : isEs
+                          ? "Enlace de MEGA, Dropbox, Drive, Notion, comunidad o instrucciones (los https:// se vuelven clicables en el recibo, correo y portal)..."
+                          : "MEGA, Dropbox, Drive, Notion, community link or instructions (https:// URLs become clickable in receipts, emails, and the portal)..."
                     }
                   />
                 </div>
@@ -3431,7 +3524,9 @@ export function DashboardWorkspace(props: {
                   }`}
                 >
                   <div>
-                    <label className="block text-sm font-medium">Precio</label>
+                    <label className="block text-sm font-medium">
+                      {isEs ? "Precio" : "Price"}
+                    </label>
                     <input
                       required
                       type="number"
@@ -3443,10 +3538,12 @@ export function DashboardWorkspace(props: {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium">Moneda</label>
+                    <label className="block text-sm font-medium">
+                      {isEs ? "Moneda" : "Currency"}
+                    </label>
                     <div className="mt-1">
                       <CustomSelect
-                        ariaLabel="Moneda"
+                        ariaLabel={isEs ? "Moneda" : "Currency"}
                         value={prodCurrency}
                         onChange={setProdCurrency}
                         options={[
@@ -3459,18 +3556,20 @@ export function DashboardWorkspace(props: {
                   </div>
                   {!prodIsPhysical && activeStore?.storeType !== "physical" && (
                     <div>
-                      <label className="block text-sm font-medium">Modelo</label>
+                      <label className="block text-sm font-medium">
+                        {isEs ? "Modelo" : "Pricing model"}
+                      </label>
                       <div className="mt-1">
                         <CustomSelect
-                          ariaLabel="Modelo"
+                          ariaLabel={isEs ? "Modelo" : "Pricing model"}
                           value={prodModel}
                           onChange={(v) =>
                             setProdModel(v as "one_time" | "subscription" | "pwyw")
                           }
                           options={[
-                            { value: "one_time", label: "Pago único" },
-                            { value: "subscription", label: "Suscripción" },
-                            { value: "pwyw", label: "Paga lo que quieras" },
+                            { value: "one_time", label: isEs ? "Pago único" : "One-time" },
+                            { value: "subscription", label: isEs ? "Suscripción" : "Subscription" },
+                            { value: "pwyw", label: isEs ? "Paga lo que quieras" : "Pay what you want" },
                           ]}
                         />
                       </div>
@@ -3485,13 +3584,15 @@ export function DashboardWorkspace(props: {
                         checked={prodLicense}
                         onChange={(e) => setProdLicense(e.target.checked)}
                       />
-                      Generar llave de licencia automáticamente al pagarse
+                      {isEs
+                        ? "Generar llave de licencia automáticamente al pagarse"
+                        : "Automatically generate a license key upon payment"}
                     </label>
                     {prodLicense && (
                   <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600">
-                        Prefijo (ej. PRO)
+                        {isEs ? "Prefijo (ej. PRO)" : "Prefix (e.g. PRO)"}
                       </label>
                       <input
                         value={prodLicensePrefix}
@@ -3516,7 +3617,7 @@ export function DashboardWorkspace(props: {
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600">
-                        Asientos (∞)
+                        {isEs ? "Asientos (∞)" : "Seats (∞)"}
                       </label>
                       <input
                         type="number"
@@ -3530,12 +3631,12 @@ export function DashboardWorkspace(props: {
                     {props.isLicenseIssuer && (
                       <div className="col-span-3">
                         <label className="block text-[11px] font-semibold text-slate-600">
-                          Formato de emisión
+                          {isEs ? "Formato de emisión" : "Issuance format"}
                         </label>
                         <div className="mt-1">
                           <CustomSelect
                             size="sm"
-                            ariaLabel="Formato de emisión"
+                            ariaLabel={isEs ? "Formato de emisión" : "Issuance format"}
                             value={prodLicenseFormat}
                             onChange={(v) =>
                               setProdLicenseFormat(v as "key" | "ed25519_pro")
@@ -3543,12 +3644,13 @@ export function DashboardWorkspace(props: {
                             options={[
                               {
                                 value: "key",
-                                label: `Llave estándar (${prodLicensePrefix || "PAY"}${prodLicensePlan ? `-${prodLicensePlan.toUpperCase()}` : ""}-XXXXXXXX-...)`,
+                                label: `${isEs ? "Llave estándar" : "Standard key"} (${prodLicensePrefix || "PAY"}${prodLicensePlan ? `-${prodLicensePlan.toUpperCase()}` : ""}-XXXXXXXX-...)`,
                               },
                               {
                                 value: "ed25519_pro",
-                                label:
-                                  "Token firmado Ed25519 (PAYLIC1... para PayFlan Pro)",
+                                label: isEs
+                                  ? "Token firmado Ed25519 (PAYLIC1... para PayFlan Pro)"
+                                  : "Ed25519 signed token (PAYLIC1... for PayFlan Pro)",
                               },
                             ]}
                           />
@@ -3557,12 +3659,14 @@ export function DashboardWorkspace(props: {
                     )}
                     <div className="col-span-3">
                       <label className="block text-[11px] font-semibold text-slate-600">
-                        External Product ID (opcional, para tu app externa)
+                        {isEs
+                          ? "External Product ID (opcional, para tu app externa)"
+                          : "External Product ID (optional, for your external app)"}
                       </label>
                       <input
                         value={prodExternalId}
                         onChange={(e) => setProdExternalId(e.target.value)}
-                        placeholder="mi-producto-pro"
+                        placeholder={isEs ? "mi-producto-pro" : "my-product-pro"}
                         className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs"
                       />
                     </div>
@@ -3575,13 +3679,17 @@ export function DashboardWorkspace(props: {
                             setProdAllowExtraSeats(e.target.checked)
                           }
                         />
-                        Permitir cuentas / asientos extra en Checkout (− / +)
+                        {isEs
+                          ? "Permitir cuentas / asientos extra en Checkout (− / +)"
+                          : "Allow extra seats / accounts at Checkout (− / +)"}
                       </label>
                       {prodAllowExtraSeats && (
                         <div className="grid grid-cols-3 gap-2">
                           <div>
                             <label className="block text-[11px] text-slate-600">
-                              Precio c/u ({prodCurrency})
+                              {isEs
+                                ? `Precio c/u (${prodCurrency})`
+                                : `Price each (${prodCurrency})`}
                             </label>
                             <input
                               type="number"
@@ -3596,7 +3704,7 @@ export function DashboardWorkspace(props: {
                           </div>
                           <div>
                             <label className="block text-[11px] text-slate-600">
-                              Tope extra (∞)
+                              {isEs ? "Tope extra (∞)" : "Max extra (∞)"}
                             </label>
                             <input
                               type="number"
@@ -3605,20 +3713,20 @@ export function DashboardWorkspace(props: {
                               onChange={(e) =>
                                 setProdMaxExtraSeats(e.target.value)
                               }
-                              placeholder="Ej. 6"
+                              placeholder={isEs ? "Ej. 6" : "e.g. 6"}
                               className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                             />
                           </div>
                           <div>
                             <label className="block text-[11px] text-slate-600">
-                              Etiqueta
+                              {isEs ? "Etiqueta" : "Label"}
                             </label>
                             <input
                               value={prodExtraSeatLabel}
                               onChange={(e) =>
                                 setProdExtraSeatLabel(e.target.value)
                               }
-                              placeholder="Cuentas extra"
+                              placeholder={isEs ? "Cuentas extra" : "Extra seats"}
                               className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                             />
                           </div>
@@ -3633,14 +3741,15 @@ export function DashboardWorkspace(props: {
                   type="submit"
                   className="rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-5 py-2.5 text-sm font-semibold text-white"
                 >
-                  Publicar producto
+                  {isEs ? "Publicar producto" : "Publish product"}
                 </button>
               </form>
 
               <section className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-lg font-bold">
-                    Productos publicados — {activeStore?.name}
+                    {isEs ? "Productos publicados" : "Published products"} —{" "}
+                    {activeStore?.name}
                   </h2>
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] text-slate-600">
                     /store/{activeStore?.slug}
@@ -3649,7 +3758,9 @@ export function DashboardWorkspace(props: {
                 <div className="mt-4 space-y-3">
                   {props.initialProducts.length === 0 ? (
                     <p className="py-6 text-center text-sm text-slate-500">
-                      Esta tienda todavía no tiene productos.
+                      {isEs
+                        ? "Esta tienda todavía no tiene productos."
+                        : "This store has no products yet."}
                     </p>
                   ) : (
                     props.initialProducts.map((p) => (
@@ -3668,8 +3779,10 @@ export function DashboardWorkspace(props: {
                         </div>
                         <p className="text-xs text-slate-500">
                           {formatMoney(p.basePriceCents, p.currency)} ·{" "}
-                          {p.pricingModel} · {p.files.length} archivo(s) ·{" "}
-                          {p.variants.length} variante(s)
+                          {p.pricingModel} · {p.files.length}{" "}
+                          {isEs ? "archivo(s)" : "file(s)"} ·{" "}
+                          {p.variants.length}{" "}
+                          {isEs ? "variante(s)" : "variant(s)"}
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -3678,7 +3791,7 @@ export function DashboardWorkspace(props: {
                           onClick={() => openManageProduct(p)}
                           className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
-                          Editar / Archivos
+                          {isEs ? "Editar / Archivos" : "Edit / Files"}
                         </button>
                         <button
                           type="button"
@@ -3687,9 +3800,13 @@ export function DashboardWorkspace(props: {
                             setEmbedModalProduct(p);
                           }}
                           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-700 hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-800"
-                          title="Copiar código para abrir el checkout en modal desde cualquier web"
+                          title={
+                            isEs
+                              ? "Copiar código para abrir el checkout en modal desde cualquier web"
+                              : "Copy snippet to open checkout in a modal from any website"
+                          }
                         >
-                          &lt;/&gt; Incrustar
+                          &lt;/&gt; {isEs ? "Incrustar" : "Embed"}
                         </button>
                         <Link
                           href={`/buy/${p.slug}${activeStore ? `?store=${encodeURIComponent(activeStore.slug)}` : ""}`}
@@ -3703,7 +3820,7 @@ export function DashboardWorkspace(props: {
                           onClick={() => void handleDeleteProduct(p.id, p.name)}
                           className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
                         >
-                          Eliminar
+                          {isEs ? "Eliminar" : "Delete"}
                         </button>
                       </div>
                     </div>
@@ -3716,38 +3833,44 @@ export function DashboardWorkspace(props: {
               <section className="rounded-2xl border border-teal-200 bg-white p-6 shadow-xs">
                 <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                   <h3 className="text-lg font-bold text-slate-900">
-                    Gestionando: {managingProduct.name}
+                    {isEs ? "Gestionando:" : "Managing:"} {managingProduct.name}
                   </h3>
                   <button
                     type="button"
                     onClick={() => setManagingProductId(null)}
                     className="text-xs font-semibold text-slate-500 hover:text-slate-800"
                   >
-                    Cerrar ✕
+                    {isEs ? "Cerrar ✕" : "Close ✕"}
                   </button>
                 </div>
 
                 <div className="mt-5 grid gap-6 lg:grid-cols-3">
                   {/* Edit basic fields */}
                   <form onSubmit={handleUpdateProduct} className="space-y-3">
-                    <h4 className="text-sm font-bold">Detalles del producto</h4>
+                    <h4 className="text-sm font-bold">
+                      {isEs ? "Detalles del producto" : "Product details"}
+                    </h4>
                     <input
                       required
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                      placeholder="Nombre"
+                      placeholder={isEs ? "Nombre" : "Name"}
                     />
                     <input
                       value={editCategory}
                       onChange={(e) => setEditCategory(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                      placeholder="Categoría (ej. Licencias)"
+                      placeholder={
+                        isEs ? "Categoría (ej. Licencias)" : "Category (e.g. Licenses)"
+                      }
                     />
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-600">
-                          Precio actual ({managingProduct.currency})
+                          {isEs
+                            ? `Precio actual (${managingProduct.currency})`
+                            : `Current price (${managingProduct.currency})`}
                         </label>
                         <input
                           type="number"
@@ -3755,12 +3878,14 @@ export function DashboardWorkspace(props: {
                           value={editPrice}
                           onChange={(e) => setEditPrice(e.target.value)}
                           className="mt-0.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                          placeholder="Precio"
+                          placeholder={isEs ? "Precio" : "Price"}
                         />
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-600">
-                          Precio tachado (oferta)
+                          {isEs
+                            ? "Precio tachado (oferta)"
+                            : "Compare-at price (sale)"}
                         </label>
                         <input
                           type="number"
@@ -3769,13 +3894,13 @@ export function DashboardWorkspace(props: {
                           value={editCompareAtPrice}
                           onChange={(e) => setEditCompareAtPrice(e.target.value)}
                           className="mt-0.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                          placeholder="Opcional"
+                          placeholder={isEs ? "Opcional" : "Optional"}
                         />
                       </div>
                     </div>
                     <div className="space-y-2 rounded-lg border border-slate-200/80 bg-slate-50/60 p-3">
                       <p className="text-xs font-semibold text-slate-700">
-                        Portada del producto
+                        {isEs ? "Portada del producto" : "Product cover"}
                       </p>
                       <div className="flex flex-wrap items-center gap-2.5">
                         {editCoverUrl && (
@@ -3786,7 +3911,13 @@ export function DashboardWorkspace(props: {
                           />
                         )}
                         <label className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-300 hover:bg-teal-50/50">
-                          {uploadingCover ? "Subiendo..." : "📤 Subir PNG / JPG / WEBP"}
+                          {uploadingCover
+                            ? isEs
+                              ? "Subiendo..."
+                              : "Uploading..."
+                            : isEs
+                              ? "📤 Subir PNG / JPG / WEBP"
+                              : "📤 Upload PNG / JPG / WEBP"}
                           <input
                             type="file"
                             accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
@@ -3802,7 +3933,7 @@ export function DashboardWorkspace(props: {
                             onClick={() => void handleRemoveProductCover()}
                             className="rounded-lg border border-rose-200/80 bg-rose-50/70 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100/90"
                           >
-                            Quitar
+                            {isEs ? "Quitar" : "Remove"}
                           </button>
                         )}
                       </div>
@@ -3811,7 +3942,11 @@ export function DashboardWorkspace(props: {
                         value={editCoverUrl}
                         onChange={(e) => setEditCoverUrl(e.target.value)}
                         className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
-                        placeholder="O URL externa: https://.../portada.png"
+                        placeholder={
+                          isEs
+                            ? "O URL externa: https://.../portada.png"
+                            : "Or external URL: https://.../cover.png"
+                        }
                       />
                     </div>
                     <textarea
@@ -3819,24 +3954,34 @@ export function DashboardWorkspace(props: {
                       value={editDescription}
                       onChange={(e) => setEditDescription(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                      placeholder="Descripción"
+                      placeholder={isEs ? "Descripción" : "Description"}
                     />
                     <textarea
                       rows={2}
                       value={editDeliveryContent}
                       onChange={(e) => setEditDeliveryContent(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                      placeholder="Contenido de entrega post-compra"
+                      placeholder={
+                        isEs
+                          ? "Contenido de entrega post-compra"
+                          : "Post-purchase delivery content"
+                      }
                     />
                     {!editIsPhysical && activeStore?.storeType !== "physical" && (
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-600">
-                          Repositorio privado GitHub (Pro · opcional)
+                          {isEs
+                            ? "Repositorio privado GitHub (Pro · opcional)"
+                            : "Private GitHub repository (Pro · optional)"}
                         </label>
                         <input
                           value={editGithubRepo}
                           onChange={(e) => setEditGithubRepo(e.target.value)}
-                          placeholder="Ej. Juvini1S/mi-boilerplate-privado"
+                          placeholder={
+                            isEs
+                              ? "Ej. Juvini1S/mi-boilerplate-privado"
+                              : "e.g. owner/private-boilerplate"
+                          }
                           className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-1.5 font-mono text-xs"
                         />
                       </div>
@@ -3849,7 +3994,9 @@ export function DashboardWorkspace(props: {
                           onChange={(e) => setEditIsPhysical(e.target.checked)}
                           className="accent-emerald-600"
                         />
-                        Producto físico (stock y envío)
+                        {isEs
+                          ? "Producto físico (stock y envío)"
+                          : "Physical product (stock & shipping)"}
                       </label>
                       {editIsPhysical && (
                         <div className="grid grid-cols-2 gap-2">
@@ -3858,7 +4005,11 @@ export function DashboardWorkspace(props: {
                             min="0"
                             value={editStock}
                             onChange={(e) => setEditStock(e.target.value)}
-                            placeholder="Stock (vacío = ilimitado)"
+                            placeholder={
+                              isEs
+                                ? "Stock (vacío = ilimitado)"
+                                : "Stock (blank = unlimited)"
+                            }
                             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           />
                           <input
@@ -3867,7 +4018,9 @@ export function DashboardWorkspace(props: {
                             min="0"
                             value={editShipping}
                             onChange={(e) => setEditShipping(e.target.value)}
-                            placeholder="Envío (0 = gratis)"
+                            placeholder={
+                              isEs ? "Envío (0 = gratis)" : "Shipping (0 = free)"
+                            }
                             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           />
                         </div>
@@ -3883,7 +4036,7 @@ export function DashboardWorkspace(props: {
                             }
                             maxLength={8}
                             className="rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs uppercase"
-                            placeholder="Prefijo (QM)"
+                            placeholder={isEs ? "Prefijo (QM)" : "Prefix (QM)"}
                           />
                           <input
                             value={editLicensePlan}
@@ -3897,14 +4050,18 @@ export function DashboardWorkspace(props: {
                             value={editSeatLimit}
                             onChange={(e) => setEditSeatLimit(e.target.value)}
                             className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                            placeholder="Asientos (∞)"
+                            placeholder={isEs ? "Asientos (∞)" : "Seats (∞)"}
                           />
                         </div>
                         <input
                           value={editExternalId}
                           onChange={(e) => setEditExternalId(e.target.value)}
                           className="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs"
-                          placeholder="External Product ID (opcional)"
+                          placeholder={
+                            isEs
+                              ? "External Product ID (opcional)"
+                              : "External Product ID (optional)"
+                          }
                         />
                         <div className="space-y-2 rounded-xl bg-slate-50 p-3">
                           <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
@@ -3915,7 +4072,9 @@ export function DashboardWorkspace(props: {
                                 setEditAllowExtraSeats(e.target.checked)
                               }
                             />
-                            Permitir cuentas extra en Checkout (− / +)
+                            {isEs
+                              ? "Permitir cuentas extra en Checkout (− / +)"
+                              : "Allow extra seats at Checkout (− / +)"}
                           </label>
                       {editAllowExtraSeats && (
                         <div className="grid grid-cols-3 gap-2">
@@ -3927,7 +4086,7 @@ export function DashboardWorkspace(props: {
                             onChange={(e) =>
                               setEditExtraSeatPrice(e.target.value)
                             }
-                            placeholder="Precio c/u"
+                            placeholder={isEs ? "Precio c/u" : "Price each"}
                             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           />
                           <input
@@ -3937,7 +4096,7 @@ export function DashboardWorkspace(props: {
                             onChange={(e) =>
                               setEditMaxExtraSeats(e.target.value)
                             }
-                            placeholder="Tope extra (∞)"
+                            placeholder={isEs ? "Tope extra (∞)" : "Max extra (∞)"}
                             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           />
                           <input
@@ -3945,7 +4104,7 @@ export function DashboardWorkspace(props: {
                             onChange={(e) =>
                               setEditExtraSeatLabel(e.target.value)
                             }
-                            placeholder="Cuentas extra"
+                            placeholder={isEs ? "Cuentas extra" : "Extra seats"}
                             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           />
                         </div>
@@ -3958,23 +4117,31 @@ export function DashboardWorkspace(props: {
                     <div className="space-y-2.5 rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-bold text-amber-900">
-                          ⚡ Order Bump (Upsell en 1 clic)
+                          {isEs
+                            ? "⚡ Order Bump (Upsell en 1 clic)"
+                            : "⚡ Order Bump (1-Click Upsell)"}
                         </p>
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                          Aumenta ticket promedio
+                          {isEs ? "Aumenta ticket promedio" : "Boosts AOV"}
                         </span>
                       </div>
                       <p className="text-[11px] leading-4 text-slate-600">
                         {managingProduct.pricingModel === "subscription"
-                          ? "En productos de suscripción el Order Bump solo se muestra si el cliente elige una variante de pago único (vitalicia)."
-                          : "Ofrece otro producto de tu tienda con 1 casilla en el checkout (opcionalmente con precio especial)."}
+                          ? isEs
+                            ? "En productos de suscripción el Order Bump solo se muestra si el cliente elige una variante de pago único (vitalicia)."
+                            : "For subscription products, the Order Bump only appears when the customer selects a one-time (lifetime) variant."
+                          : isEs
+                            ? "Ofrece otro producto de tu tienda con 1 casilla en el checkout (opcionalmente con precio especial)."
+                            : "Offer another store product via a 1-click checkbox at checkout (optionally at a special price)."}
                       </p>
                       <select
                         value={editBumpProductId}
                         onChange={(e) => setEditBumpProductId(e.target.value)}
                         className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-800"
                       >
-                        <option value="">— Sin Order Bump —</option>
+                        <option value="">
+                          {isEs ? "— Sin Order Bump —" : "— No Order Bump —"}
+                        </option>
                         {props.initialProducts
                           .filter(
                             (cand) =>
@@ -3992,7 +4159,9 @@ export function DashboardWorkspace(props: {
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                             <div>
                               <label className="block text-[11px] font-semibold text-slate-600">
-                                Precio especial ({managingProduct.currency})
+                                {isEs
+                                  ? `Precio especial (${managingProduct.currency})`
+                                  : `Special price (${managingProduct.currency})`}
                               </label>
                               <input
                                 type="number"
@@ -4000,13 +4169,19 @@ export function DashboardWorkspace(props: {
                                 min="0"
                                 value={editBumpPrice}
                                 onChange={(e) => setEditBumpPrice(e.target.value)}
-                                placeholder="Vacío = precio normal"
+                                placeholder={
+                                  isEs
+                                    ? "Vacío = precio normal"
+                                    : "Blank = regular price"
+                                }
                                 className="mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                               />
                             </div>
                             <div>
                               <label className="block text-[11px] font-semibold text-slate-600">
-                                Título de la oferta (opcional)
+                                {isEs
+                                  ? "Título de la oferta (opcional)"
+                                  : "Offer headline (optional)"}
                               </label>
                               <input
                                 value={editBumpHeadline}
@@ -4014,7 +4189,11 @@ export function DashboardWorkspace(props: {
                                   setEditBumpHeadline(e.target.value)
                                 }
                                 maxLength={120}
-                                placeholder="Ej. ¡Agrega la guía con 40% OFF!"
+                                placeholder={
+                                  isEs
+                                    ? "Ej. ¡Agrega la guía con 40% OFF!"
+                                    : "e.g. Add the guide for 40% OFF!"
+                                }
                                 className="mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                               />
                             </div>
@@ -4025,7 +4204,11 @@ export function DashboardWorkspace(props: {
                               setEditBumpDescription(e.target.value)
                             }
                             maxLength={300}
-                            placeholder="Descripción breve del add-on (opcional — si la dejas vacía usa la del producto)"
+                            placeholder={
+                              isEs
+                                ? "Descripción breve del add-on (opcional — si la dejas vacía usa la del producto)"
+                                : "Short add-on description (optional — defaults to the product description)"
+                            }
                             className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           />
                         </div>
@@ -4036,7 +4219,7 @@ export function DashboardWorkspace(props: {
                       type="submit"
                       className="rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-4 py-2 text-xs font-semibold text-white"
                     >
-                      Guardar cambios
+                      {isEs ? "Guardar cambios" : "Save changes"}
                     </button>
                   </form>
 
@@ -4044,12 +4227,18 @@ export function DashboardWorkspace(props: {
                   {!editIsPhysical && activeStore?.storeType !== "physical" && (
                   <div className="space-y-3">
                     <h4 className="text-sm font-bold">
-                      Archivos digitales (hasta 50 MB)
+                      {isEs
+                        ? "Archivos digitales (hasta 50 MB)"
+                        : "Digital files (up to 50 MB)"}
                     </h4>
                     <label className="block cursor-pointer rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs font-semibold text-slate-600 hover:bg-slate-100">
                       {uploadingFile
-                        ? "Subiendo archivo..."
-                        : "+ Seleccionar archivo (ZIP, PDF, instalador...)"}
+                        ? isEs
+                          ? "Subiendo archivo..."
+                          : "Uploading file..."
+                        : isEs
+                          ? "+ Seleccionar archivo (ZIP, PDF, instalador...)"
+                          : "+ Select file (ZIP, PDF, installer...)"}
                       <input
                         type="file"
                         disabled={uploadingFile}
@@ -4074,7 +4263,7 @@ export function DashboardWorkspace(props: {
                             onClick={() => void handleDeleteFile(f.id)}
                             className="text-red-600 hover:underline"
                           >
-                            Quitar
+                            {isEs ? "Quitar" : "Remove"}
                           </button>
                         </div>
                       ))}
@@ -4086,8 +4275,12 @@ export function DashboardWorkspace(props: {
                   <div className="space-y-3">
                     <h4 className="text-sm font-bold">
                       {editIsPhysical || activeStore?.storeType === "physical"
-                        ? "Variantes (tallas, colores, presentaciones)"
-                        : "Variantes / Planes"}
+                        ? isEs
+                          ? "Variantes (tallas, colores, presentaciones)"
+                          : "Variants (sizes, colors, options)"
+                        : isEs
+                          ? "Variantes / Planes"
+                          : "Variants / Plans"}
                     </h4>
                     <form onSubmit={handleAddVariant} className="space-y-2">
                       <div className="flex gap-2">
@@ -4095,7 +4288,11 @@ export function DashboardWorkspace(props: {
                           required
                           value={variantName}
                           onChange={(e) => setVariantName(e.target.value)}
-                          placeholder="Ej. Anual (2 meses gratis)"
+                          placeholder={
+                            isEs
+                              ? "Ej. Anual (2 meses gratis)"
+                              : "e.g. Annual (2 months free)"
+                          }
                           className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
                         />
                         <input
@@ -4110,7 +4307,9 @@ export function DashboardWorkspace(props: {
                       <div className="flex gap-2">
                         <CustomSelect
                           size="sm"
-                          ariaLabel="Ciclo de facturación"
+                          ariaLabel={
+                            isEs ? "Ciclo de facturación" : "Billing cycle"
+                          }
                           className="flex-1"
                           value={variantInterval}
                           onChange={(v) =>
@@ -4119,16 +4318,31 @@ export function DashboardWorkspace(props: {
                             )
                           }
                           options={[
-                            { value: "month", label: "Ciclo: Mensual (33d gracia)" },
-                            { value: "year", label: "Ciclo: Anual (368d gracia)" },
-                            { value: "one_time", label: "Pago único / Vitalicia" },
+                            {
+                              value: "month",
+                              label: isEs
+                                ? "Ciclo: Mensual (33d gracia)"
+                                : "Cycle: Monthly (33d grace)",
+                            },
+                            {
+                              value: "year",
+                              label: isEs
+                                ? "Ciclo: Anual (368d gracia)"
+                                : "Cycle: Annual (368d grace)",
+                            },
+                            {
+                              value: "one_time",
+                              label: isEs
+                                ? "Pago único / Vitalicia"
+                                : "One-time / Lifetime",
+                            },
                           ]}
                         />
                         <button
                           type="submit"
                           className="rounded-lg btn-primary px-4 py-1.5 text-xs font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
                         >
-                          + Agregar
+                          {isEs ? "+ Agregar" : "+ Add"}
                         </button>
                       </div>
                     </form>
@@ -4147,7 +4361,7 @@ export function DashboardWorkspace(props: {
                             onClick={() => void handleDeleteVariant(v.id)}
                             className="text-red-600 hover:underline"
                           >
-                            Quitar
+                            {isEs ? "Quitar" : "Remove"}
                           </button>
                         </div>
                       ))}
@@ -4168,23 +4382,29 @@ export function DashboardWorkspace(props: {
                 onSubmit={handleCreateManualLicense}
                 className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5"
               >
-                <h2 className="text-base font-bold">Emitir licencia manual</h2>
+                <h2 className="text-base font-bold">
+                  {isEs ? "Emitir licencia manual" : "Issue manual license"}
+                </h2>
                 <p className="text-xs text-slate-500">
-                  Ideal para cortesías, pruebas o ventas por fuera. Genera la
-                  clave con el prefijo del producto (ej. QM-...) y la sincroniza
-                  al instante por webhook.
+                  {isEs
+                    ? "Ideal para cortesías, pruebas o ventas por fuera. Genera la clave con el prefijo del producto (ej. QM-...) y la sincroniza al instante por webhook."
+                    : "Ideal for comps, trials, or offline sales. Generates the key with your product prefix (e.g. QM-...) and syncs it immediately via webhook."}
                 </p>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Producto
+                    {isEs ? "Producto" : "Product"}
                   </label>
                   <div className="mt-1">
                     <CustomSelect
-                      ariaLabel="Producto"
+                      ariaLabel={isEs ? "Producto" : "Product"}
                       value={manualLicProductId}
                       onChange={setManualLicProductId}
                       disabled={props.initialProducts.length === 0}
-                      placeholder="Crea un producto primero"
+                      placeholder={
+                        isEs
+                          ? "Crea un producto primero"
+                          : "Create a product first"
+                      }
                       options={props.initialProducts.map((p) => ({
                         value: p.id,
                         label: `${p.name} (${p.licensePrefix || "PAY"})`,
@@ -4194,34 +4414,40 @@ export function DashboardWorkspace(props: {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Correo del cliente
+                    {isEs ? "Correo del cliente" : "Customer email"}
                   </label>
                   <input
                     type="email"
                     required
                     value={manualLicEmail}
                     onChange={(e) => setManualLicEmail(e.target.value)}
-                    placeholder="cliente@ejemplo.com"
+                    placeholder={
+                      isEs ? "cliente@ejemplo.com" : "customer@example.com"
+                    }
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">
-                      Asientos (vacío = producto/∞)
+                      {isEs
+                        ? "Asientos (vacío = producto/∞)"
+                        : "Seats (blank = product/∞)"}
                     </label>
                     <input
                       type="number"
                       min="1"
                       value={manualLicSeats}
                       onChange={(e) => setManualLicSeats(e.target.value)}
-                      placeholder="Ej. 8"
+                      placeholder={isEs ? "Ej. 8" : "e.g. 8"}
                       className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">
-                      Vence (vacío = vitalicia)
+                      {isEs
+                        ? "Vence (vacío = vitalicia)"
+                        : "Expires (blank = lifetime)"}
                     </label>
                     <input
                       type="date"
@@ -4233,12 +4459,16 @@ export function DashboardWorkspace(props: {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Nota (opcional)
+                    {isEs ? "Nota (opcional)" : "Note (optional)"}
                   </label>
                   <input
                     value={manualLicNotes}
                     onChange={(e) => setManualLicNotes(e.target.value)}
-                    placeholder="Cortesía, cliente VIP, prueba..."
+                    placeholder={
+                      isEs
+                        ? "Cortesía, cliente VIP, prueba..."
+                        : "Comp, VIP customer, trial..."
+                    }
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
@@ -4246,12 +4476,14 @@ export function DashboardWorkspace(props: {
                   type="submit"
                   className="w-full rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 py-2.5 text-sm font-semibold text-white"
                 >
-                  Generar y sincronizar licencia
+                  {isEs
+                    ? "Generar y sincronizar licencia"
+                    : "Generate & sync license"}
                 </button>
                 {createdManualKey && (
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
                     <p className="text-xs font-semibold text-emerald-800">
-                      Clave generada:
+                      {isEs ? "Clave generada:" : "Generated key:"}
                     </p>
                     <code className="mt-1 block break-all font-mono text-xs text-emerald-950">
                       {createdManualKey}
@@ -4263,7 +4495,7 @@ export function DashboardWorkspace(props: {
                       }
                       className="mt-2 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white"
                     >
-                      Copiar clave
+                      {isEs ? "Copiar clave" : "Copy key"}
                     </button>
                   </div>
                 )}
@@ -4274,32 +4506,42 @@ export function DashboardWorkspace(props: {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-bold">
-                      Licencias emitidas ({filteredLicenses.length})
+                      {isEs ? "Licencias emitidas" : "Issued licenses"} (
+                      {filteredLicenses.length})
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Revocar, reactivar, editar asientos/vencimiento o liberar
-                      instancia se sincroniza automáticamente con tu Worker.
+                      {isEs
+                        ? "Revocar, reactivar, editar asientos/vencimiento o liberar instancia se sincroniza automáticamente con tu Worker."
+                        : "Revoking, reactivating, editing seats/expiry, or resetting instances syncs automatically via webhook."}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <input
                       value={licSearch}
                       onChange={(e) => setLicSearch(e.target.value)}
-                      placeholder="Buscar clave, correo, orden..."
+                      placeholder={
+                        isEs
+                          ? "Buscar clave, correo, orden..."
+                          : "Search key, email, order..."
+                      }
                       className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
                     />
                     <CustomSelect
                       size="sm"
-                      ariaLabel="Filtrar estado de licencias"
+                      ariaLabel={
+                        isEs
+                          ? "Filtrar estado de licencias"
+                          : "Filter license status"
+                      }
                       className="w-32"
                       value={licStatusFilter}
                       onChange={(v) =>
                         setLicStatusFilter(v as "all" | "active" | "revoked")
                       }
                       options={[
-                        { value: "all", label: "Todas" },
-                        { value: "active", label: "Activas" },
-                        { value: "revoked", label: "Revocadas" },
+                        { value: "all", label: isEs ? "Todas" : "All" },
+                        { value: "active", label: isEs ? "Activas" : "Active" },
+                        { value: "revoked", label: isEs ? "Revocadas" : "Revoked" },
                       ]}
                     />
                     {selectedStoreId && (
@@ -4308,18 +4550,26 @@ export function DashboardWorkspace(props: {
                           type="button"
                           disabled={runningReminders}
                           onClick={() => void handleRunExpiryReminders()}
-                          title="Revisar y enviar correo + Telegram a licencias que vencen en los próximos 7 días"
+                          title={
+                            isEs
+                              ? "Revisar y enviar correo + Telegram a licencias que vencen en los próximos 7 días"
+                              : "Check and send email + Telegram reminders for licenses expiring in the next 7 days"
+                          }
                           className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:border-teal-300 hover:bg-teal-50/50 hover:text-teal-900 disabled:opacity-60"
                         >
                           {runningReminders
-                            ? "Revisando..."
-                            : "⏳ Recordatorios (7d)"}
+                            ? isEs
+                              ? "Revisando..."
+                              : "Checking..."
+                            : isEs
+                              ? "⏳ Recordatorios (7d)"
+                              : "⏳ Reminders (7d)"}
                         </button>
                         <a
                           href={`/api/licenses/export?storeId=${encodeURIComponent(selectedStoreId)}`}
                           className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:bg-slate-50"
                         >
-                          ⬇ Exportar CSV
+                          {isEs ? "⬇ Exportar CSV" : "⬇ Export CSV"}
                         </a>
                       </>
                     )}
@@ -4332,7 +4582,7 @@ export function DashboardWorkspace(props: {
                     className="rounded-xl border border-teal-200 bg-teal-50/60 p-4"
                   >
                     <p className="text-xs font-bold text-teal-900">
-                      Editando licencia
+                      {isEs ? "Editando licencia" : "Editing license"}
                     </p>
                     <div className="mt-2 grid gap-2 sm:grid-cols-3">
                       <input
@@ -4340,7 +4590,11 @@ export function DashboardWorkspace(props: {
                         min="1"
                         value={editLicSeats}
                         onChange={(e) => setEditLicSeats(e.target.value)}
-                        placeholder="Asientos (vacío = ilimitado)"
+                        placeholder={
+                          isEs
+                            ? "Asientos (vacío = ilimitado)"
+                            : "Seats (blank = unlimited)"
+                        }
                         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                       />
                       <input
@@ -4354,14 +4608,14 @@ export function DashboardWorkspace(props: {
                           type="submit"
                           className="rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-3 py-1.5 text-xs font-semibold text-white"
                         >
-                          Guardar
+                          {isEs ? "Guardar" : "Save"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingLicId(null)}
                           className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
                         >
-                          Cancelar
+                          {isEs ? "Cancelar" : "Cancel"}
                         </button>
                       </div>
                     </div>
@@ -4370,7 +4624,9 @@ export function DashboardWorkspace(props: {
 
                 {filteredLicenses.length === 0 ? (
                   <p className="py-8 text-center text-sm text-slate-500">
-                    No hay licencias que coincidan con el filtro.
+                    {isEs
+                      ? "No hay licencias que coincidan con el filtro."
+                      : "No licenses match this filter."}
                   </p>
                 ) : (
                   <div className="space-y-2.5">
@@ -4390,8 +4646,12 @@ export function DashboardWorkspace(props: {
                                 }`}
                               >
                                 {lic.status === "active"
-                                  ? "Activa"
-                                  : "Revocada"}
+                                  ? isEs
+                                    ? "Activa"
+                                    : "Active"
+                                  : isEs
+                                    ? "Revocada"
+                                    : "Revoked"}
                               </span>
                               <span className="text-xs font-bold text-slate-800">
                                 {lic.productName}
@@ -4412,7 +4672,8 @@ export function DashboardWorkspace(props: {
                                 }
                                 return (
                                   <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-200/80">
-                                    ⏳ Vence en {diffDays}d
+                                    ⏳ {isEs ? "Vence en" : "Expires in"}{" "}
+                                    {diffDays}d
                                   </span>
                                 );
                               })()}
@@ -4432,25 +4693,35 @@ export function DashboardWorkspace(props: {
                                   void navigator.clipboard.writeText(
                                     lic.licenseKey,
                                   );
-                                  setFeedback("Clave copiada al portapapeles.");
+                                  setFeedback(
+                                    isEs
+                                      ? "Clave copiada al portapapeles."
+                                      : "Key copied to clipboard.",
+                                  );
                                 }}
                                 className="text-[11px] font-semibold text-teal-700 hover:underline"
                               >
-                                Copiar
+                                {isEs ? "Copiar" : "Copy"}
                               </button>
                             </div>
                             <p className="mt-1 text-xs text-slate-500">
-                              {lic.customerEmail || "Sin correo"} · Asientos:{" "}
+                              {lic.customerEmail ||
+                                (isEs ? "Sin correo" : "No email")}{" "}
+                              · {isEs ? "Asientos:" : "Seats:"}{" "}
                               <strong>
                                 {lic.seatLimit === null
-                                  ? "Ilimitados"
+                                  ? isEs
+                                    ? "Ilimitados"
+                                    : "Unlimited"
                                   : lic.seatLimit}
                               </strong>{" "}
-                              · Vigencia:{" "}
+                              · {isEs ? "Vigencia:" : "Validity:"}{" "}
                               <strong>
                                 {lic.expiresAt
                                   ? lic.expiresAt.slice(0, 10)
-                                  : "Vitalicia"}
+                                  : isEs
+                                    ? "Vitalicia"
+                                    : "Lifetime"}
                               </strong>
                             </p>
                           </div>
@@ -4471,7 +4742,7 @@ export function DashboardWorkspace(props: {
                               }}
                               className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                             >
-                              Editar
+                              {isEs ? "Editar" : "Edit"}
                             </button>
                             <button
                               type="button"
@@ -4480,7 +4751,7 @@ export function DashboardWorkspace(props: {
                               }
                               className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
                             >
-                              Liberar instancia
+                              {isEs ? "Liberar instancia" : "Reset instance"}
                             </button>
                             {lic.status === "active" ? (
                               <button
@@ -4493,7 +4764,7 @@ export function DashboardWorkspace(props: {
                                 }
                                 className="rounded-lg border border-rose-200/80 bg-rose-50/70 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100/90"
                               >
-                                Revocar
+                                {isEs ? "Revocar" : "Revoke"}
                               </button>
                             ) : (
                               <button
@@ -4506,7 +4777,7 @@ export function DashboardWorkspace(props: {
                                 }
                                 className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
                               >
-                                Reactivar
+                                {isEs ? "Reactivar" : "Reactivate"}
                               </button>
                             )}
                           </div>
@@ -4527,35 +4798,51 @@ export function DashboardWorkspace(props: {
               onSubmit={handleCreateCoupon}
               className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6"
             >
-              <h2 className="text-lg font-bold">Nuevo cupón de descuento</h2>
+              <h2 className="text-lg font-bold">
+                {isEs ? "Nuevo cupón de descuento" : "New discount coupon"}
+              </h2>
               <div>
-                <label className="block text-sm font-medium">Código</label>
+                <label className="block text-sm font-medium">
+                  {isEs ? "Código" : "Code"}
+                </label>
                 <input
                   required
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                  placeholder="LANZAMIENTO20"
+                  placeholder={isEs ? "LANZAMIENTO20" : "LAUNCH20"}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-sm uppercase"
                 />
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-sm font-medium">Tipo</label>
+                  <label className="block text-sm font-medium">
+                    {isEs ? "Tipo" : "Type"}
+                  </label>
                   <div className="mt-1">
                     <CustomSelect
-                      ariaLabel="Tipo de cupón"
+                      ariaLabel={isEs ? "Tipo de cupón" : "Coupon type"}
                       value={couponType}
                       onChange={(v) => setCouponType(v as "percent" | "fixed")}
                       options={[
-                        { value: "percent", label: "% Porcentaje" },
-                        { value: "fixed", label: "Monto fijo" },
+                        {
+                          value: "percent",
+                          label: isEs ? "% Porcentaje" : "% Percentage",
+                        },
+                        {
+                          value: "fixed",
+                          label: isEs ? "Monto fijo" : "Fixed amount",
+                        },
                       ]}
                     />
                   </div>
                 </div>
                 <div>
                   <label className="block text-sm font-medium">
-                    {couponType === "percent" ? "% (1-100)" : "Monto"}
+                    {couponType === "percent"
+                      ? "% (1-100)"
+                      : isEs
+                        ? "Monto"
+                        : "Amount"}
                   </label>
                   <input
                     required
@@ -4570,14 +4857,14 @@ export function DashboardWorkspace(props: {
                 </div>
                 <div>
                   <label className="block text-sm font-medium">
-                    Límite usos
+                    {isEs ? "Límite usos" : "Max uses"}
                   </label>
                   <input
                     type="number"
                     min="1"
                     value={couponMaxUses}
                     onChange={(e) => setCouponMaxUses(e.target.value)}
-                    placeholder="Ilimitado"
+                    placeholder={isEs ? "Ilimitado" : "Unlimited"}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
@@ -4586,15 +4873,19 @@ export function DashboardWorkspace(props: {
                 type="submit"
                 className="rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-5 py-2.5 text-sm font-semibold text-white"
               >
-                Crear cupón
+                {isEs ? "Crear cupón" : "Create coupon"}
               </button>
             </form>
 
             <section className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
-              <h2 className="text-lg font-bold">Cupones</h2>
+              <h2 className="text-lg font-bold">
+                {isEs ? "Cupones" : "Coupons"}
+              </h2>
               <div className="mt-4 space-y-2">
                 {props.initialCoupons.length === 0 ? (
-                  <p className="text-sm text-slate-500">Sin cupones aún.</p>
+                  <p className="text-sm text-slate-500">
+                    {isEs ? "Sin cupones aún." : "No coupons yet."}
+                  </p>
                 ) : (
                   props.initialCoupons.map((c) => {
                     const exhausted =
@@ -4613,23 +4904,28 @@ export function DashboardWorkspace(props: {
                             <p className="font-mono font-bold">{c.code}</p>
                             {exhausted ? (
                               <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 ring-1 ring-amber-200">
-                                Agotado
+                                {isEs ? "Agotado" : "Exhausted"}
                               </span>
                             ) : c.active ? (
                               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200">
-                                Activo
+                                {isEs ? "Activo" : "Active"}
                               </span>
                             ) : (
                               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 ring-1 ring-slate-200">
-                                Pausado
+                                {isEs ? "Pausado" : "Paused"}
                               </span>
                             )}
                           </div>
                           <p className="mt-0.5 text-xs text-slate-500">
                             {c.type === "percent"
-                              ? `${c.value}% de descuento`
-                              : `${formatMoney(c.value, c.currency || "GTQ")} de descuento`}{" "}
-                            · Usos: {c.usedCount} / {c.maxUses ?? "∞"}
+                              ? isEs
+                                ? `${c.value}% de descuento`
+                                : `${c.value}% off`
+                              : isEs
+                                ? `${formatMoney(c.value, c.currency || "GTQ")} de descuento`
+                                : `${formatMoney(c.value, c.currency || "GTQ")} off`}{" "}
+                            · {isEs ? "Usos:" : "Uses:"} {c.usedCount} /{" "}
+                            {c.maxUses ?? "∞"}
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -4638,14 +4934,20 @@ export function DashboardWorkspace(props: {
                             onClick={() => handleToggleCoupon(c.id, !c.active)}
                             className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                           >
-                            {c.active ? "Pausar" : "Activar"}
+                            {c.active
+                              ? isEs
+                                ? "Pausar"
+                                : "Pause"
+                              : isEs
+                                ? "Activar"
+                                : "Activate"}
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteCoupon(c.id, c.code)}
                             className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                           >
-                            Eliminar
+                            {isEs ? "Eliminar" : "Delete"}
                           </button>
                         </div>
                       </div>
@@ -4664,13 +4966,17 @@ export function DashboardWorkspace(props: {
               onSubmit={handleSaveGateway}
               className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6"
             >
-              <h2 className="text-lg font-bold">Configurar pasarela</h2>
+              <h2 className="text-lg font-bold">
+                {isEs ? "Configurar pasarela" : "Configure gateway"}
+              </h2>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium">Proveedor</label>
+                  <label className="block text-sm font-medium">
+                    {isEs ? "Proveedor" : "Provider"}
+                  </label>
                   <div className="mt-1">
                     <CustomSelect
-                      ariaLabel="Proveedor de pasarela"
+                      ariaLabel={isEs ? "Proveedor de pasarela" : "Gateway provider"}
                       value={gwProvider}
                       onChange={(v) => {
                         setGwProvider(v);
@@ -4683,15 +4989,23 @@ export function DashboardWorkspace(props: {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium">Modo</label>
+                  <label className="block text-sm font-medium">
+                    {isEs ? "Modo" : "Mode"}
+                  </label>
                   <div className="mt-1">
                     <CustomSelect
-                      ariaLabel="Modo de pasarela"
+                      ariaLabel={isEs ? "Modo de pasarela" : "Gateway mode"}
                       value={gwMode}
                       onChange={(v) => setGwMode(v as "sandbox" | "live")}
                       options={[
-                        { value: "sandbox", label: "Sandbox / Pruebas" },
-                        { value: "live", label: "Producción (Live)" },
+                        {
+                          value: "sandbox",
+                          label: isEs ? "Sandbox / Pruebas" : "Sandbox / Test",
+                        },
+                        {
+                          value: "live",
+                          label: isEs ? "Producción (Live)" : "Production (Live)",
+                        },
                       ]}
                     />
                   </div>
@@ -4727,7 +5041,9 @@ export function DashboardWorkspace(props: {
               {gwProvider === "manual_bank_gt" && (
                 <div>
                   <label className="block text-sm font-medium">
-                    Cuentas bancarias Guatemala (JSON)
+                    {isEs
+                      ? "Cuentas bancarias Guatemala (JSON)"
+                      : "Bank accounts (JSON)"}
                   </label>
                   <textarea
                     rows={8}
@@ -4742,15 +5058,23 @@ export function DashboardWorkspace(props: {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-slate-800">
-                      Comisión de pasarela al comprador (opcional)
+                      {isEs
+                        ? "Comisión de pasarela al comprador (opcional)"
+                        : "Pass gateway fee to buyer (optional)"}
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      Si deseas trasladar el fee al cliente, aparecerá desglosado en el Resumen de orden antes de pagar. Déjalo en 0 si la tienda lo absorbe.
+                      {isEs
+                        ? "Si deseas trasladar el fee al cliente, aparecerá desglosado en el Resumen de orden antes de pagar. Déjalo en 0 si la tienda lo absorbe."
+                        : "If you want to pass processing fees to the buyer, they will appear itemized in the Order Summary before payment. Leave at 0 to absorb them."}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <select
-                      aria-label="País o región de comisiones"
+                      aria-label={
+                        isEs
+                          ? "País o región de comisiones"
+                          : "Fee country or region"
+                      }
                       value={feeRegion}
                       onChange={(e) => setFeeRegion(e.target.value as FeeRegionId)}
                       className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700"
@@ -4775,25 +5099,29 @@ export function DashboardWorkspace(props: {
                         setGwFeeFixed(
                           preset.feeFixed > 0 ? preset.feeFixed.toFixed(2) : "0",
                         );
-                        setFeedback(`Tarifa sugerida aplicada: ${preset.note}`);
+                        setFeedback(
+                          isEs
+                            ? `Tarifa sugerida aplicada: ${preset.note}`
+                            : `Suggested rate applied: ${preset.note}`,
+                        );
                       }}
                       className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
                     >
-                      ⚡ Autocompletar tarifa
+                      {isEs ? "⚡ Autocompletar tarifa" : "⚡ Auto-fill fee"}
                     </button>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-slate-700">
-                      Porcentaje (%)
+                      {isEs ? "Porcentaje (%)" : "Percentage (%)"}
                     </label>
                     <input
                       type="number"
                       step="0.01"
                       min="0"
                       max="25"
-                      placeholder="Ej. 2.7"
+                      placeholder={isEs ? "Ej. 2.7" : "e.g. 2.9"}
                       value={gwFeePercent}
                       onChange={(e) => setGwFeePercent(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
@@ -4801,13 +5129,14 @@ export function DashboardWorkspace(props: {
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700">
-                      Fijo ({activeStore?.defaultCurrency || "USD"})
+                      {isEs ? "Fijo" : "Fixed"} (
+                      {activeStore?.defaultCurrency || "USD"})
                     </label>
                     <input
                       type="number"
                       step="0.01"
                       min="0"
-                      placeholder="Ej. 0.30"
+                      placeholder={isEs ? "Ej. 0.30" : "e.g. 0.30"}
                       value={gwFeeFixed}
                       onChange={(e) => setGwFeeFixed(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
@@ -4817,7 +5146,9 @@ export function DashboardWorkspace(props: {
               </div>
 
               <div className="rounded-xl border border-teal-200/70 bg-gradient-to-r from-emerald-50/50 to-sky-50/50 p-3 text-xs text-slate-700">
-                URL de Webhook entrante para configurar en{" "}
+                {isEs
+                  ? "URL de Webhook entrante para configurar en"
+                  : "Inbound Webhook URL to configure in"}{" "}
                 <strong>{activeGatewayMeta?.name}</strong>:
                 <p className="mt-1 select-all break-all font-mono text-slate-800">
                   {props.appUrl}/api/webhooks/gateway/{gwProvider}/{selectedStoreId}
@@ -4828,17 +5159,23 @@ export function DashboardWorkspace(props: {
                 type="submit"
                 className="rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-5 py-2.5 text-sm font-semibold text-white"
               >
-                Guardar credenciales cifradas
+                {isEs
+                  ? "Guardar credenciales cifradas"
+                  : "Save encrypted credentials"}
               </button>
             </form>
 
             <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
               <h2 className="text-lg font-bold">
-                Pasarelas activas en esta tienda
+                {isEs
+                  ? "Pasarelas activas en esta tienda"
+                  : "Active gateways in this store"}
               </h2>
               {props.configuredGateways.length === 0 ? (
                 <p className="text-sm text-slate-500">
-                  Ninguna pasarela configurada todavía.
+                  {isEs
+                    ? "Ninguna pasarela configurada todavía."
+                    : "No payment gateways configured yet."}
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -4895,10 +5232,22 @@ export function DashboardWorkspace(props: {
                               }}
                               className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
                             >
-                              {isEditing ? "Cancelar" : "Comisión"}
+                              {isEditing
+                                ? isEs
+                                  ? "Cancelar"
+                                  : "Cancel"
+                                : isEs
+                                  ? "Comisión"
+                                  : "Fee"}
                             </button>
                             <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                              {g.enabled ? "Activa" : "Inactiva"}
+                              {g.enabled
+                                ? isEs
+                                  ? "Activa"
+                                  : "Active"
+                                : isEs
+                                  ? "Inactiva"
+                                  : "Inactive"}
                             </span>
                           </div>
                         </div>
@@ -4907,7 +5256,11 @@ export function DashboardWorkspace(props: {
                           <div className="space-y-2 border-t border-slate-100 pt-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <select
-                                aria-label="Región de tarifa sugerida"
+                                aria-label={
+                                  isEs
+                                    ? "Región de tarifa sugerida"
+                                    : "Suggested rate region"
+                                }
                                 value={feeRegion}
                                 onChange={(e) =>
                                   setFeeRegion(e.target.value as FeeRegionId)
@@ -4939,12 +5292,16 @@ export function DashboardWorkspace(props: {
                                       : "0",
                                   );
                                   setFeedback(
-                                    `Tarifa sugerida (${g.displayName}): ${preset.note}`,
+                                    isEs
+                                      ? `Tarifa sugerida (${g.displayName}): ${preset.note}`
+                                      : `Suggested rate (${g.displayName}): ${preset.note}`,
                                   );
                                 }}
                                 className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
                               >
-                                ⚡ Autocompletar tarifa
+                                {isEs
+                                  ? "⚡ Autocompletar tarifa"
+                                  : "⚡ Auto-fill fee"}
                               </button>
                             </div>
                             <div className="flex flex-wrap items-end gap-2">
@@ -4965,7 +5322,8 @@ export function DashboardWorkspace(props: {
                               </div>
                               <div className="w-32">
                                 <label className="block text-[11px] font-medium text-slate-500">
-                                  Fijo ({activeStore?.defaultCurrency || "USD"})
+                                  {isEs ? "Fijo" : "Fixed"} (
+                                  {activeStore?.defaultCurrency || "USD"})
                                 </label>
                                 <input
                                   type="number"
@@ -4985,7 +5343,11 @@ export function DashboardWorkspace(props: {
                                 onClick={() => void handleSaveGatewayFee(g.id)}
                                 className="rounded-lg btn-primary px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                               >
-                                {savingFeeGwId === g.id ? "..." : "Guardar fee"}
+                                {savingFeeGwId === g.id
+                                  ? "..."
+                                  : isEs
+                                    ? "Guardar fee"
+                                    : "Save fee"}
                               </button>
                             </div>
                           </div>
@@ -5003,26 +5365,32 @@ export function DashboardWorkspace(props: {
         {tab === "developers" && (
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
-              <h2 className="text-lg font-bold">API Keys (con Scopes)</h2>
+              <h2 className="text-lg font-bold">
+                {isEs ? "API Keys (con Scopes)" : "Scoped API Keys"}
+              </h2>
               <form onSubmit={handleCreateApiKey} className="flex gap-2">
                 <input
                   required
                   value={apiKeyName}
                   onChange={(e) => setApiKeyName(e.target.value)}
-                  placeholder="Ej. Mi integración API"
+                  placeholder={
+                    isEs ? "Ej. Mi integración API" : "e.g. My API integration"
+                  }
                   className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
                 <button
                   type="submit"
                   className="rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-4 py-2 text-sm font-semibold text-white"
                 >
-                  Generar
+                  {isEs ? "Generar" : "Generate"}
                 </button>
               </form>
               {createdRawKey && (
                 <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs">
                   <p className="font-bold text-amber-900">
-                    Copia esta llave ahora (no volverá a mostrarse):
+                    {isEs
+                      ? "Copia esta llave ahora (no volverá a mostrarse):"
+                      : "Copy this key now (it will not be shown again):"}
                   </p>
                   <p className="mt-1 select-all break-all font-mono text-amber-950">
                     {createdRawKey}
@@ -5046,7 +5414,7 @@ export function DashboardWorkspace(props: {
                       onClick={() => void handleRevokeApiKey(k.id)}
                       className="text-red-600 hover:underline"
                     >
-                      Revocar
+                      {isEs ? "Revocar" : "Revoke"}
                     </button>
                   </div>
                 ))}
@@ -5055,7 +5423,9 @@ export function DashboardWorkspace(props: {
 
             <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
               <h2 className="text-lg font-bold">
-                Webhooks salientes (HMAC-SHA256)
+                {isEs
+                  ? "Webhooks salientes (HMAC-SHA256)"
+                  : "Outbound Webhooks (HMAC-SHA256)"}
               </h2>
               <form onSubmit={handleCreateWebhook} className="grid gap-2 sm:grid-cols-12">
                 <input
@@ -5063,7 +5433,11 @@ export function DashboardWorkspace(props: {
                   maxLength={80}
                   value={webhookName}
                   onChange={(e) => setWebhookName(e.target.value)}
-                  placeholder="Nombre (ej. Worker Cloudflare)"
+                  placeholder={
+                    isEs
+                      ? "Nombre (ej. Worker Cloudflare)"
+                      : "Name (e.g. Cloudflare Worker)"
+                  }
                   className="sm:col-span-4 rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
                 <input
@@ -5071,14 +5445,18 @@ export function DashboardWorkspace(props: {
                   type="url"
                   value={webhookUrl}
                   onChange={(e) => setWebhookUrl(e.target.value)}
-                  placeholder="https://tuapp.com/webhooks/payments"
+                  placeholder={
+                    isEs
+                      ? "https://tuapp.com/webhooks/payments"
+                      : "https://yourapp.com/webhooks/payments"
+                  }
                   className="sm:col-span-6 rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
                 <button
                   type="submit"
                   className="sm:col-span-2 rounded-lg btn-primary px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
                 >
-                  Agregar
+                  {isEs ? "Agregar" : "Add"}
                 </button>
               </form>
               {createdWebhookSecret && (
@@ -5105,7 +5483,9 @@ export function DashboardWorkspace(props: {
                             maxLength={80}
                             value={editingWebhookName}
                             onChange={(e) => setEditingWebhookName(e.target.value)}
-                            placeholder="Nombre del webhook"
+                            placeholder={
+                              isEs ? "Nombre del webhook" : "Webhook name"
+                            }
                             className="w-48 rounded-lg border border-slate-200 px-2.5 py-1 text-xs"
                           />
                           <button
@@ -5113,7 +5493,7 @@ export function DashboardWorkspace(props: {
                             onClick={() => void handleRenameWebhook(w.id)}
                             className="btn-primary rounded-md px-2.5 py-1 text-[11px] font-semibold"
                           >
-                            Guardar
+                            {isEs ? "Guardar" : "Save"}
                           </button>
                           <button
                             type="button"
@@ -5123,7 +5503,7 @@ export function DashboardWorkspace(props: {
                             }}
                             className="rounded-md border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50"
                           >
-                            Cancelar
+                            {isEs ? "Cancelar" : "Cancel"}
                           </button>
                         </div>
                       ) : (
@@ -5137,7 +5517,7 @@ export function DashboardWorkspace(props: {
                         {w.url}
                       </p>
                       <p className="text-slate-500">
-                        Eventos: {w.events.join(", ")}
+                        {isEs ? "Eventos:" : "Events:"} {w.events.join(", ")}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
@@ -5150,7 +5530,13 @@ export function DashboardWorkspace(props: {
                           }}
                           className="text-teal-700 hover:underline"
                         >
-                          {w.name ? "Renombrar" : "Poner nombre"}
+                          {w.name
+                            ? isEs
+                              ? "Renombrar"
+                              : "Rename"
+                            : isEs
+                              ? "Poner nombre"
+                              : "Add name"}
                         </button>
                       )}
                       <button
@@ -5158,7 +5544,7 @@ export function DashboardWorkspace(props: {
                         onClick={() => void handleDeleteWebhook(w.id)}
                         className="text-red-600 hover:underline"
                       >
-                        Eliminar
+                        {isEs ? "Eliminar" : "Delete"}
                       </button>
                     </div>
                   </div>
@@ -5167,7 +5553,7 @@ export function DashboardWorkspace(props: {
               {props.initialDeliveries.length > 0 && (
                 <div className="border-t border-slate-200 pt-3">
                   <p className="text-xs font-bold uppercase text-slate-500">
-                    Entregas recientes
+                    {isEs ? "Entregas recientes" : "Recent deliveries"}
                   </p>
                   <div className="mt-2 space-y-1.5 text-xs">
                     {props.initialDeliveries.slice(0, 10).map((d) => (
@@ -5181,7 +5567,7 @@ export function DashboardWorkspace(props: {
                             {d.eventType}
                           </span>
                           <span className="ml-2 text-[11px] text-slate-500">
-                            Intento #{d.attemptCount ?? 1}
+                            {isEs ? "Intento" : "Attempt"} #{d.attemptCount ?? 1}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -5201,8 +5587,12 @@ export function DashboardWorkspace(props: {
                             className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                           >
                             {retryingDeliveryId === d.id
-                              ? "Enviando..."
-                              : "↻ Reenviar"}
+                              ? isEs
+                                ? "Enviando..."
+                                : "Sending..."
+                              : isEs
+                                ? "↻ Reenviar"
+                                : "↻ Retry"}
                           </button>
                         </div>
                       </div>
@@ -5220,13 +5610,21 @@ export function DashboardWorkspace(props: {
             onSubmit={handleSaveStoreSettings}
             className="max-w-3xl space-y-5 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
           >
-            <h2 className="text-lg font-bold">Configuración y Marca de la Tienda</h2>
+            <h2 className="text-lg font-bold">
+              {isEs
+                ? "Configuración y Marca de la Tienda"
+                : "Store Settings & Branding"}
+            </h2>
             <p className="text-xs text-slate-500">
-              Estos datos personalizan tu Storefront, tu Checkout embebido y los correos de recibo.
+              {isEs
+                ? "Estos datos personalizan tu Storefront, tu Checkout embebido y los correos de recibo."
+                : "These details customize your Storefront, embedded Checkout, and receipt emails."}
             </p>
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label className="block text-sm font-medium">Nombre de la tienda</label>
+                <label className="block text-sm font-medium">
+                  {isEs ? "Nombre de la tienda" : "Store name"}
+                </label>
                 <input
                   required
                   value={storeNameEdit}
@@ -5244,36 +5642,73 @@ export function DashboardWorkspace(props: {
                       e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""),
                     )
                   }
-                  placeholder="mi-tienda"
+                  placeholder={isEs ? "mi-tienda" : "my-store"}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-sm"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium">Moneda base</label>
+                <label className="block text-sm font-medium">
+                  {isEs ? "Moneda base" : "Default currency"}
+                </label>
                 <div className="mt-1">
                   <CustomSelect
-                    ariaLabel="Moneda base"
+                    ariaLabel={isEs ? "Moneda base" : "Default currency"}
                     value={storeCurrencyEdit}
                     onChange={setStoreCurrencyEdit}
                     options={[
-                      { value: "GTQ", label: "GTQ (Quetzales)" },
-                      { value: "USD", label: "USD (Dólares)" },
-                      { value: "MXN", label: "MXN (Pesos MX)" },
-                      { value: "EUR", label: "EUR (Euros)" },
-                      { value: "COP", label: "COP (Pesos CO)" },
+                      {
+                        value: "GTQ",
+                        label: isEs ? "GTQ (Quetzales)" : "GTQ (Quetzales)",
+                      },
+                      {
+                        value: "USD",
+                        label: isEs ? "USD (Dólares)" : "USD (US Dollars)",
+                      },
+                      {
+                        value: "MXN",
+                        label: isEs ? "MXN (Pesos MX)" : "MXN (Mexican Pesos)",
+                      },
+                      {
+                        value: "EUR",
+                        label: isEs ? "EUR (Euros)" : "EUR (Euros)",
+                      },
+                      {
+                        value: "COP",
+                        label: isEs ? "COP (Pesos CO)" : "COP (Colombian Pesos)",
+                      },
                     ]}
                   />
                 </div>
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium">Tipo de tienda</label>
+              <label className="block text-sm font-medium">
+                {isEs ? "Tipo de tienda" : "Store type"}
+              </label>
               <div className="mt-1.5 grid gap-2.5 sm:grid-cols-3">
                 {(
                   [
-                    ["digital", "Digital / Software", "Licencias, archivos y suscripciones"],
-                    ["physical", "Tienda Física", "Stock, envíos y seguimiento de paquetes"],
-                    ["hybrid", "Híbrida", "Productos digitales y físicos"],
+                    [
+                      "digital",
+                      isEs ? "Digital / Software" : "Digital / Software",
+                      isEs
+                        ? "Licencias, archivos y suscripciones"
+                        : "Licenses, files, and subscriptions",
+                    ],
+                    [
+                      "physical",
+                      isEs ? "Tienda Física" : "Physical Store",
+                      isEs
+                        ? "Stock, envíos y seguimiento de paquetes"
+                        : "Inventory, shipping, and package tracking",
+                    ],
+                    [
+                      "hybrid",
+                      isEs ? "Híbrida" : "Hybrid",
+                      isEs
+                        ? "Productos digitales y físicos"
+                        : "Both digital and physical products",
+                    ],
                   ] as const
                 ).map(([id, title, sub]) => (
                   <button
@@ -5293,25 +5728,33 @@ export function DashboardWorkspace(props: {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium">Descripción de la tienda</label>
+              <label className="block text-sm font-medium">
+                {isEs ? "Descripción de la tienda" : "Store description"}
+              </label>
               <textarea
                 rows={3}
                 value={storeDescEdit}
                 onChange={(e) => setStoreDescEdit(e.target.value)}
-                placeholder="Breve presentación que aparecerá en tu storefront público..."
+                placeholder={
+                  isEs
+                    ? "Breve presentación que aparecerá en tu storefront público..."
+                    : "Short description displayed on your public storefront..."
+                }
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-2 sm:col-span-2">
                 <label className="block text-sm font-medium">
-                  Logo de la tienda (opcional)
+                  {isEs
+                    ? "Logo de la tienda (opcional)"
+                    : "Store logo (optional)"}
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
                   {storeLogoEdit ? (
                     <img
                       src={storeLogoEdit}
-                      alt="Logo actual"
+                      alt={isEs ? "Logo actual" : "Current logo"}
                       className="h-12 w-12 rounded-xl border border-slate-200 bg-slate-50 object-cover"
                     />
                   ) : (
@@ -5323,7 +5766,13 @@ export function DashboardWorkspace(props: {
                     </span>
                   )}
                   <label className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                    {uploadingLogo ? "Subiendo..." : "📤 Subir logo (PNG, JPG, WEBP, SVG)"}
+                    {uploadingLogo
+                      ? isEs
+                        ? "Subiendo..."
+                        : "Uploading..."
+                      : isEs
+                        ? "📤 Subir logo (PNG, JPG, WEBP, SVG)"
+                        : "📤 Upload logo (PNG, JPG, WEBP, SVG)"}
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
@@ -5338,19 +5787,25 @@ export function DashboardWorkspace(props: {
                       onClick={() => void handleDeleteLogo()}
                       className="text-xs font-semibold text-red-600 hover:underline"
                     >
-                      Quitar logo
+                      {isEs ? "Quitar logo" : "Remove logo"}
                     </button>
                   )}
                 </div>
                 <input
                   value={storeLogoEdit}
                   onChange={(e) => setStoreLogoEdit(e.target.value)}
-                  placeholder="O pega una URL externa: https://ejemplo.com/logo.png"
+                  placeholder={
+                    isEs
+                      ? "O pega una URL externa: https://ejemplo.com/logo.png"
+                      : "Or paste an external URL: https://example.com/logo.png"
+                  }
                   className="w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-600"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium">Color de marca</label>
+                <label className="block text-sm font-medium">
+                  {isEs ? "Color de marca" : "Brand color"}
+                </label>
                 <div className="mt-1 flex items-center gap-2">
                   <input
                     type="color"
@@ -5367,12 +5822,16 @@ export function DashboardWorkspace(props: {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium">Correo de soporte (Reply-To)</label>
+              <label className="block text-sm font-medium">
+                {isEs
+                  ? "Correo de soporte (Reply-To)"
+                  : "Support email (Reply-To)"}
+              </label>
               <input
                 type="email"
                 value={storeSupportEdit}
                 onChange={(e) => setStoreSupportEdit(e.target.value)}
-                placeholder="soporte@ejemplo.com"
+                placeholder={isEs ? "soporte@ejemplo.com" : "support@example.com"}
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
               />
             </div>
@@ -5382,20 +5841,26 @@ export function DashboardWorkspace(props: {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-emerald-950">
-                    WhatsApp Commerce (Tienda, Checkout y Boletas)
+                    {isEs
+                      ? "WhatsApp Commerce (Tienda, Checkout y Boletas)"
+                      : "WhatsApp Commerce (Storefront, Checkout & Receipts)"}
                   </h3>
                   <p className="text-xs text-slate-600">
-                    Activa el botón de dudas en tu tienda/checkout y el envío de comprobantes bancarios por WhatsApp (sin pagar API de Meta).
+                    {isEs
+                      ? "Activa el botón de dudas en tu tienda/checkout y el envío de comprobantes bancarios por WhatsApp (sin pagar API de Meta)."
+                      : "Enable the inquiry button on your storefront/checkout and bank receipt sharing via WhatsApp (no Meta API fees)."}
                   </p>
                 </div>
                 <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                  Gratis · wa.me
+                  {isEs ? "Gratis · wa.me" : "Free · wa.me"}
                 </span>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Número de WhatsApp (con código de país)
+                    {isEs
+                      ? "Número de WhatsApp (con código de país)"
+                      : "WhatsApp number (with country code)"}
                   </label>
                   <input
                     type="tel"
@@ -5407,13 +5872,19 @@ export function DashboardWorkspace(props: {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Mensaje de saludo en tienda (opcional)
+                    {isEs
+                      ? "Mensaje de saludo en tienda (opcional)"
+                      : "Storefront greeting message (optional)"}
                   </label>
                   <input
                     maxLength={240}
                     value={storeWhatsAppGreetingEdit}
                     onChange={(e) => setStoreWhatsAppGreetingEdit(e.target.value)}
-                    placeholder="Hola, estoy viendo su catálogo y tengo una duda..."
+                    placeholder={
+                      isEs
+                        ? "Hola, estoy viendo su catálogo y tengo una duda..."
+                        : "Hi, I'm browsing your catalog and have a question..."
+                    }
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                   />
                 </div>
@@ -5430,10 +5901,14 @@ export function DashboardWorkspace(props: {
               />
               <div>
                 <p className="text-xs font-bold text-slate-900">
-                  Pedir NIT / Tax ID opcional en el checkout (desactivado por defecto)
+                  {isEs
+                    ? "Pedir NIT / Tax ID opcional en el checkout (desactivado por defecto)"
+                    : "Collect optional Tax ID / VAT at checkout (off by default)"}
                 </p>
                 <p className="mt-0.5 text-[11px] text-slate-500">
-                  Actívalo solo si tus clientes necesitan incluir NIT, RFC, VAT o Razón Social en su Recibo PDF descargable.
+                  {isEs
+                    ? "Actívalo solo si tus clientes necesitan incluir NIT, RFC, VAT o Razón Social en su Recibo PDF descargable."
+                    : "Enable this only if your buyers need to include a Tax ID, VAT, or Business Name on their downloadable PDF Receipt."}
                 </p>
               </div>
             </label>
@@ -5441,7 +5916,9 @@ export function DashboardWorkspace(props: {
             {(storeTypeEdit === "physical" || storeTypeEdit === "hybrid") && (
               <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                 <label className="block text-xs font-bold text-slate-900">
-                  Envío gratis a partir de ({storeCurrencyEdit}) — opcional
+                  {isEs
+                    ? `Envío gratis a partir de (${storeCurrencyEdit}) — opcional`
+                    : `Free shipping threshold (${storeCurrencyEdit}) — optional`}
                 </label>
                 <input
                   type="number"
@@ -5449,18 +5926,26 @@ export function DashboardWorkspace(props: {
                   min="0"
                   value={storeFreeShipThresholdEdit}
                   onChange={(e) => setStoreFreeShipThresholdEdit(e.target.value)}
-                  placeholder="Ej. 250.00 (vacío = siempre cobrar envío configurado)"
+                  placeholder={
+                    isEs
+                      ? "Ej. 250.00 (vacío = siempre cobrar envío configurado)"
+                      : "e.g. 50.00 (blank = always charge configured shipping)"
+                  }
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                 />
                 <p className="text-[11px] text-slate-500">
-                  Cuando el subtotal supera este monto, el envío pasa a gratis automáticamente y el carrito muestra una barra de progreso.
+                  {isEs
+                    ? "Cuando el subtotal supera este monto, el envío pasa a gratis automáticamente y el carrito muestra una barra de progreso."
+                    : "When the subtotal exceeds this amount, shipping automatically becomes free and the cart displays a progress bar."}
                 </p>
               </div>
             )}
             {storeTypeEdit !== "physical" && (
               <div>
                 <label className="block text-sm font-medium">
-                  API de Licencias externa (opcional)
+                  {isEs
+                    ? "API de Licencias externa (opcional)"
+                    : "External License API (optional)"}
                 </label>
                 <input
                   type="url"
@@ -5468,23 +5953,39 @@ export function DashboardWorkspace(props: {
                   onChange={(e) => setStoreLicenseApiEdit(e.target.value)}
                   placeholder={
                     props.defaultExternalLicenseApiUrl ||
-                    "https://licenses.tudominio.com"
+                    (isEs
+                      ? "https://licenses.tudominio.com"
+                      : "https://licenses.yourdomain.com")
                   }
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-xs"
                 />
                 <p className="mt-1 text-[11px] text-slate-500">
-                  Si usas un servidor o Cloudflare Worker propio para validar licencias de tus productos (en lugar del integrado <code className="font-mono">/api/v1/licenses/*</code>), colócalo aquí o define <code className="font-mono">EXTERNAL_LICENSE_API_URL</code> en tu <code className="font-mono">.env</code>.
+                  {isEs ? (
+                    <>
+                      Si usas un servidor o Cloudflare Worker propio para validar licencias de tus productos (en lugar del integrado <code className="font-mono">/api/v1/licenses/*</code>), colócalo aquí o define <code className="font-mono">EXTERNAL_LICENSE_API_URL</code> en tu <code className="font-mono">.env</code>.
+                    </>
+                  ) : (
+                    <>
+                      If you run your own server or Cloudflare Worker to validate product licenses (instead of the built-in <code className="font-mono">/api/v1/licenses/*</code>), enter it here or set <code className="font-mono">EXTERNAL_LICENSE_API_URL</code> in your <code className="font-mono">.env</code>.
+                    </>
+                  )}
                 </p>
               </div>
             )}
             <div>
               <label className="block text-sm font-medium">
-                Dominios permitidos para return_url (separados por coma)
+                {isEs
+                  ? "Dominios permitidos para return_url (separados por coma)"
+                  : "Allowed domains for return_url (comma-separated)"}
               </label>
               <input
                 value={storeDomainsAllowlist}
                 onChange={(e) => setStoreDomainsAllowlist(e.target.value)}
-                placeholder="app.ejemplo.com, *.ejemplo.com"
+                placeholder={
+                  isEs
+                    ? "app.ejemplo.com, *.ejemplo.com"
+                    : "app.example.com, *.example.com"
+                }
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 font-mono text-xs"
               />
             </div>
@@ -5494,10 +5995,14 @@ export function DashboardWorkspace(props: {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Multi-moneda en Checkout (opcional)
+                    {isEs
+                      ? "Multi-moneda en Checkout (opcional)"
+                      : "Multi-Currency Checkout (optional)"}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Define tasas desde tu moneda base ({storeCurrencyEdit}) para mostrar selector de moneda en el Checkout.
+                    {isEs
+                      ? `Define tasas desde tu moneda base (${storeCurrencyEdit}) para mostrar selector de moneda en el Checkout.`
+                      : `Define exchange rates from your base currency (${storeCurrencyEdit}) to display a currency selector at Checkout.`}
                   </p>
                 </div>
                 <button
@@ -5525,7 +6030,15 @@ export function DashboardWorkspace(props: {
                 className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-mono text-xs"
               />
               <p className="text-[11px] text-slate-500">
-                Formato: <code>CODIGO=tasa</code> separados por coma (ej. si tu moneda base es USD, pon <code>GTQ=7.8</code>; si es GTQ, pon <code>USD=0.128205128</code>). Déjalo vacío para cobrar solo en la moneda del producto.
+                {isEs ? (
+                  <>
+                    Formato: <code>CODIGO=tasa</code> separados por coma (ej. si tu moneda base es USD, pon <code>GTQ=7.8</code>; si es GTQ, pon <code>USD=0.128205128</code>). Déjalo vacío para cobrar solo en la moneda del producto.
+                  </>
+                ) : (
+                  <>
+                    Format: <code>CODE=rate</code> comma-separated (e.g., if your base currency is USD, enter <code>GTQ=7.8</code>; if GTQ, enter <code>USD=0.128205128</code>). Leave blank to charge only in the product currency.
+                  </>
+                )}
               </p>
             </div>
 
@@ -5535,7 +6048,9 @@ export function DashboardWorkspace(props: {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-bold text-slate-900">
-                      Apple Pay — Verificación de dominio (Whop / Stripe)
+                      {isEs
+                        ? "Apple Pay — Verificación de dominio (Whop / Stripe)"
+                        : "Apple Pay — Domain Verification (Whop / Stripe)"}
                     </h3>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -5544,16 +6059,30 @@ export function DashboardWorkspace(props: {
                           : "bg-slate-100 text-slate-500 ring-1 ring-slate-200"
                       }`}
                     >
-                      {storeApplePayEdit.trim() ? "Configurado" : "Opcional"}
+                      {storeApplePayEdit.trim()
+                        ? isEs
+                          ? "Configurado"
+                          : "Configured"
+                        : isEs
+                          ? "Opcional"
+                          : "Optional"}
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Sube o pega el archivo <code className="font-mono">apple-developer-merchantid-domain-association</code> de Whop o Stripe para activar Apple Pay en tu dominio.
+                    {isEs ? (
+                      <>
+                        Sube o pega el archivo <code className="font-mono">apple-developer-merchantid-domain-association</code> de Whop o Stripe para activar Apple Pay en tu dominio.
+                      </>
+                    ) : (
+                      <>
+                        Upload or paste the <code className="font-mono">apple-developer-merchantid-domain-association</code> file from Whop or Stripe to enable Apple Pay on your domain.
+                      </>
+                    )}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <label className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
-                    Subir archivo
+                    {isEs ? "Subir archivo" : "Upload file"}
                     <input
                       type="file"
                       className="hidden"
@@ -5561,12 +6090,20 @@ export function DashboardWorkspace(props: {
                         const file = e.target.files?.[0];
                         if (!file) return;
                         if (file.size > 50_000) {
-                          setError("El archivo de Apple Pay supera el tamaño máximo (50 KB).");
+                          setError(
+                            isEs
+                              ? "El archivo de Apple Pay supera el tamaño máximo (50 KB)."
+                              : "Apple Pay file exceeds the maximum size (50 KB).",
+                          );
                           return;
                         }
                         const text = (await file.text()).trim();
                         setStoreApplePayEdit(text);
-                        setFeedback("Archivo de Apple Pay cargado. Haz clic en Guardar cambios para publicarlo.");
+                        setFeedback(
+                          isEs
+                            ? "Archivo de Apple Pay cargado. Haz clic en Guardar cambios para publicarlo."
+                            : "Apple Pay file loaded. Click Save store settings to publish it.",
+                        );
                         e.target.value = "";
                       }}
                     />
@@ -5577,7 +6114,7 @@ export function DashboardWorkspace(props: {
                       onClick={() => setStoreApplePayEdit("")}
                       className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
                     >
-                      Limpiar
+                      {isEs ? "Limpiar" : "Clear"}
                     </button>
                   )}
                 </div>
@@ -5586,11 +6123,17 @@ export function DashboardWorkspace(props: {
                 rows={3}
                 value={storeApplePayEdit}
                 onChange={(e) => setStoreApplePayEdit(e.target.value)}
-                placeholder="Pega aquí el contenido del archivo apple-developer-merchantid-domain-association o usa el botón Subir archivo..."
+                placeholder={
+                  isEs
+                    ? "Pega aquí el contenido del archivo apple-developer-merchantid-domain-association o usa el botón Subir archivo..."
+                    : "Paste the contents of apple-developer-merchantid-domain-association here or click Upload file..."
+                }
                 className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-mono text-[11px] leading-relaxed"
               />
               <p className="text-[11px] text-slate-500">
-                Se publica automáticamente sin login en:{" "}
+                {isEs
+                  ? "Se publica automáticamente sin login en:"
+                  : "Automatically published publicly at:"}{" "}
                 <a
                   href={`${props.appUrl}/.well-known/apple-developer-merchantid-domain-association`}
                   target="_blank"
@@ -5606,10 +6149,20 @@ export function DashboardWorkspace(props: {
             <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  Píxeles de conversión y analítica (opcional)
+                  {isEs
+                    ? "Píxeles de conversión y analítica (opcional)"
+                    : "Conversion Pixels & Analytics (optional)"}
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Dispara automáticamente <code className="font-mono">InitiateCheckout</code> al abrir el checkout y <code className="font-mono">Purchase</code> al confirmarse el pago.
+                  {isEs ? (
+                    <>
+                      Dispara automáticamente <code className="font-mono">InitiateCheckout</code> al abrir el checkout y <code className="font-mono">Purchase</code> al confirmarse el pago.
+                    </>
+                  ) : (
+                    <>
+                      Automatically fires <code className="font-mono">InitiateCheckout</code> when checkout opens and <code className="font-mono">Purchase</code> when payment is confirmed.
+                    </>
+                  )}
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -5661,7 +6214,11 @@ export function DashboardWorkspace(props: {
                     }
                     className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
                   />
-                  <span>Recuperación automática de pagos abandonados</span>
+                  <span>
+                    {isEs
+                      ? "Recuperación automática de pagos abandonados"
+                      : "Automatic abandoned checkout recovery"}
+                  </span>
                 </label>
                 <button
                   type="button"
@@ -5699,12 +6256,20 @@ export function DashboardWorkspace(props: {
                   className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   {runningAbandonedRecovery
-                    ? "Revisando..."
-                    : "Revisar y enviar ahora"}
+                    ? isEs ? "Revisando..." : "Checking..."
+                    : isEs ? "Revisar y enviar ahora" : "Check & send now"}
                 </button>
               </div>
               <p className="text-xs text-slate-500">
-                Si un comprador deja una orden en <code className="font-mono">pending</code> por más de 1 hora sin haber completado la compra, PayFlan le envía 1 solo correo amable con su enlace directo para retomar el pago.
+                {isEs ? (
+                  <>
+                    Si un comprador deja una orden en <code className="font-mono">pending</code> por más de 1 hora sin haber completado la compra, PayFlan le envía 1 solo correo amable con su enlace directo para retomar el pago.
+                  </>
+                ) : (
+                  <>
+                    If a buyer leaves an order in <code className="font-mono">pending</code> for more than 1 hour without completing checkout, PayFlan sends 1 gentle reminder email with a direct link to resume payment.
+                  </>
+                )}
               </p>
             </div>
 
@@ -5713,10 +6278,18 @@ export function DashboardWorkspace(props: {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Alertas a Telegram y Backup SQLite
+                    {isEs ? "Alertas a Telegram y Backup SQLite" : "Telegram Alerts & SQLite Backup"}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Recibe alertas en tiempo real de ventas, renovaciones, transferencias y reembolsos. También puedes usar variables globales en <code>.env.docker</code>.
+                    {isEs ? (
+                      <>
+                        Recibe alertas en tiempo real de ventas, renovaciones, transferencias y reembolsos. También puedes usar variables globales en <code>.env.docker</code>.
+                      </>
+                    ) : (
+                      <>
+                        Receive real-time alerts for sales, renewals, bank transfers, and refunds. You can also set global env vars in <code>.env.docker</code>.
+                      </>
+                    )}
                   </p>
                 </div>
                 <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
@@ -5725,7 +6298,7 @@ export function DashboardWorkspace(props: {
                     checked={storeTgEnabled}
                     onChange={(e) => setStoreTgEnabled(e.target.checked)}
                   />
-                  Activar alertas
+                  {isEs ? "Activar alertas" : "Enable alerts"}
                 </label>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -5739,7 +6312,9 @@ export function DashboardWorkspace(props: {
                     onChange={(e) => setStoreTgToken(e.target.value)}
                     placeholder={
                       activeStore?.hasTelegramBotToken
-                        ? "•••••••• (cifrado guardado — escribe para reemplazar)"
+                        ? isEs
+                          ? "•••••••• (cifrado guardado — escribe para reemplazar)"
+                          : "•••••••• (encrypted & saved — type to replace)"
                         : "123456:ABC-DEF..."
                     }
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs"
@@ -5764,7 +6339,9 @@ export function DashboardWorkspace(props: {
                   onClick={() => void handleTestTelegram()}
                   className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:bg-slate-50 disabled:opacity-60"
                 >
-                  {testingTg ? "Enviando..." : "🔔 Probar alerta Telegram"}
+                  {testingTg
+                    ? isEs ? "Enviando..." : "Sending..."
+                    : isEs ? "🔔 Probar alerta Telegram" : "🔔 Test Telegram alert"}
                 </button>
                 <button
                   type="button"
@@ -5773,8 +6350,8 @@ export function DashboardWorkspace(props: {
                   className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:border-sky-300 hover:bg-sky-50/50 hover:text-sky-900 disabled:opacity-60"
                 >
                   {runningBackup
-                    ? "Respaldando..."
-                    : "🗄️ Enviar backup SQLite a Telegram"}
+                    ? isEs ? "Respaldando..." : "Backing up..."
+                    : isEs ? "🗄️ Enviar backup SQLite a Telegram" : "🗄️ Send SQLite backup to Telegram"}
                 </button>
                 {activeStore?.hasTelegramBotToken && (
                   <button
@@ -5783,7 +6360,13 @@ export function DashboardWorkspace(props: {
                     onClick={() => void handleClearTelegramToken()}
                     className="rounded-lg border border-rose-200/80 bg-rose-50/70 px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100/90 disabled:opacity-60"
                   >
-                    {clearingTgToken ? "Borrando..." : "Borrar token"}
+                    {clearingTgToken
+                      ? isEs
+                        ? "Borrando..."
+                        : "Clearing..."
+                      : isEs
+                        ? "Borrar token"
+                        : "Clear token"}
                   </button>
                 )}
               </div>
@@ -5793,7 +6376,7 @@ export function DashboardWorkspace(props: {
                 type="submit"
                 className="rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-5 py-2.5 text-sm font-semibold text-white"
               >
-                Guardar configuración de tienda
+                {isEs ? "Guardar configuración de tienda" : "Save store settings"}
               </button>
               <div className="flex flex-wrap gap-2">
                 {activeStore && !activeStore.isDefault && (
@@ -5802,7 +6385,7 @@ export function DashboardWorkspace(props: {
                     onClick={() => void handleSetDefaultStore(activeStore.id)}
                     className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-teal-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:border-teal-300 hover:bg-teal-50/50"
                   >
-                    ★ Hacer tienda principal
+                    {isEs ? "★ Hacer tienda principal" : "★ Set as default store"}
                   </button>
                 )}
                 {activeStore && props.stores.length > 1 && (
@@ -5813,7 +6396,7 @@ export function DashboardWorkspace(props: {
                     }
                     className="rounded-lg border border-rose-200/80 bg-rose-50/70 px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100/90"
                   >
-                    Eliminar esta tienda
+                    {isEs ? "Eliminar esta tienda" : "Delete this store"}
                   </button>
                 )}
               </div>
@@ -5827,6 +6410,7 @@ export function DashboardWorkspace(props: {
               key={`pro-settings-${activeStore.id}`}
               storeId={activeStore.id}
               storeName={activeStore.name}
+              locale={props.locale}
               isPro={props.initialLicense.valid}
               initialWhiteLabel={activeStore.whiteLabelEnabled}
               hasDiscordWebhook={activeStore.hasDiscordWebhook}
@@ -5850,11 +6434,13 @@ export function DashboardWorkspace(props: {
         {tab === "customers" && (
           <div className="space-y-6">
             <CustomersPanel
+              locale={props.locale}
               customers={props.crmCustomers ?? []}
               defaultCurrency={activeStore?.defaultCurrency || "GTQ"}
             />
             {activeStore && (
               <ReviewsModerationPanel
+                locale={props.locale}
                 storeId={activeStore.id}
                 products={props.initialProducts.map((p) => ({
                   id: p.id,
@@ -5868,7 +6454,8 @@ export function DashboardWorkspace(props: {
         {/* TAB: SETUP CHECKLIST & RUNTIME DIAGNOSTICS */}
         {tab === "setup" && (
           <SetupChecklistPanel
-            storeName={activeStore?.name || "Tu tienda"}
+            locale={props.locale}
+            storeName={activeStore?.name || (isEs ? "Tu tienda" : "Your store")}
             steps={setupSteps}
             diagnostics={props.setupDiagnostics ?? []}
             onNavigateTab={(t) => selectTab(t as DashboardTab)}
@@ -5879,6 +6466,7 @@ export function DashboardWorkspace(props: {
         {/* TAB: SECURITY & AUDIT LOGS (PRO) */}
         {tab === "security" && (
           <SecurityAuditPanel
+            locale={props.locale}
             isPro={props.initialLicense.valid}
             onGoToPro={() => selectTab("pro")}
           />
@@ -5889,7 +6477,11 @@ export function DashboardWorkspace(props: {
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold">Tu licencia Pro (Ed25519)</h2>
+                <h2 className="text-lg font-bold">
+                  {isEs
+                    ? "Tu licencia Pro (Ed25519)"
+                    : "Your Pro License (Ed25519)"}
+                </h2>
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     props.initialLicense.valid
@@ -5897,15 +6489,23 @@ export function DashboardWorkspace(props: {
                       : "bg-slate-100 text-slate-600"
                   }`}
                 >
-                  {props.initialLicense.valid ? "PRO ACTIVO" : "CORE"}
+                  {props.initialLicense.valid
+                    ? isEs
+                      ? "PRO ACTIVO"
+                      : "PRO ACTIVE"
+                    : "CORE"}
                 </span>
               </div>
               <p className="text-sm text-slate-600">
-                Estado actual:{" "}
+                {isEs ? "Estado actual:" : "Current status:"}{" "}
                 <strong className="text-slate-900">
                   {props.initialLicense.valid
-                    ? `${props.initialLicense.holderEmail || props.initialLicense.keyPrefix} (máx. ${props.initialLicense.maxStores ?? "ilimitadas"} tiendas)`
-                    : "Plan Core (1 tienda · sello Powered by PayFlan activo)"}
+                    ? isEs
+                      ? `${props.initialLicense.holderEmail || props.initialLicense.keyPrefix} (máx. ${props.initialLicense.maxStores ?? "ilimitadas"} tiendas)`
+                      : `${props.initialLicense.holderEmail || props.initialLicense.keyPrefix} (max ${props.initialLicense.maxStores ?? "unlimited"} stores)`
+                    : isEs
+                      ? "Plan Core (1 tienda · sello Powered by PayFlan activo)"
+                      : "Core Plan (1 store · Powered by PayFlan badge active)"}
                 </strong>
               </p>
 
@@ -5936,7 +6536,7 @@ export function DashboardWorkspace(props: {
                               : "bg-slate-200 text-slate-600"
                           }`}
                         >
-                          {enabled ? "✓ Activo" : "PRO"}
+                          {enabled ? (isEs ? "✓ Activo" : "✓ Active") : "PRO"}
                         </span>
                       </div>
                       <p className="mt-1 leading-4 text-slate-500">
@@ -5961,7 +6561,7 @@ export function DashboardWorkspace(props: {
                     onClick={() => void handleDeactivateLicense()}
                     className="ml-auto rounded-lg border border-red-200 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
                   >
-                    Desactivar
+                    {isEs ? "Desactivar" : "Deactivate"}
                   </button>
                 </div>
               )}
@@ -5971,14 +6571,18 @@ export function DashboardWorkspace(props: {
                   required
                   value={licenseToken}
                   onChange={(e) => setLicenseToken(e.target.value)}
-                  placeholder="Pega tu token PAYLIC1...."
+                  placeholder={
+                    isEs
+                      ? "Pega tu token PAYLIC1...."
+                      : "Paste your PAYLIC1... token"
+                  }
                   className="w-full rounded-xl border border-slate-200 p-3 font-mono text-xs"
                 />
                 <button
                   type="submit"
                   className="rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-4 py-2 text-sm font-semibold text-white"
                 >
-                  Activar Licencia Pro
+                  {isEs ? "Activar Licencia Pro" : "Activate Pro License"}
                 </button>
               </form>
 
@@ -5987,7 +6591,9 @@ export function DashboardWorkspace(props: {
 
             <section className="space-y-6 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-6">
               <div className="space-y-3">
-                <h3 className="font-bold">Tus tiendas ({props.stores.length})</h3>
+                <h3 className="font-bold">
+                  {isEs ? "Tus tiendas" : "Your stores"} ({props.stores.length})
+                </h3>
                 <div className="space-y-2">
                   {props.stores.map((s) => (
                     <div
@@ -6001,7 +6607,7 @@ export function DashboardWorkspace(props: {
                           </span>
                           {s.isDefault && (
                             <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
-                              Principal (/)
+                              {isEs ? "Principal (/)" : "Default (/)"}
                             </span>
                           )}
                         </div>
@@ -6019,7 +6625,7 @@ export function DashboardWorkspace(props: {
                           }
                           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:bg-slate-50"
                         >
-                          Editar
+                          {isEs ? "Editar" : "Edit"}
                         </button>
                         {!s.isDefault && (
                           <button
@@ -6027,7 +6633,7 @@ export function DashboardWorkspace(props: {
                             onClick={() => void handleSetDefaultStore(s.id)}
                             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-teal-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:border-teal-300 hover:bg-teal-50/50"
                           >
-                            Hacer principal
+                            {isEs ? "Hacer principal" : "Set as default"}
                           </button>
                         )}
                         {props.stores.length > 1 && (
@@ -6036,7 +6642,7 @@ export function DashboardWorkspace(props: {
                             onClick={() => void handleDeleteStore(s.id, s.name)}
                             className="rounded-lg border border-rose-200/80 bg-rose-50/70 px-2.5 py-1 font-medium text-rose-700 hover:bg-rose-100/90"
                           >
-                            Eliminar
+                            {isEs ? "Eliminar" : "Delete"}
                           </button>
                         )}
                       </div>
@@ -6049,20 +6655,26 @@ export function DashboardWorkspace(props: {
                 onSubmit={handleCreateStore}
                 className="space-y-3 border-t border-slate-200 pt-5"
               >
-                <h3 className="font-bold">Crear tienda adicional (Pro)</h3>
+                <h3 className="font-bold">
+                  {isEs
+                    ? "Crear tienda adicional (Pro)"
+                    : "Create additional store (Pro)"}
+                </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <input
                     required
                     value={newStoreName}
                     onChange={(e) => setNewStoreName(e.target.value)}
-                    placeholder="Nombre de nueva tienda"
+                    placeholder={
+                      isEs ? "Nombre de nueva tienda" : "New store name"
+                    }
                     className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                   <input
                     required
                     value={newStoreSlug}
                     onChange={(e) => setNewStoreSlug(e.target.value)}
-                    placeholder="slug-tienda"
+                    placeholder={isEs ? "slug-tienda" : "store-slug"}
                     className="rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm"
                   />
                 </div>
@@ -6070,7 +6682,7 @@ export function DashboardWorkspace(props: {
                   type="submit"
                   className="rounded-lg btn-primary px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
                 >
-                  Crear tienda adicional
+                  {isEs ? "Crear tienda adicional" : "Create additional store"}
                 </button>
               </form>
 
@@ -6078,20 +6690,24 @@ export function DashboardWorkspace(props: {
                 onSubmit={handleAddDomain}
                 className="space-y-3 border-t border-slate-200 pt-5"
               >
-                <h3 className="font-bold">Dominios personalizados (Pro)</h3>
+                <h3 className="font-bold">
+                  {isEs
+                    ? "Dominios personalizados (Pro)"
+                    : "Custom domains (Pro)"}
+                </h3>
                 <div className="flex gap-2">
                   <input
                     required
                     value={newDomain}
                     onChange={(e) => setNewDomain(e.target.value)}
-                    placeholder="pagos.ejemplo.com"
+                    placeholder={isEs ? "pagos.ejemplo.com" : "pay.example.com"}
                     className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   />
                   <button
                     type="submit"
                     className="rounded-lg btn-primary px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105"
                   >
-                    Agregar
+                    {isEs ? "Agregar" : "Add"}
                   </button>
                 </div>
                 {props.initialDomains.length > 0 && (
@@ -6107,7 +6723,9 @@ export function DashboardWorkspace(props: {
                           </p>
                           <p className="text-[11px] text-slate-500">
                             {d.verifiedAt
-                              ? "✓ Verificado"
+                              ? isEs
+                                ? "✓ Verificado"
+                                : "✓ Verified"
                               : `TXT _payments-verify.${d.hostname} = ${d.verificationToken}`}
                           </p>
                         </div>
@@ -6117,7 +6735,7 @@ export function DashboardWorkspace(props: {
                             onClick={() => void handleVerifyDomain(d.id)}
                             className="shrink-0 rounded-lg btn-primary shadow-[0_1px_2px_rgba(13,148,136,0.2)] transition hover:brightness-105 px-2.5 py-1 text-[11px] font-semibold text-white"
                           >
-                            Verificar DNS
+                            {isEs ? "Verificar DNS" : "Verify DNS"}
                           </button>
                         )}
                       </div>
@@ -6131,6 +6749,7 @@ export function DashboardWorkspace(props: {
         </main>
       </div>
       <OrderDetailDrawer
+        locale={props.locale}
         order={activeDrawerOrder}
         storeName={activeStore?.name}
         onClose={() => setSelectedDrawerOrderId(null)}
@@ -6173,7 +6792,7 @@ export function DashboardWorkspace(props: {
       {embedModalProduct && activeStore && (() => {
         const cleanBase = props.appUrl.replace(/\/+$/, "");
         const productUrl = `${cleanBase}/buy/${embedModalProduct.slug}?store=${encodeURIComponent(activeStore.slug)}`;
-        const snippet = `<a href="${productUrl}" data-payflan-overlay>\n  Comprar ${embedModalProduct.name}\n</a>\n<script src="${cleanBase}/embed.js" async></script>`;
+        const snippet = `<a href="${productUrl}" data-payflan-overlay>\n  ${isEs ? "Comprar" : "Buy"} ${embedModalProduct.name}\n</a>\n<script src="${cleanBase}/embed.js" async></script>`;
         return (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
@@ -6186,10 +6805,12 @@ export function DashboardWorkspace(props: {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
-                    Checkout Popup Embebido · 0% PCI
+                    {isEs
+                      ? "Checkout Popup Embebido · 0% PCI"
+                      : "Embedded Checkout Popup · 0% PCI"}
                   </p>
                   <h3 className="mt-0.5 text-base font-bold text-slate-900">
-                    Incrustar: {embedModalProduct.name}
+                    {isEs ? "Incrustar:" : "Embed:"} {embedModalProduct.name}
                   </h3>
                 </div>
                 <button
@@ -6201,7 +6822,9 @@ export function DashboardWorkspace(props: {
                 </button>
               </div>
               <p className="mt-2 text-xs leading-5 text-slate-600">
-                Pega estas líneas en tu landing (HTML, WordPress, Framer, Webflow o Carrd). Al hacer clic se abrirá el checkout en modal sin sacar al cliente de tu sitio.
+                {isEs
+                  ? "Pega estas líneas en tu landing (HTML, WordPress, Framer, Webflow o Carrd). Al hacer clic se abrirá el checkout en modal sin sacar al cliente de tu sitio."
+                  : "Paste these lines into your landing page (HTML, WordPress, Framer, Webflow, or Carrd). Clicking opens checkout in a modal without leaving your site."}
               </p>
               <pre className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs leading-6 text-slate-800">
                 {snippet}
@@ -6212,7 +6835,7 @@ export function DashboardWorkspace(props: {
                   onClick={() => setEmbedModalProduct(null)}
                   className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
-                  Cerrar
+                  {isEs ? "Cerrar" : "Close"}
                 </button>
                 <button
                   type="button"
@@ -6223,7 +6846,13 @@ export function DashboardWorkspace(props: {
                   }}
                   className="btn-primary rounded-lg px-4 py-2 text-xs font-semibold text-white"
                 >
-                  {embedCopied ? "✓ ¡Código copiado!" : "Copiar snippet HTML"}
+                  {embedCopied
+                    ? isEs
+                      ? "✓ ¡Código copiado!"
+                      : "✓ Snippet copied!"
+                    : isEs
+                      ? "Copiar snippet HTML"
+                      : "Copy HTML snippet"}
                 </button>
               </div>
             </div>

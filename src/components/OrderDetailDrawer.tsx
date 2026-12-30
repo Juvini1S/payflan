@@ -50,6 +50,7 @@ export interface DrawerOrderData {
 }
 
 export function OrderDetailDrawer(props: {
+  locale?: "es" | "en";
   order: DrawerOrderData | null;
   storeName?: string;
   onClose: () => void;
@@ -58,6 +59,7 @@ export function OrderDetailDrawer(props: {
   onRefund: (orderId: string) => void;
   onShippingUpdated?: () => void;
 }) {
+  const isEs = props.locale === "es";
   const order = props.order;
   const [shipStatus, setShipStatus] = useState<"pending" | "shipped" | "delivered">("pending");
   const [carrier, setCarrier] = useState("");
@@ -121,18 +123,20 @@ export function OrderDetailDrawer(props: {
               </span>
               {order.isRenewal && (
                 <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-700">
-                  Renovación
+                  {isEs ? "Renovación" : "Renewal"}
                 </span>
               )}
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              {new Date(order.createdAt).toLocaleString("es-GT")}
+              {new Date(order.createdAt).toLocaleString(
+                isEs ? "es-GT" : "en-US",
+              )}
             </p>
           </div>
           <button
             type="button"
             onClick={props.onClose}
-            aria-label="Cerrar detalle"
+            aria-label={isEs ? "Cerrar detalle" : "Close details"}
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800"
           >
             ✕
@@ -144,8 +148,12 @@ export function OrderDetailDrawer(props: {
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               {order.gatewayFeeCents && order.gatewayFeeCents > 0
-                ? "Ganancia neta"
-                : "Total de la orden"}
+                ? isEs
+                  ? "Ganancia neta"
+                  : "Net earnings"
+                : isEs
+                  ? "Total de la orden"
+                  : "Order total"}
             </p>
             <p className="mt-1 text-2xl font-extrabold tabular-nums text-slate-950">
               {formatMoney(
@@ -161,11 +169,11 @@ export function OrderDetailDrawer(props: {
             {order.gatewayFeeCents && order.gatewayFeeCents > 0 ? (
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">
                 <span>
-                  Bruto cobrado:{" "}
+                  {isEs ? "Bruto cobrado:" : "Gross charged:"}{" "}
                   <strong>{formatMoney(order.totalCents, order.currency)}</strong>
                 </span>
                 <span>
-                  Comisión pasarela:{" "}
+                  {isEs ? "Comisión pasarela:" : "Gateway fee:"}{" "}
                   <strong>
                     {formatMoney(order.gatewayFeeCents, order.currency)}
                   </strong>
@@ -174,7 +182,7 @@ export function OrderDetailDrawer(props: {
             ) : null}
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
               <span>
-                Pasarela:{" "}
+                {isEs ? "Pasarela:" : "Gateway:"}{" "}
                 <strong className="capitalize">
                   {order.gatewayProvider.replace(/_/g, " ")}
                 </strong>
@@ -187,7 +195,8 @@ export function OrderDetailDrawer(props: {
             </div>
             {order.refundedCents > 0 && (
               <p className="mt-1.5 text-xs font-medium text-amber-700">
-                Reembolsado: {formatMoney(order.refundedCents, order.currency)}
+                {isEs ? "Reembolsado:" : "Refunded:"}{" "}
+                {formatMoney(order.refundedCents, order.currency)}
               </p>
             )}
           </div>
@@ -196,15 +205,16 @@ export function OrderDetailDrawer(props: {
           <div className="space-y-3 rounded-xl border border-slate-200/80 p-4">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Producto
+                {isEs ? "Producto" : "Product"}
               </p>
               <p className="mt-0.5 font-semibold text-slate-900">
-                {order.productName || "Producto digital"}
+                {order.productName ||
+                  (isEs ? "Producto digital" : "Digital product")}
               </p>
             </div>
             <div className="border-t border-slate-100 pt-3">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Cliente
+                {isEs ? "Cliente" : "Customer"}
               </p>
               <p className="mt-0.5 font-medium text-slate-900">
                 {order.customerEmail}
@@ -217,7 +227,7 @@ export function OrderDetailDrawer(props: {
               <div className="border-t border-slate-100 pt-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Comprobante bancario
+                    {isEs ? "Comprobante bancario" : "Bank receipt"}
                   </p>
                   {order.proofFileKey && (
                     <a
@@ -226,7 +236,7 @@ export function OrderDetailDrawer(props: {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 rounded-md border border-teal-200/80 bg-emerald-50/70 px-2 py-0.5 text-[11px] font-semibold text-teal-800 hover:bg-emerald-100/80"
                     >
-                      Abrir archivo ↗
+                      {isEs ? "Abrir archivo ↗" : "Open file ↗"}
                     </a>
                   )}
                 </div>
@@ -246,7 +256,7 @@ export function OrderDetailDrawer(props: {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={`/api/orders/${order.id}/proof`}
-                        alt={`Comprobante ${order.orderNumber}`}
+                        alt={`${isEs ? "Comprobante" : "Receipt"} ${order.orderNumber}`}
                         className="max-h-56 w-full object-contain"
                       />
                     </a>
@@ -260,11 +270,15 @@ export function OrderDetailDrawer(props: {
             <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-4">
               <div className="flex items-center justify-between">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  Envío físico {order.quantity && order.quantity > 1 ? `(×${order.quantity})` : ""}
+                  {isEs ? "Envío físico" : "Physical shipping"}{" "}
+                  {order.quantity && order.quantity > 1
+                    ? `(×${order.quantity})`
+                    : ""}
                 </p>
                 {order.shippingCents !== undefined && order.shippingCents > 0 && (
                   <span className="text-xs font-semibold text-slate-600">
-                    Envío: {formatMoney(order.shippingCents, order.currency)}
+                    {isEs ? "Envío:" : "Shipping:"}{" "}
+                    {formatMoney(order.shippingCents, order.currency)}
                   </span>
                 )}
               </div>
@@ -276,7 +290,10 @@ export function OrderDetailDrawer(props: {
                     </p>
                   )}
                   {order.shippingAddress.phone && (
-                    <p>WhatsApp / Tel: <strong>{order.shippingAddress.phone}</strong></p>
+                    <p>
+                      {isEs ? "WhatsApp / Tel:" : "WhatsApp / Phone:"}{" "}
+                      <strong>{order.shippingAddress.phone}</strong>
+                    </p>
                   )}
                   {order.shippingAddress.addressLine1 && (
                     <p>{order.shippingAddress.addressLine1}</p>
@@ -285,13 +302,17 @@ export function OrderDetailDrawer(props: {
                     <p>{order.shippingAddress.city}</p>
                   )}
                   {order.shippingAddress.notes && (
-                    <p className="text-slate-500">Ref: {order.shippingAddress.notes}</p>
+                    <p className="text-slate-500">
+                      {isEs ? "Ref:" : "Notes:"} {order.shippingAddress.notes}
+                    </p>
                   )}
                   {(() => {
                     const buyerWaUrl = buildWhatsAppUrl(
                       order.shippingAddress?.phone,
                       buildMerchantToBuyerWhatsAppMessage({
-                        storeName: props.storeName || "nuestra tienda",
+                        storeName:
+                          props.storeName ||
+                          (isEs ? "nuestra tienda" : "our store"),
                         customerName:
                           order.shippingAddress?.fullName || order.customerName,
                         orderNumber: order.orderNumber,
@@ -310,7 +331,9 @@ export function OrderDetailDrawer(props: {
                         className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-[#1fb858]"
                       >
                         <WhatsAppIcon className="h-3.5 w-3.5" />
-                        Avisar al cliente por WhatsApp ↗
+                        {isEs
+                          ? "Avisar al cliente por WhatsApp ↗"
+                          : "Notify buyer via WhatsApp ↗"}
                       </a>
                     );
                   })()}
@@ -321,9 +344,9 @@ export function OrderDetailDrawer(props: {
                 <div className="grid grid-cols-3 gap-1.5">
                   {(
                     [
-                      ["pending", "Por empacar"],
-                      ["shipped", "Enviado"],
-                      ["delivered", "Entregado"],
+                      ["pending", isEs ? "Por empacar" : "To pack"],
+                      ["shipped", isEs ? "Enviado" : "Shipped"],
+                      ["delivered", isEs ? "Entregado" : "Delivered"],
                     ] as const
                   ).map(([val, lbl]) => (
                     <button
@@ -345,14 +368,18 @@ export function OrderDetailDrawer(props: {
                     type="text"
                     value={carrier}
                     onChange={(e) => setCarrier(e.target.value)}
-                    placeholder="Paquetería (ej. Cargo Expreso)"
+                    placeholder={
+                      isEs
+                        ? "Paquetería (ej. Cargo Expreso)"
+                        : "Carrier (e.g. DHL, UPS)"
+                    }
                     className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                   />
                   <input
                     type="text"
                     value={tracking}
                     onChange={(e) => setTracking(e.target.value)}
-                    placeholder="No. de guía"
+                    placeholder={isEs ? "No. de guía" : "Tracking number"}
                     className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs"
                   />
                 </div>
@@ -382,13 +409,22 @@ export function OrderDetailDrawer(props: {
                         error?: string;
                       };
                       if (!res.ok) {
-                        setShipNotice(data.error || "No se pudo guardar.");
+                        setShipNotice(
+                          data.error ||
+                            (isEs
+                              ? "No se pudo guardar."
+                              : "Could not save."),
+                        );
                         return;
                       }
                       setShipNotice(
                         data.emailSent
-                          ? "✓ Envío actualizado y correo enviado al cliente."
-                          : "✓ Estado de envío actualizado.",
+                          ? isEs
+                            ? "✓ Envío actualizado y correo enviado al cliente."
+                            : "✓ Shipping updated and email sent to buyer."
+                          : isEs
+                            ? "✓ Estado de envío actualizado."
+                            : "✓ Shipping status updated.",
                       );
                       props.onShippingUpdated?.();
                     } finally {
@@ -397,7 +433,13 @@ export function OrderDetailDrawer(props: {
                   }}
                   className="btn-primary w-full rounded-lg py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                 >
-                  {savingShip ? "Guardando..." : "Guardar estado de envío"}
+                  {savingShip
+                    ? isEs
+                      ? "Guardando..."
+                      : "Saving..."
+                    : isEs
+                      ? "Guardar estado de envío"
+                      : "Save shipping status"}
                 </button>
                 {shipNotice && (
                   <p className="text-[11px] font-medium text-emerald-700">
@@ -413,26 +455,32 @@ export function OrderDetailDrawer(props: {
             <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                  Licencia vinculada
+                  {isEs ? "Licencia vinculada" : "Linked license"}
                 </p>
                 <CopyLicenseButton
                   value={order.license.licenseKey}
-                  label="Copiar"
+                  label={isEs ? "Copiar" : "Copy"}
                 />
               </div>
               <p className="mt-1.5 break-all font-mono text-xs font-bold text-emerald-950">
                 {order.license.licenseKey}
               </p>
               <p className="mt-1.5 text-xs text-emerald-800">
-                Estado: <strong>{order.license.status}</strong> · Asientos:{" "}
+                {isEs ? "Estado:" : "Status:"}{" "}
+                <strong>{order.license.status}</strong> ·{" "}
+                {isEs ? "Asientos:" : "Seats:"}{" "}
                 <strong>
                   {order.license.seatLimit === null
-                    ? "Ilimitados"
+                    ? isEs
+                      ? "Ilimitados"
+                      : "Unlimited"
                     : order.license.seatLimit}
                 </strong>
                 {order.license.expiresAt
-                  ? ` · Vence: ${order.license.expiresAt.slice(0, 10)}`
-                  : " · Vitalicia"}
+                  ? ` · ${isEs ? "Vence" : "Expires"}: ${order.license.expiresAt.slice(0, 10)}`
+                  : isEs
+                    ? " · Vitalicia"
+                    : " · Lifetime"}
               </p>
             </div>
           )}
@@ -445,7 +493,7 @@ export function OrderDetailDrawer(props: {
             target="_blank"
             className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Abrir recibo ↗
+            {isEs ? "Abrir recibo ↗" : "Open receipt ↗"}
           </Link>
           <div className="flex items-center gap-2">
             {order.status === "awaiting_verification" && (
@@ -456,7 +504,7 @@ export function OrderDetailDrawer(props: {
                     onClick={() => props.onRejectManual?.(order.id)}
                     className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                   >
-                    Rechazar
+                    {isEs ? "Rechazar" : "Reject"}
                   </button>
                 )}
                 <button
@@ -464,7 +512,7 @@ export function OrderDetailDrawer(props: {
                   onClick={() => props.onApproveManual(order.id)}
                   className="btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold text-white"
                 >
-                  Aprobar pago
+                  {isEs ? "Aprobar pago" : "Approve payment"}
                 </button>
               </>
             )}
@@ -474,7 +522,7 @@ export function OrderDetailDrawer(props: {
                 onClick={() => props.onRefund(order.id)}
                 className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
               >
-                Reembolsar
+                {isEs ? "Reembolsar" : "Refund"}
               </button>
             )}
           </div>

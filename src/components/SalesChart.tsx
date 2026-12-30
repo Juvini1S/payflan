@@ -197,7 +197,7 @@ export function SalesChart(props: {
       for (let i = daysCount - 1; i >= 0; i -= 1) {
         const d = new Date(todayUtc - i * dayMs);
         const key = d.toISOString().slice(0, 10);
-        const label = d.toLocaleDateString("es", {
+        const label = d.toLocaleDateString(isEs ? "es" : "en", {
           day: "numeric",
           month: "short",
           timeZone: "UTC",
@@ -243,7 +243,7 @@ export function SalesChart(props: {
             key,
             label: Number.isNaN(d.getTime())
               ? key
-              : d.toLocaleDateString("es", {
+              : d.toLocaleDateString(isEs ? "es" : "en", {
                   day: "numeric",
                   month: "short",
                   timeZone: "UTC",
@@ -308,7 +308,7 @@ export function SalesChart(props: {
     const spanLabel =
       firstLabel && lastLabel && firstLabel !== lastLabel
         ? `${firstLabel} — ${lastLabel}`
-        : firstLabel || "Todo el historial";
+        : firstLabel || (isEs ? "Todo el historial" : "All time");
 
     return {
       buckets: sortedBuckets,
@@ -320,7 +320,7 @@ export function SalesChart(props: {
       rangeLabel: spanLabel,
       byGateway: gatewayList,
     };
-  }, [paidOrders, range, metric, activeCurrency, selectedProductId]);
+  }, [paidOrders, range, metric, activeCurrency, selectedProductId, isEs]);
 
   const currentHeroVal =
     metric === "revenue" ? totalRevenueCents : totalOrdersCount;
@@ -540,7 +540,7 @@ export function SalesChart(props: {
             <p className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums sm:text-4xl">
               {metric === "revenue"
                 ? formatMoney(totalRevenueCents, activeCurrency)
-                : `${totalOrdersCount} órdenes`}
+                : `${totalOrdersCount} ${isEs ? "órdenes" : "orders"}`}
             </p>
             {deltaPct !== null && (
               <span
@@ -609,7 +609,9 @@ export function SalesChart(props: {
       {/* Chart Canvas */}
       {buckets.length === 0 ? (
         <div className="mt-6 flex h-52 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 text-sm text-slate-400">
-          Sin ventas pagadas en este periodo.
+          {isEs
+            ? "Sin ventas pagadas en este periodo."
+            : "No paid orders in this period."}
         </div>
       ) : (
         <div className="mt-5 overflow-x-auto">
@@ -783,7 +785,7 @@ export function SalesChart(props: {
       {byGateway.length > 0 && (
         <div className="mt-6 border-t border-slate-100 pt-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Desglose por pasarela
+            {isEs ? "Desglose por pasarela" : "Breakdown by gateway"}
           </p>
           <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
             {byGateway.map((g) => {

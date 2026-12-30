@@ -36,7 +36,7 @@ function slugifyProduct(raw: string): string {
 export function SetupWizard(props: {
   open: boolean;
   onClose: () => void;
-  locale: AppLocale;
+  locale?: AppLocale;
   demoMode?: boolean;
   appUrl: string;
   store: {

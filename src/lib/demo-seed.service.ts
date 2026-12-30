@@ -73,6 +73,7 @@ export async function ensureDemoSeeded(): Promise<void> {
       defaultCurrency: "USD",
       supportEmail: "support@acmedev.example",
       currencyRatesJson: JSON.stringify({ GTQ: 7.8, EUR: 0.92, MXN: 17.5 }),
+      whiteLabelEnabled: true,
       isDefault: true,
       status: "active",
       createdAt: daysAgoIso(25),

@@ -20,12 +20,27 @@ export async function generateMetadata(props: {
   const store = await db.query.stores.findFirst({
     where: eq(stores.slug, slug.toLowerCase()),
   });
-  if (!store) return { title: "Tienda no encontrada" };
+  if (!store) return { title: "Store not found" };
+  const canWhiteLabel = await hasPlatformProFeature("white_label").catch(
+    () => false,
+  );
+  const useCustomFavicon = Boolean(
+    canWhiteLabel && store.whiteLabelEnabled && store.logoUrl,
+  );
   return {
-    title: `${store.name} — Tienda oficial`,
+    title: `${store.name} — Official Store`,
     description:
       store.description ||
-      `Tienda oficial de ${store.name} con entrega digital inmediata.`,
+      `Official store for ${store.name} with instant delivery and PCI-free checkout.`,
+    ...(useCustomFavicon && store.logoUrl
+      ? {
+          icons: {
+            icon: store.logoUrl,
+            shortcut: store.logoUrl,
+            apple: store.logoUrl,
+          },
+        }
+      : {}),
   };
 }
 

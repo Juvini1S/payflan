@@ -20,7 +20,9 @@ export interface CrmCustomerRow {
 export function CustomersPanel(props: {
   customers: CrmCustomerRow[];
   defaultCurrency: string;
+  locale?: "es" | "en";
 }) {
+  const isEs = props.locale !== "en";
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "buyers" | "optin">("all");
 
@@ -83,10 +85,12 @@ export function CustomersPanel(props: {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900">
-            Clientes ({filtered.length})
+            {isEs ? `Clientes (${filtered.length})` : `Customers (${filtered.length})`}
           </h2>
           <p className="text-xs text-slate-500">
-            Historial de compradores, LTV, licencias y suscripciones de esta tienda.
+            {isEs
+              ? "Historial de compradores, LTV, licencias y suscripciones de esta tienda."
+              : "Buyer history, LTV, licenses, and subscriptions for this store."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -94,14 +98,14 @@ export function CustomersPanel(props: {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar correo o nombre..."
+            placeholder={isEs ? "Buscar correo o nombre..." : "Search email or name..."}
             className="w-52 rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
           />
           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs">
             {(
               [
-                ["all", "Todos"],
-                ["buyers", "Compradores"],
+                ["all", isEs ? "Todos" : "All"],
+                ["buyers", isEs ? "Compradores" : "Buyers"],
                 ["optin", "Opt-in"],
               ] as const
             ).map(([id, label]) => (
@@ -124,26 +128,28 @@ export function CustomersPanel(props: {
             onClick={exportCsv}
             className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            ↓ Exportar CSV
+            {isEs ? "↓ Exportar CSV" : "↓ Export CSV"}
           </button>
         </div>
       </div>
 
       {filtered.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-500">
-          No hay clientes que coincidan con este filtro.
+          {isEs
+            ? "No hay clientes que coincidan con este filtro."
+            : "No customers match this filter."}
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                <th className="pb-2.5 pr-4">Cliente</th>
-                <th className="pb-2.5 pr-4">Órdenes</th>
-                <th className="pb-2.5 pr-4">Licencias</th>
-                <th className="pb-2.5 pr-4">Suscripciones</th>
+                <th className="pb-2.5 pr-4">{isEs ? "Cliente" : "Customer"}</th>
+                <th className="pb-2.5 pr-4">{isEs ? "Órdenes" : "Orders"}</th>
+                <th className="pb-2.5 pr-4">{isEs ? "Licencias" : "Licenses"}</th>
+                <th className="pb-2.5 pr-4">{isEs ? "Suscripciones" : "Subscriptions"}</th>
                 <th className="pb-2.5 pr-4">Total (LTV)</th>
-                <th className="pb-2.5">Última compra</th>
+                <th className="pb-2.5">{isEs ? "Última compra" : "Last order"}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

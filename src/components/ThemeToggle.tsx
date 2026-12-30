@@ -23,9 +23,11 @@ function applyTheme(dark: boolean) {
 }
 
 export function ThemeToggle(props: {
+  locale?: "es" | "en";
   variant?: "icon" | "switch";
   className?: string;
 }) {
+  const isEs = props.locale === "es";
   const variant = props.variant ?? "icon";
   const [dark, setDark] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -92,7 +94,7 @@ export function ThemeToggle(props: {
               />
             </svg>
           )}
-          <span>Modo noche</span>
+          <span>{isEs ? "Modo noche" : "Dark mode"}</span>
         </span>
         <span
           className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
@@ -114,8 +116,24 @@ export function ThemeToggle(props: {
     <button
       type="button"
       onClick={toggle}
-      aria-label={mounted && dark ? "Cambiar a modo claro" : "Cambiar a modo noche"}
-      title={mounted && dark ? "Modo claro" : "Modo noche"}
+      aria-label={
+        mounted && dark
+          ? isEs
+            ? "Cambiar a modo claro"
+            : "Switch to light mode"
+          : isEs
+            ? "Cambiar a modo noche"
+            : "Switch to dark mode"
+      }
+      title={
+        mounted && dark
+          ? isEs
+            ? "Modo claro"
+            : "Light mode"
+          : isEs
+            ? "Modo noche"
+            : "Dark mode"
+      }
       className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-[0_1px_1px_rgba(9,9,11,0.03)] transition hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-700 ${props.className ?? ""}`}
     >
       {mounted && dark ? (

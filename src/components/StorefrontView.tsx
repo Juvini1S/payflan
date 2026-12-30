@@ -749,7 +749,7 @@ export function StorefrontView(props: {
                 ? "Pagos procesados de forma segura (PCI-free)."
                 : "Secure PCI-free checkout."}
             </p>
-            <PoweredByBadge />
+            {!props.hidePoweredBy && <PoweredByBadge />}
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4">
             {storefrontWhatsAppUrl && (

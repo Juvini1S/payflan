@@ -17,7 +17,9 @@ interface ModeratedReviewRow {
 export function ReviewsModerationPanel(props: {
   storeId: string;
   products: Array<{ id: string; name: string }>;
+  locale?: "es" | "en";
 }) {
+  const isEs = props.locale !== "en";
   const [reviews, setReviews] = useState<ModeratedReviewRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -114,16 +116,20 @@ export function ReviewsModerationPanel(props: {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900">
-            Reseñas verificadas ({reviews.length})
+            {isEs
+              ? `Reseñas verificadas (${reviews.length})`
+              : `Verified reviews (${reviews.length})`}
           </h2>
           <p className="text-xs text-slate-500">
-            Calificaciones dejadas por compradores reales desde su recibo de orden. Puedes ocultar o eliminar cualquiera.
+            {isEs
+              ? "Calificaciones dejadas por compradores reales desde su recibo de orden. Puedes ocultar o eliminar cualquiera."
+              : "Ratings submitted by verified buyers from their order receipt. You can hide or delete any review."}
           </p>
         </div>
         <div className="flex items-center gap-2">
           {avgRating && (
             <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 ring-1 ring-amber-200/80 tabular-nums">
-              ★ {avgRating} ({visibleCount} visibles)
+              ★ {avgRating} ({visibleCount} {isEs ? "visibles" : "visible"})
             </span>
           )}
           <button
@@ -131,7 +137,7 @@ export function ReviewsModerationPanel(props: {
             onClick={() => void loadReviews()}
             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
           >
-            ↻ Actualizar
+            {isEs ? "↻ Actualizar" : "↻ Refresh"}
           </button>
         </div>
       </div>
@@ -144,11 +150,13 @@ export function ReviewsModerationPanel(props: {
 
       {loading ? (
         <p className="py-6 text-center text-xs text-slate-500">
-          Cargando reseñas...
+          {isEs ? "Cargando reseñas..." : "Loading reviews..."}
         </p>
       ) : reviews.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 py-8 text-center text-xs text-slate-500">
-          Aún no tienes reseñas en esta tienda. Cuando un cliente pague una orden podrá dejar su calificación verificada en su recibo.
+          {isEs
+            ? "Aún no tienes reseñas en esta tienda. Cuando un cliente pague una orden podrá dejar su calificación verificada en su recibo."
+            : "No reviews yet for this store. Once a customer completes an order, they can submit a verified review from their receipt."}
         </p>
       ) : (
         <div className="divide-y divide-slate-100">
@@ -200,7 +208,7 @@ export function ReviewsModerationPanel(props: {
                   onClick={() => void toggleHidden(rev)}
                   className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
-                  {rev.hidden ? "Mostrar" : "Ocultar"}
+                  {rev.hidden ? (isEs ? "Mostrar" : "Show") : (isEs ? "Ocultar" : "Hide")}
                 </button>
                 <button
                   type="button"
@@ -208,7 +216,7 @@ export function ReviewsModerationPanel(props: {
                   onClick={() => void deleteReview(rev)}
                   className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                 >
-                  Eliminar
+                  {isEs ? "Eliminar" : "Delete"}
                 </button>
               </div>
             </div>

@@ -35,11 +35,26 @@ export async function generateMetadata(): Promise<Metadata> {
     const reqHeaders = await headers();
     const customStore = await resolveCustomDomainStore(reqHeaders.get("host"));
     if (customStore) {
+      const canWhiteLabel = await hasPlatformProFeature("white_label").catch(
+        () => false,
+      );
+      const useCustomFavicon = Boolean(
+        canWhiteLabel && customStore.whiteLabelEnabled && customStore.logoUrl,
+      );
       return {
         title: `${customStore.name} — Official Store`,
         description:
           customStore.description ||
           `Official store for ${customStore.name} with instant delivery and PCI-free checkout.`,
+        ...(useCustomFavicon && customStore.logoUrl
+          ? {
+              icons: {
+                icon: customStore.logoUrl,
+                shortcut: customStore.logoUrl,
+                apple: customStore.logoUrl,
+              },
+            }
+          : {}),
       };
     }
   } catch {

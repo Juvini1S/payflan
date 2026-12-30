@@ -15,6 +15,7 @@ import { decryptWithSecret } from "@/lib/crypto";
 import { parseCurrencyRates } from "@/lib/currency";
 import { isDemoMode } from "@/lib/demo-mode";
 import { getEnv } from "@/lib/env";
+import { hasPlatformProFeature } from "@/lib/platform-license.service";
 import { parseGatewayFeeConfig } from "@/lib/pricing";
 import { autoTranslateMerchantTexts } from "@/lib/auto-translate.service";
 import { getProductReviewsPublic } from "@/lib/reviews.service";
@@ -44,11 +45,26 @@ export async function generateMetadata(props: {
     const store = await db.query.stores.findFirst({
       where: eq(stores.id, product.storeId),
     });
+    const canWhiteLabel = store
+      ? await hasPlatformProFeature("white_label").catch(() => false)
+      : false;
+    const useCustomFavicon = Boolean(
+      canWhiteLabel && store?.whiteLabelEnabled && store?.logoUrl,
+    );
     return {
       title: store ? `${product.name} — ${store.name}` : product.name,
       description:
         product.description ||
-        `Compra ${product.name} con entrega inmediata y pago seguro PCI-free.`,
+        `Buy ${product.name} with instant delivery and PCI-free checkout.`,
+      ...(useCustomFavicon && store?.logoUrl
+        ? {
+            icons: {
+              icon: store.logoUrl,
+              shortcut: store.logoUrl,
+              apple: store.logoUrl,
+            },
+          }
+        : {}),
     };
   } catch {
     return { title: "Checkout seguro" };

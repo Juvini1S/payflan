@@ -20,12 +20,14 @@ export interface SetupChecklistStep {
 }
 
 export function SetupChecklistPanel(props: {
+  locale?: "es" | "en";
   storeName: string;
   steps: SetupChecklistStep[];
   diagnostics: SetupRuntimeDiagnostic[];
   onNavigateTab: (tab: string) => void;
   onLaunchWizard?: () => void;
 }) {
+  const isEs = props.locale === "es";
   const requiredSteps = props.steps.filter((s) => s.required);
   const completedRequired = requiredSteps.filter((s) => s.done).length;
   const pct =
@@ -40,18 +42,24 @@ export function SetupChecklistPanel(props: {
   }> = [
     {
       id: "store",
-      title: "1. Tu tienda y catálogo",
-      subtitle: "Identidad visual y productos listos para cobrar",
+      title: isEs ? "1. Tu tienda y catálogo" : "1. Your store & catalog",
+      subtitle: isEs
+        ? "Identidad visual y productos listos para cobrar"
+        : "Brand identity and products ready to sell",
     },
     {
       id: "payments",
-      title: "2. Pasarelas de pago",
-      subtitle: "Conexión PCI-free para recibir fondos directo a tu cuenta",
+      title: isEs ? "2. Pasarelas de pago" : "2. Payment gateways",
+      subtitle: isEs
+        ? "Conexión PCI-free para recibir fondos directo a tu cuenta"
+        : "PCI-free connection to receive funds directly to your account",
     },
     {
       id: "testing",
-      title: "3. Verificación y entregas",
-      subtitle: "Confirma que el flujo completo funciona antes de lanzar",
+      title: isEs ? "3. Verificación y entregas" : "3. Verification & delivery",
+      subtitle: isEs
+        ? "Confirma que el flujo completo funciona antes de lanzar"
+        : "Confirm the full flow works smoothly before launching",
     },
   ];
 
@@ -62,16 +70,21 @@ export function SetupChecklistPanel(props: {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-              Puesta en marcha · {props.storeName}
+              {isEs ? "Puesta en marcha" : "Getting started"} · {props.storeName}
             </p>
             <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900">
               {pct === 100
-                ? "¡Tu instancia está lista para vender!"
-                : "Completa los pasos esenciales de tu tienda"}
+                ? isEs
+                  ? "¡Tu instancia está lista para vender!"
+                  : "Your instance is ready to sell!"
+                : isEs
+                  ? "Completa los pasos esenciales de tu tienda"
+                  : "Complete the essential setup steps for your store"}
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              {completedRequired} de {requiredSteps.length} pasos requeridos
-              completados ({pct}%).
+              {isEs
+                ? `${completedRequired} de ${requiredSteps.length} pasos requeridos completados (${pct}%).`
+                : `${completedRequired} of ${requiredSteps.length} required steps completed (${pct}%).`}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -81,7 +94,7 @@ export function SetupChecklistPanel(props: {
                 onClick={props.onLaunchWizard}
                 className="btn-primary rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:brightness-105"
               >
-                ⚡ Asistente de 2 min
+                {isEs ? "⚡ Asistente de 2 min" : "⚡ 2-min Setup Wizard"}
               </button>
             )}
             <span
@@ -143,7 +156,7 @@ export function SetupChecklistPanel(props: {
                             {step.title}
                             {!step.required && (
                               <span className="ml-1.5 rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-zinc-700/90 dark:text-zinc-200">
-                                Opcional
+                                {isEs ? "Opcional" : "Optional"}
                               </span>
                             )}
                           </p>
@@ -174,10 +187,14 @@ export function SetupChecklistPanel(props: {
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-slate-900">
-                Diagnóstico del servidor (Self-Hosted)
+                {isEs
+                  ? "Diagnóstico del servidor (Self-Hosted)"
+                  : "Server Diagnostics (Self-Hosted)"}
               </h3>
               <p className="text-xs text-slate-500">
-                Estado en tiempo real de tus variables de entorno (nunca expone secretos).
+                {isEs
+                  ? "Estado en tiempo real de tus variables de entorno (nunca expone secretos)."
+                  : "Real-time status of your environment variables (never exposes secrets)."}
               </p>
             </div>
           </div>
@@ -206,10 +223,16 @@ export function SetupChecklistPanel(props: {
                   }`}
                 >
                   {item.configured
-                    ? "Configurado"
+                    ? isEs
+                      ? "Configurado"
+                      : "Configured"
                     : item.required
-                      ? "Falta"
-                      : "Opcional"}
+                      ? isEs
+                        ? "Falta"
+                        : "Missing"
+                      : isEs
+                        ? "Opcional"
+                        : "Optional"}
                 </span>
               </div>
             ))}
