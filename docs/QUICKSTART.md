@@ -86,18 +86,48 @@ Point your domain (`app.yourdomain.com`) to `http://127.0.0.1:3001` via **Nginx*
 3. **Customize Branding (`Dashboard → Store & Brand`):**
    - Set `EMAIL_FROM` in `.env.docker` (e.g. `no-reply@yourdomain.com`) as the sender, and set **Support Email (`Reply-To`)** in Store & Brand (e.g. `support@yourdomain.com`) where buyer replies go.
    - Upload your **Apple Pay domain association** file (Whop/Stripe) to automatically publish `/.well-known/apple-developer-merchantid-domain-association`.
-   - Optionally add **Meta Pixel, GA4, or TikTok Pixel** IDs and enable **Abandoned Checkout Recovery**.
+   - Optionally add **Meta Pixel, GA4, or TikTok Pixel** IDs, configure **WhatsApp Commerce** (pre-filled WhatsApp support & bank-receipt button), set a **Free-Shipping threshold**, and enable **Abandoned Checkout Recovery**.
+4. **Boost Conversion (`Dashboard → Products`):**
+   - Attach **1-Click Order Bumps** to any product, configure **compare-at strikethrough prices**, and moderate **Verified Buyer Reviews** from **Dashboard → Customers**.
+   - Embed a Zero-PCI checkout modal on any external website:
+     ```html
+     <script src="https://app.yourdomain.com/embed.js" defer></script>
+     <button data-payflan-checkout="https://app.yourdomain.com/buy/your-product">Buy Now</button>
+     ```
 
 ---
 
-## 5. Activating PayFlan Pro (`PAYLIC1...`)
+## 5. Software License API (`/api/v1/licenses/*`)
+
+Any desktop app, SaaS, CLI, or plugin can activate, validate, and deactivate licenses issued by PayFlan:
+
+```bash
+# 1. Activate a license on a device/server
+curl -X POST https://app.yourdomain.com/api/v1/licenses/activate \
+  -H "Content-Type: application/json" \
+  -d '{"licenseKey":"APP-PRO-...","instanceId":"device-01","instanceName":"Production"}'
+
+# 2. Validate an active license
+curl -X POST https://app.yourdomain.com/api/v1/licenses/validate \
+  -H "Content-Type: application/json" \
+  -d '{"licenseKey":"APP-PRO-...","instanceId":"device-01"}'
+
+# 3. Deactivate to move to another device/server
+curl -X POST https://app.yourdomain.com/api/v1/licenses/deactivate \
+  -H "Content-Type: application/json" \
+  -d '{"licenseKey":"APP-PRO-...","instanceId":"device-01"}'
+```
+
+---
+
+## 6. Activating PayFlan Pro (`PAYLIC1...`)
 
 Go to **Dashboard → Multi-store & Pro**, paste your `PAYLIC1...` token, and click **Activate Pro License**.  
-Unlocks all **7 Pro features**: Unlimited Stores (with Consolidated Overview), Custom Domains, White-label Receipts & Emails, Security & Audit Viewer, Discord & Slack Alerts, Per-store Email Editor, and Automatic Private GitHub Repo Delivery.
+Unlocks all **7 Pro features**: Unlimited Stores (with Consolidated Overview), Custom Domains, **White-label Storefront, Receipts, Emails & per-store Dynamic Favicon**, Security & Audit Viewer, Discord & Slack Alerts, Per-store Email Editor (with Live Pro vs Core Preview), and Automatic Private GitHub Repo Delivery.
 
 ---
 
-## 6. Updating & Backups
+## 7. Updating & Backups
 
 ```bash
 cd payflan

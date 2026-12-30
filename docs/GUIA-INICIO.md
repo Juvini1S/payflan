@@ -128,8 +128,13 @@ En el menú lateral verás el progreso (`XX%`) y un **Diagnóstico del servidor*
 - Configura **Telegram** para recibir alertas de cada venta y respaldos periódicos de tu base de datos.
 
 ### 5) Crea tus productos (`Dashboard → Productos`)
-- **Productos digitales:** archivos descargables (hasta 50 MB c/u), variantes (mensual, anual, vitalicia), suscripciones, cupones, precios *pay-what-you-want*, asientos extra y llaves de licencia automáticas.
-- **Productos físicos:** marca **Producto físico**, define **Stock** (se descuenta solo al pagarse y bloquea con *Agotado* al llegar a 0), **Costo de envío** (`0` = gratis) y variantes de tallas/colores. En tu storefront (`/store/tu-tienda`) los clientes pueden usar el **Carrito multi-producto** con un solo envío.
+- **Productos digitales:** archivos descargables (hasta 50 MB c/u), enlaces externos (MEGA, Drive, Dropbox, Notion), **Order Bumps en 1 clic**, variantes (mensual, anual, vitalicia), suscripciones, cupones, precios *pay-what-you-want*, asientos extra y llaves de licencia automáticas con **Pase 3D y QR**.
+- **Productos físicos:** marca **Producto físico**, define **Stock** (se descuenta solo al pagarse y bloquea con *Agotado* al llegar a 0), **Precio tachado de oferta**, **Costo de envío** (`0` = gratis) y variantes de tallas/colores. En tu storefront (`/store/tu-tienda`) los clientes tienen **Carrito persistente multi-producto**, cupones en carrito, **barra de progreso de envío gratis** y **WhatsApp Commerce**.
+- **Checkout embebible Zero-PCI (`embed.js`):** incrusta tu checkout modal en cualquier landing o sitio externo en 2 líneas:
+  ```html
+  <script src="https://pagos.tudominio.com/embed.js" defer></script>
+  <button data-payflan-checkout="https://pagos.tudominio.com/buy/tu-producto">Comprar ahora</button>
+  ```
 - Comparte tu catálogo completo (`/store/tu-tienda`) o un enlace directo de pago (`/buy/tu-producto`).
 
 ---
@@ -153,10 +158,10 @@ Si adquiriste una licencia **PayFlan Pro** (token `PAYLIC1...`), actívala en se
 Al instante se desbloquean las **7 funciones Pro**:
 1. **Multi-tienda ilimitada:** crea múltiples marcas, monedas y tipos de tienda (digital y física) en la misma instalación.
 2. **Dominios personalizados:** conecta un dominio propio a cada tienda con verificación DNS TXT.
-3. **White-label en recibos y correos:** oculta el sello en comprobantes de orden y correos transaccionales.
+3. **White-label en tienda, recibos, correos y favicon por tienda:** oculta el sello `Powered by PayFlan` en tu tienda pública, recibos y correos (queda solo sutil en el checkout) y usa automáticamente el logo de cada tienda como favicon de la pestaña.
 4. **Visor de Seguridad y Auditoría:** monitorea logins fallidos, bloqueos CSRF/rate limit, webhooks rechazados e IPs.
 5. **Alertas en Discord y Slack:** notificaciones en tiempo real hacia los canales de tu equipo.
-6. **Editor de Correos por tienda:** personaliza asunto, bienvenida, firma y color de acento.
+6. **Editor de Correos por tienda + Vista previa en vivo:** personaliza asunto, bienvenida, firma y color de acento comparando en tiempo real cómo se ve el correo en Pro vs Core.
 7. **Entrega automática de Repos Privados (GitHub):** asigna un repositorio (`dueño/repo`) a cualquier producto para invitar automáticamente a cada comprador como colaborador de lectura tras el pago.
 
 ---

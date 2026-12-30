@@ -32,23 +32,24 @@ Accept payments directly into your own gateway account — **0% platform fees, 1
 | Capability | PayFlan Core (Apache-2.0) | PayFlan Pro |
 | --- | :---: | :---: |
 | **15 active gateways** (Global, LatAm & Guatemala) + country-aware fee presets | ✅ | ✅ |
-| **Digital, Physical, or Hybrid stores** (stock tracking, multi-product cart & shipping) | ✅ | ✅ |
+| **Digital, Physical, or Hybrid stores** (stock tracking, persistent cart with coupons & free-shipping bar, compare-at pricing & sorting) | ✅ | ✅ |
+| **1-Click Order Bumps**, **WhatsApp Commerce**, **Verified Buyer Reviews**, **PDF Receipts** & **Zero-PCI Embed Modal (`embed.js`)** | ✅ | ✅ |
 | Protected digital downloads (Local / R2) + clickable external links (MEGA, Drive, Dropbox, Notion) | ✅ | ✅ |
 | One-time, monthly, annual & lifetime variants, subscriptions & **Pay-What-You-Want (PWYW)** | ✅ | ✅ |
 | Multi-currency checkout (USD, GTQ, EUR, MXN, etc.), coupons & optional fee pass-through | ✅ | ✅ |
 | Native per-store **Apple Pay domain association** (`.well-known/apple-developer-merchantid-domain-association`) | ✅ | ✅ |
-| **Software License Authority** (1 active instance, extra seats, `/api/v1/licenses/*`) | ✅ | ✅ |
+| **Software License Authority** (1 active instance, extra seats, 3D QR Pass, `/api/v1/licenses/*`) | ✅ | ✅ |
 | **Net earnings vs Gross/Fees** analytics chart, period comparison & **CSV** export | ✅ | ✅ |
 | **Conversion Pixels** (Meta Pixel, GA4, TikTok Pixel) & **Abandoned Checkout Recovery** emails | ✅ | ✅ |
 | API Keys with scopes + `HMAC-SHA256` webhooks with 1-click **Retry** | ✅ | ✅ |
 | **Telegram real-time alerts** + **automatic SQLite → Telegram backups** | ✅ | ✅ |
-| Bilingual **English / Spanish (`EN \| ES`)** UI & Light / Dark mode | ✅ | ✅ |
+| Full bilingual **English / Spanish (`EN \| ES`)** Dashboard, Storefront & auto-translated merchant copy + Light / Dark mode | ✅ | ✅ |
 | **Unlimited Multi-Store** (isolated catalogs, branding, gateways & webhooks + consolidated overview) | 1 store | ✅ Unlimited |
 | **Custom Domains per store** (DNS TXT verification + `Host` routing) | ❌ | ✅ Unlimited |
-| **White-label receipts & emails** (removes the Powered by PayFlan badge) | ❌ | ✅ |
+| **White-label storefront, receipts, emails & per-store favicon** (removes Powered by PayFlan + custom tab icon) | ❌ | ✅ |
 | **Security & Audit Viewer** (failed logins, CSRF/rate-limit blocks, rejected webhooks) | ❌ | ✅ |
 | **Discord & Slack alerts** (encrypted per-store webhooks) | ❌ | ✅ |
-| **Per-store Email Editor** (custom subject, welcome copy, footer signature & accent color) | ❌ | ✅ |
+| **Per-store Email Editor + Live Preview** (custom subject, welcome copy, footer signature & accent color) | ❌ | ✅ |
 | **Automatic Private GitHub Repo Delivery** (read-only collaborator invite after payment) | ❌ | ✅ |
 | Offline-verifiable **Ed25519** license token (1 active instance, transferable anytime) | — | ✅ |
 
@@ -113,6 +114,15 @@ curl -X POST https://your-domain.com/api/v1/licenses/validate \
 curl -X POST https://your-domain.com/api/v1/licenses/deactivate \
   -H "Content-Type: application/json" \
   -d '{"licenseKey":"PAY-PRO-...","instanceId":"srv-01"}'
+```
+
+### Zero-PCI Embeddable Checkout Modal (`embed.js`)
+
+Drop a native PayFlan checkout modal onto any external website (HTML, WordPress, Astro, Next.js) in two lines:
+
+```html
+<script src="https://your-domain.com/embed.js" defer></script>
+<button data-payflan-checkout="https://your-domain.com/buy/your-product">Buy Now</button>
 ```
 
 ### Outbound Webhooks (`HMAC-SHA256`)
